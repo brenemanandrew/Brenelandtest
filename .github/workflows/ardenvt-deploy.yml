@@ -40,3 +40,15 @@ jobs:
             echo "try $i: / -> $home, /login.html -> $login"
             case "$home" in "302 https://ardenvt.fly.dev/login.html") [ "$login" = "200" ] && exit 0;; esac; sleep 10
           done; exit 1
+      - name: Check the password works (when the repo has it)
+        env:
+          PW: ${{ secrets.ARDENVT_PASSWORD }}
+        run: |
+          [ -n "$PW" ] || { echo "no ARDENVT_PASSWORD repo secret; skipped"; exit 0; }
+          tok=$(printf 'ardenvt:%s' "$PW" | sha256sum | cut -d' ' -f1)
+          for i in 1 2 3 4 5 6; do
+            right=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=$tok" https://ardenvt.fly.dev/auth-check); wrong=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=0" https://ardenvt.fly.dev/auth-check)
+            page=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=$tok" https://ardenvt.fly.dev/)
+            echo "try $i: right password -> $right, wrong -> $wrong, trainer page -> $page"
+            [ "$right" = "204" ] && [ "$wrong" = "401" ] && [ "$page" = "200" ] && exit 0; sleep 10
+          done; exit 1
