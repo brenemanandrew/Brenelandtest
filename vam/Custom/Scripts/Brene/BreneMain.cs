@@ -171,7 +171,7 @@ namespace Brene
             // calm start: only the dock. Tools, Wizra and the flows open from the dock or the radial menu
             pDock.Kind = "dock"; pChat.Kind = "chat";
             foreach (var p in new[] { chr.Panel, sceneFlow.Panel, glassFlow.Panel, pStory, pLaptop, pHelp }) p.Kind = "window";
-            foreach (var p in new[] { pChoice, pickFlow.Panel, pVamMenu, pCard, pWrite }) p.Kind = "dialog";
+            foreach (var p in new[] { pChoice, pickFlow.Panel, pVamMenu, pCard, pWrite, pEnd, pNotice }) p.Kind = "dialog";
             foreach (var p in Panel.All) if (p.Kind != "dock") p.Root.gameObject.SetActive(false);
             // the dock in a sensible order
             int at = 0; foreach (var id in new[] { "radial", "tools", "chat", "character", "sceneflow", "glassflow", "story", "help", "edit" }) { Act a; if (acts.TryGetValue(id, out a) && a.btn != null) { a.btn.transform.SetParent(pDock.Body, false); a.btn.transform.SetSiblingIndex(at++); } }

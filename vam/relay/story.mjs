@@ -1,19 +1,23 @@
 // Little Shepersville: the relay's story side. Brenai's server is every character's mind and the only keeper of the story;
 // VaM is the body and the town. The Brenai routes are the Brenai session's spec (brenai/specs/little-shepersville-routes.md
-// on main, 27 Nov 2026). What the relay could not use as-is, and what it still needs from them: vam/specs/relay-vs-brenai-routes.md.
+// on main, with its "As built" section of 28 Nov 2026). What the relay could not use as-is, and what it still needs from them: vam/specs/relay-vs-brenai-routes.md.
 //
 // Relay routes for the VaM plugin (all local):
-//   GET  /story/state            {live, on, day, season, time, date, place, placeName, cast{who:{where,here,mood,level}},
-//                                 pending{id, who, place, question, answers[{id, text}]}, book{chapter, words, chapterWords, deadline{day, chapters}},
-//                                 unread{}, next, places{id: scene}, note}
+//   GET  /story/state            {live, on, name, day, season, time, date, place, placeName, cast{who:{where,here,mood,level}},
+//                                 pending{id, who, place, question, answers[{id, text}]}, book{chapter, words, chapterWords, total, finished, missed,
+//                                 deadline{day, date, chapters}}, inspiration{mystery, heart, wit, drama, dread: 0..9}, inbox[{who, text, date, read}],
+//                                 unread{}, next, places{id: scene}, note, ending?{id, title, text, book}}  (ending: the year is over, on false, no pending)
 //   POST /story/start            {name, again?} -> {ok, state} | 409 {error, running: true}
 //   POST /story/say              {who, text, place, present[], voice, mode: 'text'|'call'}
 //                                 -> {who, text: '*action* words', spoken, actions[], mood, choice?, events?, voice, mode} | {error}
 //   POST /story/choose           {id, answer: answer id} -> {ok, lines[{who, text, spoken, actions, mood, voice}], state} | 409 {error}
 //                                 (the voices are made one after another, each in her own voice, so the plugin plays them in order)
-//   POST /story/go               {place} -> {ok, state, arrived[{who}], summary?, id?, note?}: Brenai moves you, then VaM loads the scene
-//   POST /story/rest             {until: 'next'|'sleep'|'skip'} -> {ok, state, summary}
-//   POST /story/write            {beat, score 0..1} -> {ok, words, chapter, chapterWords, inspiration, block?, selfie?{file, caption}}
+//   POST /story/go               {place} -> {ok, state, arrived[{who}], summary?, events?, id?, note?}: Brenai moves you, then VaM loads the scene
+//                                 (arrived: everyone at the place after the move; 409 = "Answer the choice first")
+//   POST /story/rest             {until: 'next'|'sleep'|'skip'} -> {ok, state, summary, events?}
+//   POST /story/write            {beat, score 0..1} -> {ok, words, chapter, chapterWords, inspiration, block?, finished?[chapter], state, summary?,
+//                                 events?, selfie?{file, caption}}  (409 away from the cabin = "You can only write at the cabin. Go home first.")
+// events kinds: text, selfie, leaves, arrives, call, notice {text} (a small thing the player notices).
 //   GET  /story/selfies          {selfies: [{file, webp, local, caption, at}]}: Margo's unlocked selfies; file is our JPG copy when we have one
 //   POST /story/call             {who, action: 'answer'|'decline'|'ignore'|'end'} -> {ok, events?} | {ok:false, note}  (provisional: the phone's calls)
 // The answers pass Brenai's phone fields through: events [{kind, who, ...}], calling: who, unread {who: n}.
@@ -61,13 +65,30 @@ export function normPending(p) {
   const answers = (Array.isArray(p.answers) ? p.answers : []).slice(0, 4).map((a, i) => a && typeof a === 'object' ? { id: String(a.id != null ? a.id : i), text: String(a.text || '') } : { id: String(i), text: String(a) });
   return { ...p, id: String(p.id), who: String(p.who || ''), place: String(p.place || ''), question: String(p.question || ''), answers };
 }
+export const MUSES = ['mystery', 'heart', 'wit', 'drama', 'dread'];
+const num = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+x || 0)));
+// the last 12 texts, oldest first: {who, text, date, read}
+export function normInbox(a) {
+  return (Array.isArray(a) ? a : []).filter(t => t && typeof t === 'object' && t.text).slice(-12)
+    .map(t => ({ who: String(t.who || ''), text: String(t.text), date: String(t.date || ''), read: t.read === true }));
+}
+export function normEnding(e) {
+  if (!e || typeof e !== 'object' || (!e.id && !e.title)) return null;
+  return { ...e, id: String(e.id || ''), title: String(e.title || ''), text: String(e.text || ''), book: e.book && typeof e.book === 'object' ? e.book : {} };
+}
 export function normState(j) {
   if (!j || typeof j !== 'object') return null;
   const o = { ...j, live: true, on: j.on !== false, place: String(j.place || ''), next: typeof j.next === 'string' ? j.next : '' };
   o.placeName = PLACE_NAMES[o.place] || o.place;
+  if (j.name != null) o.name = String(j.name);
   const pend = normPending(j.pending); if (pend) o.pending = pend; else delete o.pending;
   if (!j.cast || typeof j.cast !== 'object') o.cast = {};
   if (!j.book || typeof j.book !== 'object') delete o.book;
+  if (j.inspiration && typeof j.inspiration === 'object') { o.inspiration = {}; for (const k of MUSES) o.inspiration[k] = num(j.inspiration[k], 0, 9); } else delete o.inspiration;
+  if (Array.isArray(j.inbox)) o.inbox = normInbox(j.inbox); else delete o.inbox;
+  // the year is over: the ending card, and no turning point any more
+  const end = normEnding(j.ending);
+  if (end) { o.ending = end; o.on = false; delete o.pending; } else delete o.ending;
   return o;
 }
 
@@ -92,6 +113,10 @@ export function story({ dataDir, storyDir, lib, brenai, askWizra, makeVoice, spo
     return j;
   }
   // an error for the plugin: 409 and 503 keep their code, the rest answer 200 with the reason (as before)
+  // a 409 from write: away from the cabin, a choice waiting, the year or the book over
+  const writeBusy = e => /cabin|laptop/i.test(e.message) ? 'You can only write at the cabin. Go home first.' : /choice/i.test(e.message) ? 'Answer the choice first' : /over/i.test(e.message) ? 'The story is over.' : /finished/i.test(e.message) ? 'The book is finished.' : 'You can only write at the cabin. Go home first.';
+  // who is at the place after a move ({who} or a plain id)
+  const arrivedOf = j => (j && Array.isArray(j.arrived) ? j.arrived : []).map(a => typeof a === 'string' ? { who: a } : a).filter(a => a && CAST.includes(a.who));
   const fail = (res, send, e, busy) => send(res, e.status === 409 || e.status === 503 ? e.status : 200, { error: e.status === 409 && busy ? busy : e.message });
   // Brenai's .webp paths to our JPG copies in the story folder (VaM cannot read WebP): {file: jpg or the original, webp, local}
   const jpg = f => {
@@ -172,11 +197,11 @@ export function story({ dataDir, storyDir, lib, brenai, askWizra, makeVoice, spo
       let j = null, note = '';
       if (brenai.enabled) {
         try { j = await call('POST', '/api/story/go', { place }); last.at = 0; }
-        catch (e) { if (!e.notYet) return fail(res, send, e, 'Answer the choice first'); note = 'Brenai has no story routes yet: only the scene changes.'; }
+        catch (e) { if (!e.notYet) return fail(res, send, e, /over/i.test(e.message) ? 'The story is over.' : 'Answer the choice first'); note = 'Brenai has no story routes yet: only the scene changes.'; }
       } else note = 'Not in the story: set BRENAI_PIN on this PC. Only the scene changes.';
       const st = j ? fresh(j.state) || await stateNow() : null;
       s.place = (st && st.place) || place; save();
-      const out = { ok: true, place: s.place, state: st, arrived: j && Array.isArray(j.arrived) ? j.arrived.filter(a => a && CAST.includes(a.who)) : [], ...(j && j.summary ? { summary: j.summary } : {}) };
+      const out = { ok: true, place: s.place, state: st, arrived: arrivedOf(j), ...(j && j.summary ? { summary: j.summary } : {}), ...(j ? phone(j, jpg) : {}) };
       const scene = s.places[s.place];
       if (!scene) return send(res, 200, { ...out, note: (note ? note + ' ' : '') + 'No scene set for ' + PLACE_NAMES[s.place] + ' yet: pick one in the Places list.' });
       const c = lib.queue({ kind: 'scene', path: scene }); return send(res, 200, { ...out, id: c.id, ...(note ? { note } : {}) });
@@ -185,8 +210,8 @@ export function story({ dataDir, storyDir, lib, brenai, askWizra, makeVoice, spo
       const b = await readBody(req), until = RESTS.includes(b.until) ? b.until : null;
       if (!until) return send(res, 400, { error: 'until is next, sleep or skip' });
       if (!brenai.enabled) return needPin(res, send);
-      try { const j = await call('POST', '/api/story/rest', { until }); last.at = 0; return send(res, 200, { ok: true, state: fresh(j.state) || await stateNow(), summary: j.summary && typeof j.summary === 'object' ? j.summary : {} }); }
-      catch (e) { return fail(res, send, e, 'Answer the choice first'); }
+      try { const j = await call('POST', '/api/story/rest', { until }); last.at = 0; return send(res, 200, { ok: true, state: fresh(j.state) || await stateNow(), summary: j.summary && typeof j.summary === 'object' ? j.summary : {}, ...phone(j, jpg) }); }
+      catch (e) { return fail(res, send, e, /over/i.test(e.message) ? 'The story is over.' : 'Answer the choice first'); }
     }
     if (p === '/story/write' && req.method === 'POST') {
       const b = await readBody(req), beat = BEATS.includes(b.beat) ? b.beat : null, score = Math.max(0, Math.min(1, +b.score || 0));
@@ -194,9 +219,11 @@ export function story({ dataDir, storyDir, lib, brenai, askWizra, makeVoice, spo
       if (!brenai.enabled) return needPin(res, send);
       try {
         const j = await call('POST', '/api/story/write', { beat, score }); last.at = 0;
-        const sf = pic(j.selfie), out = { ok: true, ...j }; delete out.selfie; if (sf) out.selfie = sf;
+        const sf = pic(j.selfie), out = { ok: true, ...j, ...phone(j, jpg) }; delete out.selfie; if (sf) out.selfie = sf;
+        out.finished = (Array.isArray(j.finished) ? j.finished : []).map(n => +n).filter(n => n > 0);
+        out.state = fresh(j.state) || await stateNow();
         return send(res, 200, out);
-      } catch (e) { return fail(res, send, e, 'Wait a moment and try again'); }
+      } catch (e) { return fail(res, send, e, writeBusy(e)); }
     }
     if (p === '/story/selfies') {
       if (!brenai.enabled) return send(res, 200, { selfies: [], error: 'Set BRENAI_PIN on this PC for the story' });

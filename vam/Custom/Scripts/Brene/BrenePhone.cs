@@ -9,8 +9,10 @@
 //              "calling"), the phone opens and rings (a tone made in code): Answer or Decline. No answer in 30 s = ignored.
 //   Waiting    a call coming in during a call: a banner "<Name> is calling..." with Switch (hang up, answer the new one) and Ignore.
 // Every choice goes to the relay as POST /story/call {who, action: answer|decline|ignore|end}, so the character remembers it.
-// Brenai's other events in an answer (a text from someone not there, a selfie, leaves, arrives) and a turning point opened by a
-// line (choice) are passed on to the story side (BreneStory.cs).
+// Brenai's other events in an answer (a text from someone not there, a selfie, leaves, arrives, a notice) and a turning point
+// opened by a line (choice) are passed on to the story side (BreneStory.cs); go, rest and write answers bring events too. The
+// state's inbox (the last 12 texts) is merged into the threads there, once each. Someone who is elsewhere answers by text, in
+// her thread; a 400 from Brenai (not met yet) shows its plain words there.
 // Part of BreneMain.
 using System;
 using System.Collections.Generic;

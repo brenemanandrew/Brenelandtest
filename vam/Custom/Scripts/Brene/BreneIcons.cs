@@ -43,7 +43,7 @@ namespace Brene
                 case "layout": case "vammenu": return "layout";
                 case "people": case "character": return "person";
                 case "chat": return "phone";
-                case "story": case "laptop": case "write": case "storycard": return "book";
+                case "story": case "laptop": case "write": case "storycard": case "storyend": case "notice": return "book";
                 case "help": case "choice": return "help";
                 case "dock": return "ring";
                 default: return "tools";

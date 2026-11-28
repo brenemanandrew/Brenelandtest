@@ -1,6 +1,8 @@
 // Tests the relay's story side (Little Shepersville) against two stand-in Brenai servers: one with the story routes in the
 // Brenai session's spec (brenai/specs/little-shepersville-routes.md), one without them yet (Wizra must still work, the others
-// say plainly that they are not connected). Run: node vam/test/story.test.mjs
+// say plainly that they are not connected). The stand-in follows the "As built" additions (28 Nov 2026): name, inspiration,
+// inbox, book totals, the ending, notices from go/rest/write, write only at the cabin, go 409 while a choice waits, say 400
+// before meeting. Run: node vam/test/story.test.mjs
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,11 +17,12 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), 'brene-story-'));
 
 function brenai(withStory) {
   const seen = { say: [], tts: [], choose: [], go: [], start: [], rest: [], write: [], writing: [], state: 0, pins: 0, expire: false, busy: false, offline: false, ttsIn: 0, ttsMax: 0 };
-  const world = { on: true, day: 3, season: 'autumn', time: 'evening', date: 'Wed 16 Sep', place: 'pizza', running: true,
+  const inbox = Array.from({ length: 14 }, (_, i) => ({ who: i % 2 ? 'zoe' : 'belinda', text: 'text ' + i, date: 'Tue ' + (i + 1) + ' Sep', read: i < 12 }));
+  const world = { on: true, name: 'Andrew', inspiration: { mystery: 3, heart: 12, wit: 0, drama: -1, dread: 2 }, inbox, met: { belinda: false }, day: 3, season: 'autumn', time: 'evening', date: 'Wed 16 Sep', place: 'pizza', running: true,
     cast: { zoe: { where: 'pizza', here: true, mood: 'annoyed', level: 1 }, wizra: { where: 'library', here: false, mood: 'giddy', level: 0 }, margo: { where: 'city', here: false } },
     pending: { id: 'tp4', who: 'zoe', place: 'pizza', question: 'Stay for one more slice?', answers: [{ id: 'a', text: 'Stay' }, { id: 'b', text: 'Head home' }] },
-    book: { chapter: 1, words: 1800, chapterWords: 8000, deadline: { day: 60, chapters: 3 } }, unread: { zoe: 2 }, next: 'Coffee with Wizra at Peak Pizza, tomorrow morning', calling: 'margo' };
-  const state = () => { const o = { ...world }; delete o.running; return o; };
+    book: { chapter: 1, words: 1800, chapterWords: 8000, total: 9800, finished: 1, missed: 0, deadline: { day: 60, date: 'Sat 31 Oct', chapters: 3 } }, unread: { zoe: 2 }, next: 'Coffee with Wizra at Peak Pizza, tomorrow morning', calling: 'margo' };
+  const state = () => { const o = { ...world }; delete o.running; delete o.met; return o; };
   return new Promise(r => { const s = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c; const b = raw ? JSON.parse(raw) : {}; const j = (code, o) => { res.writeHead(code, { 'content-type': 'application/json', ...(o && o.cookie ? { 'set-cookie': o.cookie } : {}) }); res.end(JSON.stringify(o)); };
     if (req.url === '/api/login') return j(200, { ok: true, cookie: 'brenai=t; Path=/' });
@@ -40,6 +43,7 @@ function brenai(withStory) {
     if (req.url === '/api/story/start') { seen.start.push(b); if (world.running && !b.again) return j(409, { error: 'a story is running' }); Object.assign(world, { running: true, day: 1, time: 'morning', place: 'cabin', pending: null }); return j(200, state()); }
     if (req.url === '/api/story/say') {
       seen.say.push(b);
+      if (b.who === 'belinda' && !world.met.belinda) return j(400, { error: 'You have not met Belinda yet.' });
       if (seen.busy) return j(409, { error: 'busy' });
       if (/slice/.test(b.text)) return j(200, { who: b.who, text: 'Decide, then.', actions: ['taps the table'], mood: 'annoyed', choice: world.pending, events: [{ kind: 'selfie', who: 'margo', file: '/story/margo/selfies/cat.webp', caption: 'Biscuit' }, { kind: 'leaves', who: 'belinda' }, 'junk'] });
       if (/call me/.test(b.text)) return j(200, { who: b.who, text: 'Sure.', actions: [], mood: 'happy', events: [{ kind: 'call', who: 'belinda', reason: 'asked' }], calling: 'belinda' });
@@ -51,9 +55,18 @@ function brenai(withStory) {
       world.pending = null;
       return j(200, { lines: [{ who: 'zoe', text: 'Fine. One more.', actions: ['sighs'], mood: 'flat' }, { who: 'wizra', text: 'Me too!', actions: ['grins'], mood: 'giddy' }, { who: 'zoe', text: 'Only one.', actions: [], mood: 'happy' }], state: state() });
     }
-    if (req.url === '/api/story/go') { seen.go.push(b); world.place = b.place; world.time = 'night'; return j(200, { state: state(), arrived: [{ who: 'wizra' }, { who: 'nobody' }], summary: { lines: ['It got dark on the way.'] } }); }
-    if (req.url === '/api/story/rest') { seen.rest.push(b); world.day += b.until === 'skip' ? 6 : 1; world.time = 'morning'; return j(200, { state: state(), summary: { days: b.until === 'skip' ? 6 : 1, words: 4200, texts: { zoe: 9 }, lines: ['Margo called twice.'] } }); }
-    if (req.url === '/api/story/write') { seen.write.push(b); world.book.words += 900; return j(200, { words: 900, chapter: 1, chapterWords: 8000, inspiration: { used: ['mystery', 'heart'] }, selfie: { file: '/story/margo/selfies/mug.webp', caption: 'Morning. Coffee. Your chapter.' } }); }
+    if (req.url === '/api/story/go') {
+      if (world.pending) return j(409, { error: 'A choice is waiting first.' });
+      seen.go.push(b); world.place = b.place; world.time = 'night';
+      return j(200, { state: state(), arrived: [{ who: 'wizra' }, 'zoe', { who: 'nobody' }], summary: { lines: ['It got dark on the way.'] }, events: [{ kind: 'notice', text: 'Fresh tyre tracks by the cabin.' }] });
+    }
+    if (req.url === '/api/story/rest') { seen.rest.push(b); world.day += b.until === 'skip' ? 6 : 1; world.time = 'morning'; return j(200, { state: state(), summary: { days: b.until === 'skip' ? 6 : 1, words: 4200, texts: { zoe: 9 }, lines: ['Margo called twice.'] }, events: [{ kind: 'notice', text: 'A crow on the porch rail.' }, { kind: 'selfie', who: 'margo', file: '/story/margo/selfies/cat.webp', caption: 'Biscuit' }] }); }
+    if (req.url === '/api/story/write') {
+      if (world.pending) return j(409, { error: 'A choice is waiting first.' });
+      if (world.place !== 'cabin') return j(409, { error: 'The laptop is at the cabin.' });
+      seen.write.push(b); world.book.words += 900; world.book.finished = 2;
+      return j(200, { words: 900, chapter: 3, chapterWords: 8000, inspiration: { used: ['mystery', 'heart'] }, finished: [2], state: state(), events: [{ kind: 'notice', text: 'The lamp flickered twice.' }], selfie: { file: '/story/margo/selfies/mug.webp', caption: 'Morning. Coffee. Your chapter.' } });
+    }
     if (req.url === '/api/story/selfies') return j(200, [{ file: '/story/margo/selfies/cat.webp', caption: 'Biscuit says hi.', at: 3 }, { file: '/story/margo/selfies/brand-new.webp', caption: 'New one', at: 5 }]);
     if (req.url === '/api/story/writing') { seen.writing.push(b); return j(200, { ok: true }); }
     j(404, { error: 'not found' });
@@ -77,6 +90,10 @@ try {
   ok(s.book.chapter === 1 && s.book.chapterWords === 8000 && s.book.deadline.day === 60 && /Coffee with Wizra/.test(s.next), 'state: book progress, deadline and next');
   ok(s.cast.zoe.mood === 'annoyed' && s.cast.zoe.here === true && s.cast.wizra.where === 'library' && s.unread.zoe === 2 && s.calling === 'margo', 'state: cast where, here, mood; unread and calling passed through');
   ok(!JSON.stringify(s).match(/devotion|suspicion|mask/), 'state: no hidden numbers');
+  ok(s.name === 'Andrew' && s.book.total === 9800 && s.book.finished === 1 && s.book.missed === 0 && s.book.deadline.date === 'Sat 31 Oct', 'state: name, book total, finished, missed and deadline date');
+  ok(s.inspiration.mystery === 3 && s.inspiration.heart === 9 && s.inspiration.wit === 0 && s.inspiration.drama === 0 && s.inspiration.dread === 2, 'state: inspiration, five kinds kept to 0..9');
+  ok(s.inbox.length === 12 && s.inbox[0].text === 'text 2' && s.inbox[11].text === 'text 13' && s.inbox[11].who === 'zoe' && s.inbox[11].date === 'Tue 14 Sep' && s.inbox[11].read === false && s.inbox[0].read === true, 'state: inbox, the last 12 texts {who, text, date, read}');
+  ok(!s.ending && s.on === true, 'state: no ending while the year runs');
 
   // ---- say ----
   let r = await post(18791, '/story/say', { who: 'zoe', text: 'Hi', place: 'pizza', present: ['zoe', 'nobody'], voice: true });
@@ -101,6 +118,7 @@ try {
   r = await post(18791, '/story/rest', { until: 'next' }); ok(r._status === 503 && r.error === "They're not here right now", 'rest: 503 says the same');
   A.seen.offline = false;
   r = await post(18791, '/story/say', { who: 'zoe', text: '' }); ok(r.error, 'say: empty refused');
+  r = await post(18791, '/story/say', { who: 'belinda', text: 'Hola' }); ok(r.error === 'You have not met Belinda yet.' && !r.voice, "say: 400 before meeting her passes Brenai's plain words through");
   A.seen.expire = true; const pinsBefore = A.seen.pins;
   r = await post(18791, '/story/say', { who: 'zoe', text: 'Still there?' });
   ok(r.spoken === 'zoe heard: Still there?' && A.seen.pins === pinsBefore + 1, 'say: when the sign-in has run out the relay signs in again and still gets her answer');
@@ -121,10 +139,15 @@ try {
   r = await post(18791, '/story/places', { place: 'Mars', scene: 'x' }); ok(r.error, 'places: unknown place refused');
   r = await post(18791, '/story/go', { place: 'pizza' }); let st = await get(18791, '/state');
   ok(r.ok && A.seen.go.at(-1).place === 'pizza' && st.cmd && st.cmd.kind === 'scene' && st.cmd.path === 'Saves/scene/pizza.json', 'go: Brenai moves you first, then VaM is told to load the scene');
-  ok(r.state.time === 'night' && r.arrived.length === 1 && r.arrived[0].who === 'wizra' && r.summary.lines[0] === 'It got dark on the way.', 'go: Brenai\'s state, arrived (unknown dropped) and summary come back');
+  ok(r.state.time === 'night' && r.arrived.length === 2 && r.arrived[0].who === 'wizra' && r.arrived[1].who === 'zoe' && r.summary.lines[0] === 'It got dark on the way.', 'go: Brenai\'s state, arrived (everyone there, unknown dropped) and summary come back');
+  ok(r.events && r.events.length === 1 && r.events[0].kind === 'notice' && r.events[0].text === 'Fresh tyre tracks by the cabin.', 'go: a notice event passed on');
   r = await post(18791, '/story/go', { place: 'lake' }); ok(r.ok && /No scene set for Lake/.test(r.note) && A.seen.go.at(-1).place === 'lake', 'go: a place with no scene still moves you, and says so');
   s = await get(18791, '/story/state'); ok(s.place === 'lake', 'go: the state follows Brenai');
   r = await post(18791, '/story/go', { place: 'mars' }); ok(r._status === 400 && A.seen.go.length === 2, 'go: unknown place refused before Brenai');
+  A.world.pending = { id: 'tp5', who: 'wizra', place: 'library', question: 'Read it?', answers: [{ id: 'yes', text: 'Yes' }, { id: 'no', text: 'Not yet' }] };
+  r = await post(18791, '/story/go', { place: 'pizza' }); ok(r._status === 409 && r.error === 'Answer the choice first' && A.seen.go.length === 2, 'go: 409 while a choice waits = "Answer the choice first"');
+  r = await post(18791, '/story/write', { beat: 'clue', score: 0.5 }); ok(r._status === 409 && r.error === 'Answer the choice first', 'write: 409 while a choice waits says so');
+  A.world.pending = null;
   r = await post(18791, '/story/goto', { place: 'pizza' }); st = await get(18791, '/state'); ok(r.ok && st.cmd && st.cmd.path === 'Saves/scene/pizza.json' && A.seen.go.length === 2, 'goto: loads the scene only (the story does not move)');
   r = await get(18793, '/story/places'); ok(r.places.spa === 'Saves/scene/casa.json' && r.places.boutique === 'Saves/scene/casa.json' && r.places.pizza && !r.places['Peak Pizza'], 'places: scenes saved under the old names move to the new ids');
 
@@ -133,11 +156,17 @@ try {
   r = await post(18791, '/story/start', { name: 'Andrew' }); ok(r._status === 409 && r.running && /already running/.test(r.error), 'start: 409 while a story runs, said plainly');
   r = await post(18791, '/story/start', { name: 'Andrew', again: true }); ok(r.ok && r.state.day === 1 && r.state.place === 'cabin' && A.seen.start.at(-1).again === true && A.seen.start.at(-1).name === 'Andrew', 'start: again starts a new year (day 1, cabin)');
   r = await post(18791, '/story/rest', { until: 'skip' }); ok(r.ok && r.summary.days === 6 && r.summary.texts.zoe === 9 && r.summary.lines[0] === 'Margo called twice.' && r.state.day === 7 && A.seen.rest.at(-1).until === 'skip', 'rest: skip gives the summary card and the new state');
+  ok(r.events && r.events[0].kind === 'notice' && r.events[0].text === 'A crow on the porch rail.' && r.events[1].kind === 'selfie' && r.events[1].file === 'margo/selfies/cat.jpg', 'rest: notice and selfie events passed on (selfie mapped to our JPG)');
   r = await post(18791, '/story/rest', { until: 'forever' }); ok(r._status === 400, 'rest: unknown until refused');
 
   // ---- write and selfies ----
+  A.world.place = 'lake';
+  r = await post(18791, '/story/write', { beat: 'twist', score: 0.5 }); ok(r._status === 409 && r.error === 'You can only write at the cabin. Go home first.' && A.seen.write.length === 0, 'write: 409 away from the cabin = "You can only write at the cabin. Go home first."');
+  A.world.place = 'cabin';
   r = await post(18791, '/story/write', { beat: 'twist', score: 1.7 });
   ok(r.ok && r.words === 900 && r.chapterWords === 8000 && A.seen.write[0].beat === 'twist' && A.seen.write[0].score === 1, 'write: beat and score (clamped to 0..1) reach Brenai, words back');
+  ok(r.finished.length === 1 && r.finished[0] === 2 && r.state && r.state.live && r.state.book.finished === 2 && r.state.inspiration.heart === 9, 'write: finished [chapter] and the new state come back');
+  ok(r.events && r.events.length === 1 && r.events[0].kind === 'notice' && r.events[0].text === 'The lamp flickered twice.', 'write: a notice event passed on');
   ok(r.selfie && r.selfie.file === 'margo/selfies/mug.jpg' && r.selfie.local && r.selfie.caption.startsWith('Morning'), 'write: a chapter selfie mapped to our JPG');
   r = await post(18791, '/story/write', { beat: 'dance', score: 0.5 }); ok(r._status === 400 && A.seen.write.length === 1, 'write: unknown beat refused');
   r = await get(18791, '/story/selfies');
@@ -145,6 +174,14 @@ try {
   ok(r.selfies[1].file.endsWith('brand-new.webp') && r.selfies[1].local === false, 'selfies: no JPG copy yet = left as is, marked not local');
   const img = await fetch('http://127.0.0.1:18791/story/media?p=' + r.selfies[0].file); const ib = Buffer.from(await img.arrayBuffer());
   ok(img.status === 200 && ib[0] === 0xff && ib[1] === 0xd8, 'selfies: the mapped JPG is served');
+
+  // ---- the ending ----
+  Object.assign(A.world, { on: false, pending: { id: 'tp18', who: 'margo', place: 'cabin', question: 'x', answers: [{ id: 'a', text: 'a' }] }, ending: { id: 'bestseller', title: 'Bestseller', text: 'The book sells. The town reads it.', book: { finished: true, chapters: 12, words: 96000, mood: ['mystery', 'heart'] } } });
+  await sleep(1600); s = await get(18791, '/story/state');
+  ok(s.live && s.on === false && s.ending.id === 'bestseller' && s.ending.title === 'Bestseller' && /town reads/.test(s.ending.text) && s.ending.book.chapters === 12 && s.ending.book.mood[1] === 'heart', 'ending: on false with {id, title, text, book} passed through');
+  ok(!s.pending, 'ending: no turning point once the year is over');
+  r = await post(18791, '/story/start', { name: 'Andrew', again: true }); delete A.world.ending; A.world.on = true; A.world.pending = null;
+  await sleep(1600); s = await get(18791, '/story/state'); ok(s.on === true && !s.ending, 'ending: gone again once a new year runs');
 
   // ---- Margo and the notebook ----
   const m = await get(18791, '/story/margo'); ok(m.selfies.length > 5 && m.call.every(c => c.file.endsWith('.jpg')), 'Margo: her pictures listed, all JPG (VaM cannot read WebP)');
