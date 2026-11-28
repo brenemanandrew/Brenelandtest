@@ -135,7 +135,39 @@ const r6 = await page.evaluate(async () => {
   } catch (e) { out.handMode = 'emulator: ' + e.message; }
   return out;
 });
-console.log('hands', JSON.stringify(r6)); await page.screenshot({ path: 'xr3.png' });
+console.log('hands', JSON.stringify(r6));
+await page.evaluate(async () => { window.__dev.primaryInputMode = 'controller'; await new Promise(r => setTimeout(r, 500)); });
+const r7 = await page.evaluate(async () => {
+  const T = window.TR, d = window.__dev, THREE = T.THREE, wait = ms => new Promise(r => setTimeout(r, ms)), V = (x, y, z) => new THREE.Vector3(x, y, z), out = {};
+  T.setBusy(false); T.menu(); T.placePlayer(0, 10.4, 0); d.position.set(0, 1.6, 0); await wait(300);
+  /* ring menu: open, it sits about 20 cm above the wrist; press Busy floor, then Close */
+  d.controllers.left.position.set(-.15, 1.2, -.35); await wait(300); T.ringOpen(); await wait(200);
+  out.ring = { open: T.RING.open, buttons: T.RING.btn.length, aboveWrist: +(T.RING.g.position.y - T.wrist.getWorldPosition(V(0, 0, 0)).y).toFixed(2) };
+  T.ringPress('busy'); out.busyAfterPress = T.AMB.on; await wait(400); T.ringPress('busy'); T.ringPress('busy'); out.debounced = T.AMB.on === false; await wait(400);
+  /* poke the Close button with the right fingertip */
+  const cb = T.RING.btn.find(b => b.k === 'close').m; cb.updateMatrixWorld(true);
+  const at = cb.getWorldPosition(V(0, 0, 0)), nrm = V(0, 0, 1).transformDirection(cb.matrixWorld), c = d.controllers.right;
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(at.clone().add(nrm), at, V(0, 1, 0))); c.quaternion.set(q.x, q.y, q.z, q.w);
+  { const p0 = T.rig.worldToLocal(at.clone().add(nrm.clone().multiplyScalar(.3))); c.position.set(p0.x, p0.y, p0.z); await wait(250); }
+  const RH = T.HANDS.find(H => H.info && H.info.side === 'right'), off = RH.tipW.clone().sub(RH.c.getWorldPosition(V(0, 0, 0)));
+  for (const back of [.1, .07, .05, .03, .015, 0, -.015]) { const p = T.rig.worldToLocal(at.clone().add(nrm.clone().multiplyScalar(back)).sub(off)); c.position.set(p.x, p.y, p.z); await wait(140); }
+  out.pokeClosedRing = !T.RING.open;
+  /* hidden walk gesture: right finger gun with the thumb down, left fist, held: walk where the finger points (here: -z) */
+  const hand = (side, o) => ({ side, kind: 'hand', tip: V(0, 1.2, -.4), wrist: V(0, 1.2, -.2), pinch: 0, squeeze: 0, ...o });
+  const z0 = T.rig.position.z; T.FAKE_HANDS.list = [hand('right', { gun: true, thumbOn: true, point: V(0, 0, -1) }), hand('left', { fist: true })];
+  await wait(150); out.gestureBeforeHold = !!T.GEST.go; await wait(2000); const dz = T.rig.position.z - z0;
+  T.FAKE_HANDS.list = [hand('right', { gun: true, thumbOn: false, point: V(0, 0, -1) }), hand('left', { fist: true })]; await wait(300); const z1 = T.rig.position.z; await wait(600);
+  out.gesture = { walkedM: +(-dz).toFixed(2), stopsWithoutThumb: Math.abs(T.rig.position.z - z1) < .01 };
+  /* pull to move: squeeze in empty air and pull the hand 30 cm toward you: you move 30 cm the other way */
+  T.PULL.on = true; d.controllers.right.quaternion.set(0, 0, 0, 1); d.controllers.right.position.set(.2, 1.2, -.5); await wait(300);
+  const zr = T.rig.position.z; T.FAKE_HANDS.list = [{ side: 'right', kind: 'controller', squeeze: 1, pinch: 0, tip: V(0, 0, 0), wrist: V(0, 0, 0) }]; await wait(250);
+  for (let i = 1; i <= 10; i++) { d.controllers.right.position.set(.2, 1.2, -.5 + i * .03); await wait(90); }
+  await wait(200); out.pullMovedM = +(T.rig.position.z - zr).toFixed(2); T.FAKE_HANDS.list = null; T.PULL.on = false;
+  return out;
+});
+console.log('ring, gesture, pull', JSON.stringify(r7));
+await page.evaluate(async () => { const T = window.TR, d = window.__dev; T.startModule('pick'); d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); d.controllers.left.position.set(-.12, 1.25, -.38); d.controllers.right.position.set(.22, 1.2, -.3); await new Promise(r => setTimeout(r, 400)); T.ringOpen(); await new Promise(r => setTimeout(r, 400)); });
+await page.screenshot({ path: 'xr6.png' }); await page.screenshot({ path: 'xr3.png' });
 await page.evaluate(async () => { const d = window.__dev; d.primaryInputMode = 'controller'; await new Promise(r => setTimeout(r, 500)); }); await page.screenshot({ path: 'xr4.png' }); await page.screenshot({ path: 'xr2.png' });
 await page.screenshot({ path: 'xr.png' });
 console.log('ERRORS', JSON.stringify(errs.slice(0, 8)));

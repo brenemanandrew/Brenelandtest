@@ -113,6 +113,16 @@ Not from the plan (assumed): where the THORs park, the exact spot of the inducti
 - Menu: "Busy floor (people, trucks, sound)" turns all of it off or on.
 - `test/phys.mjs` checks: walking is stopped by a THOR, a rack and a person; open floor is not blocked; the people move; the sound graph starts; the crosswalk call and the pedestrian's wait. **Not checked:** how it sounds (no audio here), and frame rate on the Quest with the extra figures (313 draw calls in that test view, up from about 214).
 
+## Headset updates passed on from Brenai (2026-11-28)
+From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew: go with the suggestions, best call on the wrist menu.
+- **Hands fade up the forearm** like the Quest's own hands (the updated shared code, with this app's alpha-blended edge).
+- **Hidden walk gesture** (tracked hands, no controllers): right hand a finger gun with the thumb dropped onto the index finger, left hand a fist, held 0.25 s: you walk at 0.75 m/s where the finger points. A finger gun or a fist is never read as a pinch.
+- **Pull to move** (off by default, remembered): squeeze the grip (or pinch) in empty air and pull the floor past you. Sticks keep working.
+- **Wrist and ring menu:** the wrist keeps the step, progress and the first line of the instruction, with one big Menu button. It, or Y / B, opens a ring of round buttons 20 cm above the wrist, facing you and staying where it opened: Board here, Hide board, Busy floor, Pull to move, Guide arrows, Leave module (press twice), Close. Poke with a fingertip or point and pull the trigger; 350 ms debounce; a buzz on press. It closes if you walk away.
+- **Auto headset view:** in a headset's own browser (Quest, Pico, Wolvic) the first tap on the view starts VR, and so does the browser's sessiongranted event.
+- Not taken: touch physics on characters (the people here only block you).
+- Checked in the emulator: ring opens 0.20 m above the wrist, press and debounce, a fingertip poke closes it, the gesture walks and stops when the thumb lifts, a 0.30 m pull moves you 0.30 m. Hand readings for the gesture and the pull were fed in by the test. **Not checked in a headset.**
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
