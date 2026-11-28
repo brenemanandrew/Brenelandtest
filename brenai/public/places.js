@@ -34,34 +34,60 @@ export function buildPlaces(THREE, A) {
   const dotTex = paint(16, 16, (c, W) => { const g = c.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); });
   const grassTex = paint(4, 4, (c, W) => { c.fillStyle = '#7dbd76'; c.fillRect(0, 0, W, W); });
   function world(kind) {
-    const tex = paint(1024, 512, (c, W, H) => {
+    const tex = paint(2048, 1024, c => { c.scale(2, 2); const W = 1024, H = 512;   /* painted at twice the size, so it stays crisp close to a window */
       const sky = c.createLinearGradient(0, 0, 0, H * 0.7); sky.addColorStop(0, '#6fb7ff'); sky.addColorStop(1, '#d8f0ff'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
       c.fillStyle = '#fff'; for (const [x, y, s] of [[140, 90, 1], [420, 60, 1.3], [760, 110, 0.9], [930, 50, 0.7]]) for (const [dx, dy, r] of [[0, 0, 34], [36, 8, 26], [-34, 10, 24], [10, -16, 24]]) { c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, 7); c.fill(); }
+      c.fillStyle = 'rgba(120,150,200,0.16)'; for (const [x, y, s] of [[140, 90, 1], [420, 60, 1.3], [760, 110, 0.9], [930, 50, 0.7]]) { c.beginPath(); c.ellipse(x + 4 * s, y + 22 * s, 58 * s, 10 * s, 0, 0, 7); c.fill(); }   /* the clouds' shaded undersides */
+      const glow = c.createRadialGradient(860, 150, 20, 860, 150, 130); glow.addColorStop(0, 'rgba(255,240,170,0.55)'); glow.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = glow; c.fillRect(700, 0, 324, 300);
       c.fillStyle = '#ffe680'; c.beginPath(); c.arc(860, 150, 38, 0, 7); c.fill();
+      for (const [col, base, amp, f1, f2] of [['#b7cdea', 262, 30, 210, 71], ['#a3cdb4', 286, 24, 150, 53]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 20) c.lineTo(x, base + amp * Math.sin(x / f1 + 1) + amp * 0.5 * Math.sin(x / f2)); c.lineTo(W, H); c.fill(); }   /* far hills, paler with distance */
       c.fillStyle = '#8fc98a'; c.beginPath(); c.moveTo(0, 330); for (let x = 0; x <= W; x += 40) c.lineTo(x, 300 + 34 * Math.sin(x / 130) + 18 * Math.sin(x / 47)); c.lineTo(W, H); c.lineTo(0, H); c.fill();
       if (kind === 'campus') { // brick halls across a quad
         for (const [x, w, h, col] of [[40, 210, 190, '#b5654a'], [300, 150, 150, '#c47a55'], [520, 260, 210, '#a85a44'], [840, 170, 160, '#bd6e50']]) {
-          c.fillStyle = col; c.fillRect(x, 340 - h, w, h); c.fillStyle = '#5a3a30'; c.fillRect(x - 6, 340 - h - 12, w + 12, 14);
-          c.fillStyle = '#fdf3c4'; for (let wy = 340 - h + 22; wy < 320; wy += 40) for (let wx = x + 16; wx < x + w - 22; wx += 36) c.fillRect(wx, wy, 18, 24);
+          c.fillStyle = col; c.fillRect(x, 340 - h, w, h); c.fillStyle = 'rgba(0,0,0,0.07)'; for (let by = 340 - h + 8; by < 340; by += 9) c.fillRect(x, by, w, 1.2);   /* brick courses */ c.fillStyle = 'rgba(40,20,40,0.16)'; c.fillRect(x + w * 0.74, 340 - h, w * 0.26, h);   /* the side away from the sun */
+          c.fillStyle = '#5a3a30'; c.fillRect(x - 6, 340 - h - 12, w + 12, 14); c.fillStyle = '#7a5245'; c.fillRect(x - 6, 340 - h - 12, w + 12, 4);
+          for (let wy = 340 - h + 22; wy < 320; wy += 40) for (let wx = x + 16; wx < x + w - 22; wx += 36) { c.fillStyle = '#f4ead0'; c.fillRect(wx - 2, wy - 2, 22, 28); c.fillStyle = (wx + wy) % 5 < 2 ? '#fff6c9' : '#9cc4e0'; c.fillRect(wx, wy, 18, 24); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(wx, wy, 6, 24); c.fillStyle = '#f4ead0'; c.fillRect(wx + 8, wy, 2, 24); c.fillRect(wx, wy + 11, 18, 2); c.fillRect(wx - 3, wy + 25, 24, 3); }
+          c.fillStyle = '#4a2f28'; c.fillRect(x + w / 2 - 11, 340 - 34, 22, 34); c.fillStyle = '#f4ead0'; c.fillRect(x + w / 2 - 14, 340 - 37, 28, 4);
         }
         c.fillStyle = '#e9e2cf'; c.beginPath(); c.moveTo(430, H); c.lineTo(500, 345); c.lineTo(540, 345); c.lineTo(640, H); c.fill();
       } else { // a quiet street: houses, a fence
         for (const [x, w, h, col, roof] of [[60, 200, 110, '#f1d9a8', '#b5523f'], [380, 180, 100, '#cfe3f2', '#5d6f8a'], [700, 220, 120, '#f4c9c0', '#7a4a3a']]) {
           c.fillStyle = col; c.fillRect(x, 345 - h, w, h); c.fillStyle = roof; c.beginPath(); c.moveTo(x - 14, 345 - h); c.lineTo(x + w / 2, 345 - h - 62); c.lineTo(x + w + 14, 345 - h); c.fill();
-          c.fillStyle = '#7fb6dd'; c.fillRect(x + 22, 345 - h + 26, 34, 34); c.fillRect(x + w - 58, 345 - h + 26, 34, 34); c.fillStyle = '#6b4a35'; c.fillRect(x + w / 2 - 15, 345 - 56, 30, 56);
+          c.fillStyle = 'rgba(40,20,40,0.12)'; c.fillRect(x + w * 0.74, 345 - h, w * 0.26, h); c.fillStyle = 'rgba(0,0,0,0.06)'; for (let by = 345 - h + 10; by < 345; by += 11) c.fillRect(x, by, w, 1.2);   /* siding boards, and the shaded end */
+          c.fillStyle = roof; c.fillRect(x + w * 0.68, 345 - h - 58, 16, 40);   /* chimney */
+          for (const wx of [x + 22, x + w - 58]) { c.fillStyle = '#fff'; c.fillRect(wx - 3, 345 - h + 23, 40, 40); c.fillStyle = '#7fb6dd'; c.fillRect(wx, 345 - h + 26, 34, 34); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(wx, 345 - h + 26, 11, 34); c.fillStyle = '#fff'; c.fillRect(wx + 15.5, 345 - h + 26, 3, 34); c.fillRect(wx, 345 - h + 41.5, 34, 3); c.fillRect(wx - 5, 345 - h + 62, 44, 4); }
+          c.fillStyle = '#6b4a35'; c.fillRect(x + w / 2 - 15, 345 - 56, 30, 56); c.fillStyle = '#84604a'; c.fillRect(x + w / 2 - 11, 345 - 51, 22, 20); c.fillRect(x + w / 2 - 11, 345 - 27, 22, 22); c.fillStyle = '#f2c94c'; c.beginPath(); c.arc(x + w / 2 + 9, 345 - 26, 2.4, 0, 7); c.fill();
         }
         c.fillStyle = '#fff'; for (let x = 0; x < W; x += 22) c.fillRect(x, 372, 12, 46); c.fillRect(0, 384, W, 8);
       }
-      for (const [x, y, s] of [[250, 350, 1], [660, 356, 1.1], [985, 348, 0.9], [20, 360, 0.8]]) { c.fillStyle = '#6b4a35'; c.fillRect(x - 6 * s, y, 12 * s, 70 * s); c.fillStyle = '#3f8f52'; c.beginPath(); c.arc(x, y - 6 * s, 44 * s, 0, 7); c.fill(); c.fillStyle = '#56ab66'; c.beginPath(); c.arc(x - 12 * s, y - 20 * s, 26 * s, 0, 7); c.fill(); }
-      c.fillStyle = '#7dbd76'; c.fillRect(0, 430, W, H);
+      { const lawn = c.createLinearGradient(0, 400, 0, H); lawn.addColorStop(0, '#86c57e'); lawn.addColorStop(1, '#6fb26c'); c.fillStyle = lawn; c.fillRect(0, 430, W, H); }
+      for (const [x, y, s] of [[250, 350, 1], [660, 356, 1.1], [985, 348, 0.9], [20, 360, 0.8]]) { c.fillStyle = 'rgba(30,70,40,0.22)'; c.beginPath(); c.ellipse(x + 16 * s, y + 70 * s, 50 * s, 9 * s, 0, 0, 7); c.fill();   /* its shadow on the grass */
+        c.fillStyle = '#6b4a35'; c.fillRect(x - 6 * s, y, 12 * s, 70 * s); c.fillStyle = '#54392a'; c.fillRect(x + 1 * s, y, 5 * s, 70 * s);
+        for (const [dx, dy, r, col] of [[0, -6, 44, '#3a8550'], [-20, 8, 28, '#3a8550'], [22, 6, 30, '#347a49'], [-12, -20, 28, '#56ab66'], [10, -30, 20, '#56ab66'], [-18, -26, 13, '#7cc682'], [4, -38, 9, '#7cc682']]) { c.fillStyle = col; c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, 7); c.fill(); } }
+      { let sd = 5; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 220; i++) { const gx = rnd() * W, gy = 436 + rnd() * 72; c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(30,90,40,0.16)'; c.fillRect(gx, gy, 1.6, 5 + rnd() * 4); }
+        for (let i = 0; i < 46; i++) { const fx = rnd() * W, fy = 442 + rnd() * 64; c.fillStyle = ['#fff', '#ffe27a', '#ff9ec4', '#c8b6ff'][i % 4]; c.beginPath(); c.arc(fx, fy, 2.3, 0, 7); c.fill(); }   /* grass blades and a scatter of flowers */
+        for (const bx of [130, 470, 800]) for (const [dx, r] of [[0, 20], [22, 15], [-20, 14]]) { c.fillStyle = dx ? '#4c9c5c' : '#3f8f52'; c.beginPath(); c.arc(bx + dx, 432, r, Math.PI, 0); c.fill(); } }
     });
     const m = new THREE.MeshBasicMaterial({ map: tex }); worldMats.push(m); return m;
   }
   // ---- walls: flat panels that face into the room, so the room is open to a camera outside it and closed from within ----
   const FACE = { N: [0, 1, 0, 0], S: [Math.PI, -1, 0, 0], W: [Math.PI / 2, 0, 0, 1], E: [-Math.PI / 2, 0, 0, -1] }; // facing: rotation, and which way "in" is
+  // A wall's paint: its colour, a little lighter toward the ceiling and darker toward the floor (where less light reaches), a soft
+  // shadow line under the ceiling, faint vertical stripes like wallpaper, and a fine grain so it is not one flat field.
+  const wallTex = {};
+  function wallPaint(colour) { if (wallTex[colour]) return wallTex[colour]; const t = paint(256, 512, (c, W, H) => { c.fillStyle = colour; c.fillRect(0, 0, W, H);
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0.16)'); g.addColorStop(0.07, 'rgba(255,255,255,0.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0.02)'); g.addColorStop(0.86, 'rgba(0,0,0,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.30)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      for (let x = 0; x < W; x += 32) { c.fillStyle = 'rgba(255,255,255,0.045)'; c.fillRect(x, 0, 14, H); c.fillStyle = 'rgba(0,0,0,0.03)'; c.fillRect(x + 14, 0, 1.5, H); }
+      let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.045)'; c.fillRect(rnd() * W, rnd() * H, 1.5, 1.5 + rnd() * 3); } });
+    t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return wallTex[colour] = t; }
+  // Where a floor meets the walls it is a little darker, and darker again in the corners: a see-through painting laid just over the floor.
+  function floorShade(x0, x1, z0, z1) { const t = paint(256, 256, (c, W, H) => { c.clearRect(0, 0, W, H); for (const [a, b, d, e] of [[0, 0, 0, 44], [0, H, 0, H - 44], [0, 0, 44, 0], [W, 0, W - 44, 0]]) { const g = c.createLinearGradient(a, b, d, e); g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, floorY + 0.004, (z0 + z1) / 2); m.renderOrder = 1; into.add(m); return m; }
   function wall(face, fixed, from, to, height, colour, holes = [], worldMat = null, trim = '#f3ead8') {
-    const [ry] = FACE[face], alongX = face === 'N' || face === 'S', mat = toon(colour);
-    const piece = (a, b, y0, y1) => { if (b - a < 0.01 || y1 - y0 < 0.01) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(b - a, y1 - y0), mat); const c = (a + b) / 2, y = floorY + (y0 + y1) / 2; m.position.set(alongX ? c : fixed, y, alongX ? fixed : c); m.rotation.y = ry; into.add(m); };
+    const [ry] = FACE[face], alongX = face === 'N' || face === 'S', mat = toon('#ffffff', { map: wallPaint(colour) });
+    /* each piece of wall takes its part of one painting of the whole wall (1.2 m wide, repeating; as tall as the wall), so the shading and
+       the faint stripes line up across the pieces above, below and beside a window */
+    const piece = (a, b, y0, y1) => { if (b - a < 0.01 || y1 - y0 < 0.01) return; const geo = new THREE.PlaneGeometry(b - a, y1 - y0), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + (b - a) * uv.getX(i)) / 1.2, (y0 + (y1 - y0) * uv.getY(i)) / height); const m = new THREE.Mesh(geo, mat); const c = (a + b) / 2, y = floorY + (y0 + y1) / 2; m.position.set(alongX ? c : fixed, y, alongX ? fixed : c); m.rotation.y = ry; into.add(m); };
     const hs = [...holes].sort((p, q) => p.at - q.at); let u = from;
     for (const h of hs) { const a = h.at - h.w / 2, b = h.at + h.w / 2; piece(u, a, 0, height); piece(a, b, 0, h.y0); piece(a, b, h.y1, height); u = b;
       // the window: frame, sill, cross bars, a hint of glass, and the world beyond it
@@ -106,7 +132,9 @@ export function buildPlaces(THREE, A) {
   // =================================== her dorm room ===================================
   const dorm = new THREE.Group(); into = dorm; place = 'dorm';
   const D = { x0: -2.05, x1: 3.1, z0: backZ - 0.32, z1: hip.z + 3.05, h: 2.5 }, campus = world('campus');
-  TAG = 'floor'; reg(flat(D.x1 - D.x0, D.z1 - D.z0, (D.x0 + D.x1) / 2, floorY - 0.006, (D.z0 + D.z1) / 2, toon('#3a2f52'), true));
+  const carpet = paint(256, 256, (c, W, H) => { c.fillStyle = '#3a2f52'; c.fillRect(0, 0, W, H); let sd = 11; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.10)'; c.fillRect(rnd() * W, rnd() * H, 2, 2); }
+    c.strokeStyle = 'rgba(190,160,255,0.10)'; c.lineWidth = 3; for (let k = -W; k < W * 2; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + H, H); c.stroke(); c.beginPath(); c.moveTo(k + H, 0); c.lineTo(k, H); c.stroke(); } }); carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping; carpet.repeat.set(5, 5); carpet.anisotropy = 4;
+  TAG = 'floor'; reg(flat(D.x1 - D.x0, D.z1 - D.z0, (D.x0 + D.x1) / 2, floorY - 0.006, (D.z0 + D.z1) / 2, toon('#ffffff', { map: carpet }), true)); TAG = ''; floorShade(D.x0, D.x1, D.z0, D.z1);
   TAG = ''; flat(D.x1 - D.x0, D.z1 - D.z0, (D.x0 + D.x1) / 2, floorY + D.h, (D.z0 + D.z1) / 2, toon('#efe9f5'), false);
   wall('N', D.z0, D.x0, D.x1, D.h, '#6d5a8f', [{ at: 0.1, w: 1.15, y0: 1.05, y1: 2.05 }], campus);
   wall('W', D.x0, D.z0, D.z1, D.h, '#7a669c', [{ at: hip.z + 0.55, w: 1.2, y0: 0.95, y1: 2.0 }], campus);
@@ -133,7 +161,7 @@ export function buildPlaces(THREE, A) {
   const house = new THREE.Group(); into = house; place = 'house'; house.visible = false;
   const Hh = { x0: -4.5, x1: 3.1, z0: backZ - 0.36, z1: hip.z + 4.7, h: 2.75 }, yard = world('yard');
   const boards = paint(512, 512, (c, W, H) => { c.fillStyle = '#c99a63'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 64) { c.fillStyle = y % 128 ? '#c39258' : '#d1a46d'; c.fillRect(0, y, W, 62); c.fillStyle = '#9a6f3f'; c.fillRect(0, y + 62, W, 2); c.fillRect((y * 3) % W, y, 2, 62); c.fillRect((y * 5 + 200) % W, y, 2, 62); } }); boards.wrapS = boards.wrapT = THREE.RepeatWrapping; boards.repeat.set(4, 5);
-  TAG = 'floor'; reg(flat(Hh.x1 - Hh.x0, Hh.z1 - Hh.z0, (Hh.x0 + Hh.x1) / 2, floorY - 0.006, (Hh.z0 + Hh.z1) / 2, toon('#ffffff', { map: boards }), true));
+  TAG = 'floor'; reg(flat(Hh.x1 - Hh.x0, Hh.z1 - Hh.z0, (Hh.x0 + Hh.x1) / 2, floorY - 0.006, (Hh.z0 + Hh.z1) / 2, toon('#ffffff', { map: boards }), true)); TAG = ''; floorShade(Hh.x0, Hh.x1, Hh.z0, Hh.z1);
   TAG = ''; flat(Hh.x1 - Hh.x0, Hh.z1 - Hh.z0, (Hh.x0 + Hh.x1) / 2, floorY + Hh.h, (Hh.z0 + Hh.z1) / 2, toon('#fbf7ef'), false);
   wall('N', Hh.z0, Hh.x0, Hh.x1, Hh.h, '#f1dfc2', [{ at: -2.9, w: 1.5, y0: 0.95, y1: 2.15 }, { at: 0.1, w: 1.2, y0: 1.05, y1: 2.1 }], yard, '#ffffff');
   wall('W', Hh.x0, Hh.z0, Hh.z1, Hh.h, '#eed6b4', [{ at: hip.z + 1.7, w: 2.4, y0: 0.6, y1: 2.25 }], yard, '#ffffff');
