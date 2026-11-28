@@ -37,7 +37,7 @@ for (const [name, url] of [['old', 'http://localhost:8098/index.html?test'], ['n
     await p.evaluate(() => window.TR.menu()); await p.waitForTimeout(300); await p.screenshot({ path: 'n0-menu.png' });
     // name modal must swallow game keys
     await p.evaluate(() => { window.TR.menu(); document.querySelector('#nameBtn').click(); });
-    await p.keyboard.type('Dee 3 e'); await p.waitForTimeout(200);
+    await p.keyboard.type('Dee Lane 3 e'); await p.waitForTimeout(200);
     console.log('modal typing:', await p.evaluate(() => JSON.stringify({ val: document.querySelector('#nm').value, phase: window.TR.S.phase })));
     await p.keyboard.press('Enter'); console.log('who:', await p.evaluate(() => document.querySelector('#who').textContent + ' | modal hidden ' + document.querySelector('#modal').classList.contains('hidden')));
     await p.evaluate(() => { const T = window.TR; T.startModule('flow'); for (let i = 0; i < 99 && T.S.phase === 'run'; i++) { const st = T.cur(); if (st.type === 'info') T.next(); else break; } T.S.i = T.S.mod.steps.length; T.next(); });

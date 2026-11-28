@@ -40,6 +40,13 @@ body>canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}
 #mbox h2{margin-bottom:8px}#mbox p{margin:6px 0}
 #mbox input,#mbox textarea{width:100%;font:inherit;font-size:16px;padding:6px;border:1px solid #888;border-radius:4px;margin:6px 0}
 #mbox button{background:#000;color:var(--y);border:0;border-radius:4px;padding:8px 14px;font-size:15px;cursor:pointer;margin:4px 6px 4px 0}
+#mbox .rep{font-size:15px}#mbox .rh{display:flex;justify-content:space-between;align-items:center;background:#000;color:#fff;padding:10px 14px;border-radius:4px;margin-bottom:10px}#mbox .rh b{color:#FDDB33;font-size:18px}
+#mbox .rr{font-size:26px;font-weight:700;padding:4px 14px;border-radius:4px}#mbox .rr.ok{background:#2E7D32}#mbox .rr.no{background:#C00000}
+#mbox .rep h3{margin:14px 0 6px;font-size:17px;border-bottom:3px solid #FDDB33;padding-bottom:2px}#mbox .kv th{width:22%}
+#mbox .imp{border-left:5px solid #FDDB33;background:#fafafa;padding:6px 10px;margin:6px 0}#mbox .it{font-weight:700}#mbox .tag{color:#fff;font-size:12px;padding:1px 6px;border-radius:3px;margin-right:4px}
+#mbox .cnt{font-weight:400;color:#595959}#mbox .iw{margin-top:2px}#mbox .if{margin-top:2px;color:#2E7D32;font-weight:700}#mbox .iy{margin-top:2px;color:#595959}#mbox .tg{color:#595959}
+#mbox ul{margin:4px 0 4px 20px}#mbox .sig td{height:34px;width:33%;color:#595959;font-size:13px;vertical-align:top}
+@media print{body>*:not(#modal){display:none!important}#modal{position:static;background:none;display:block}#mbox{width:auto;max-height:none;overflow:visible;box-shadow:none;border:0;padding:0}.noprint{display:none}#mbox .rh,#mbox .rr,#mbox .tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{overflow:visible;height:auto;background:#fff}}
 #mbox table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
 #mbox th,#mbox td{border:1px solid var(--line);padding:4px 6px;text-align:left}
 #mbox th{background:#F2F2F2}
@@ -891,17 +898,18 @@ const now = () => performance.now() / 1000;
    ============================================================ */
 const S = { tool: null, riding: null, mod: null, i: 0, k: 0, t0: 0, mistakes: [], viol: [], held: null, sub: null, inspected: {}, phase: 'menu', guide: LS.getItem(LS_GUIDE) !== '0', found: {} };
 const cur = () => S.mod && S.mod.steps[S.i];
-function mistake(msg) { S.mistakes.push({ step: S.i + 1, title: cur() ? cur().title : '', msg }); beep(160, .25, 'sawtooth', .07); buzz(.9, 160); toast(msg, 'bad', 3.4); }
+function mistake(msg) { const st = cur(); S.mistakes.push({ step: S.i + 1, title: st ? st.title : S.phase === 'hunt' ? 'Naming the waste' : '', msg, area: st ? AREA[st.type] || 'Other' : 'Spotting waste', fix: stepFix(st), why: st ? st.why || '' : '' }); beep(160, .25, 'sawtooth', .07); buzz(.9, 160); toast(msg, 'bad', 3.4); }
 function violation(msg, key) {
   const t = now(); if (F.lastV[key] && t - F.lastV[key] < 4) return; F.lastV[key] = t;
-  S.viol.push({ step: S.i + 1, msg }); beep(140, .4, 'sawtooth', .08); buzz(1, 300); toast('SAFETY: ' + msg, 'bad', 3.6);
+  const st = cur(); S.viol.push({ step: S.i + 1, msg, title: st ? st.title : '', why: st ? st.why || '' : '' }); beep(140, .4, 'sawtooth', .08); buzz(1, 300); toast('SAFETY: ' + msg, 'bad', 3.6);
 }
 function buzz(v, ms) { for (const gp of [XRIN.left, XRIN.right]) { try { const a = gp && (gp.hapticActuators && gp.hapticActuators[0]); if (a && a.pulse) a.pulse(v, ms); } catch (e) { } } }
 function good(msg) { beep(1400, .06); beep(1800, .06); buzz(.4, 40); if (msg) toast(msg, 'good', 1.6); }
 
 const MODS = {};
 function startModule(id) {
-  const m = MODS[id]; S.mod = m; S.i = 0; S.k = 0; S.t0 = now(); S.mistakes = []; S.viol = []; S.held = null; S.sub = null; S.inspected = {}; S.found = {}; S.phase = 'run';
+  if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting) return askName(() => startModule(id));   /* reports need a full name */
+  const m = MODS[id]; S.mod = m; S.lastMod = id; S.i = 0; S.k = 0; S.t0 = now(); S.stepT = []; S.stepAt = now(); S.mistakes = []; S.viol = []; S.held = null; S.sub = null; S.inspected = {}; S.found = {}; S.phase = 'run';
   clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id);
   m.setup && m.setup();
   placePlayer(m.start.x, m.start.z, m.start.yaw);
@@ -917,7 +925,7 @@ function enterStep() {
   if (chipSt.on && !renderer.xr.isPresenting) { toast(`Step ${S.i + 1}: ${st.title}`, 'info', 2.5); const c = $('#chip'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); }
   placePanelVR('soft');
 }
-function next() { const st = cur(); st && st.after && st.after(); S.i++; enterStep(); }
+function next() { const st = cur(); st && st.after && st.after(); S.stepT[S.i] = (S.stepT[S.i] || 0) + now() - S.stepAt; S.stepAt = now(); S.i++; enterStep(); }
 function showStep() {
   const st = cur(), m = S.mod; if (!st) return;
   if (S.sub) return setPanel(S.sub);
@@ -1000,15 +1008,113 @@ function drop(st) {
 
 /* results, records and the kaizen card */
 function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }   /* local time, not UTC */
-function finish() {
-  const m = S.mod, secs = Math.round(now() - S.t0);
-  const score = Math.max(0, 100 - 5 * S.mistakes.length - 10 * S.viol.length), pass = score >= 80 && !S.viol.some(v => /Missed a defect|struck/i.test(v.msg));
-  const rec = { name: trainee(), module: m.name, date: stamp(), secs, mistakes: S.mistakes.length, safety: S.viol.length, score, pass: pass ? 'PASS' : 'RETRY', notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | ') };
-  const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs));
-  S.phase = 'done'; S.lastRec = rec;
-  const top = [...S.viol.map(v => 'SAFETY #' + v.step + ': ' + v.msg), ...S.mistakes.map(x => '#' + x.step + ': ' + x.msg)].slice(0, 5);
-  setPanel({ title: `${m.name}: ${pass ? 'PASS' : 'RETRY'}`, sub: `${trainee()} · ${Math.floor(secs / 60)} min ${secs % 60} s`, text: `Score ${score} of 100. Mistakes ${S.mistakes.length}, safety ${S.viol.length}.` + (top.length ? '\n\n' + top.join('\n') : '\n\nClean run.') + (m.target ? '\n\nFloor target: ' + m.target : ''), btns: [{ icon: 'idea', label: 'Kaizen card: what slowed you down?', fn: kaizenCard, hot: true }, { icon: 'again', label: 'Run it again', fn: () => startModule(m.id) }, { icon: 'menu', label: 'Menu', fn: menu }] });
+/* ============================================================
+   COMPLETION REPORT: performance and areas to improve, per trainee and run.
+   Built at the end of every module, saved with the record (Records > Report), printable, short version on the VR board.
+   ============================================================ */
+const AREA = { rf: 'Device and EWM entry', keys: 'Device and EWM entry', scan: 'Scanning', choice: 'Knowing the standard work', info: 'Knowing the standard work',
+  interact: 'Hands-on handling', carry: 'Hands-on handling', order: 'Hands-on handling', drive: 'Driving the truck', inspect: 'Pre-shift inspection', hunt: 'Spotting waste' };
+function stepFix(st) {   /* the right way, in words, for a step */
+  if (!st) return '';
+  if (st.type === 'choice') { const c = Array.isArray(st.correct) ? st.correct[0] : st.correct; return 'Right answer: ' + st.opts[c] + '.'; }
+  if (st.type === 'rf') {
+    const f = (typeof st.scr === 'function' ? st.scr() : st.scr).fields || [], parts = f.map(x => (x.via === 'type' ? 'type ' : 'scan ') + (Array.isArray(x.expect) ? 'the right totes' : x.expect) + ' into ' + x.label);
+    if (st.seq) parts.push('press ' + st.seq.join(', then '));
+    else if (st.key) parts.push('press ' + st.key);
+    return parts.length ? 'Right way: ' + parts.join(', then ') + '.' : '';
+  }
+  if (st.type === 'interact' || st.type === 'carry') { const t = [].concat(st.type === 'carry' ? st.dest : st.target)[0], o = OBJ[t]; return o ? 'Right one: ' + o.userData.name + '.' : ''; }
+  if (st.type === 'order') return 'Right order: ' + st.seq.map(id => OBJ[id] ? OBJ[id].userData.name : id).join(', then ') + '.';
+  return '';
+}
+function fullName(n) { const w = String(n || '').trim().split(/\s+/).filter(x => /[A-Za-z]{2,}/.test(x)); return w.length >= 2; }
+function buildReport() {
+  const m = S.mod, hunt = m.id === 'hunt', secs = Math.round(now() - S.t0);
+  const steps = hunt ? [] : m.steps.map((st, i) => ({ n: i + 1, title: st.title, type: st.type, area: AREA[st.type] || 'Other', t: S.stepT[i] || 0, st }));
+  const score = hunt ? Math.max(0, Math.round(100 * Object.keys(S.found).length / HUNT.length) - 5 * S.mistakes.length) : Math.max(0, 100 - 5 * S.mistakes.length - 10 * S.viol.length);
+  const critical = S.viol.filter(v => /Missed a defect|struck/i.test(v.msg));
+  const pass = hunt ? Object.keys(S.found).length === HUNT.length : score >= 80 && !critical.length;
+  /* areas: how each part of the job went */
+  const areas = {};
+  for (const s of steps) { const a = areas[s.area] || (areas[s.area] = { area: s.area, steps: 0, mistakes: 0, safety: 0 }); a.steps++; }
+  if (hunt) areas['Spotting waste'] = { area: 'Spotting waste', steps: HUNT.length, mistakes: 0, safety: 0 };
+  for (const x of S.mistakes) { const a = areas[x.area] || (areas[x.area] = { area: x.area, steps: 0, mistakes: 0, safety: 0 }); a.mistakes++; }
+  if (S.viol.length) { areas.Safety = areas.Safety || { area: 'Safety', steps: 0, mistakes: 0, safety: 0 }; areas.Safety.safety = S.viol.length; }
+  const areaList = Object.values(areas);
+  /* areas to improve, one entry per step, safety first */
+  const by = new Map();
+  for (const v of S.viol) { const k = 's' + v.step + v.msg.split('.')[0]; if (!by.has(k)) by.set(k, { step: v.step, title: v.title || (steps[v.step - 1] || {}).title || '', area: 'Safety', severity: critical.includes(v) ? 'critical' : 'safety', count: 0, msgs: [], fix: v.msg.split('. ').slice(1).join('. ') || '', why: v.why || '' }); const e = by.get(k); e.count++; if (!e.msgs.includes(v.msg.split('. ')[0] + '.')) e.msgs.push(v.msg.split('. ')[0] + '.'); }
+  for (const x of S.mistakes) { const k = 'm' + x.step; if (!by.has(k)) by.set(k, { step: x.step, title: x.title, area: x.area, severity: 'mistake', count: 0, msgs: [], fix: x.fix || '', why: x.why || '' }); const e = by.get(k); e.count++; if (!e.msgs.includes(x.msg) && e.msgs.length < 3) e.msgs.push(x.msg); }
+  const rank = { critical: 0, safety: 1, mistake: 2 };
+  const improve = [...by.values()].sort((a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count || a.step - b.step);
+  if (hunt) { const miss = HUNT.filter(h => !S.found[h.id]); if (miss.length) improve.push({ step: 0, title: `${miss.length} waste${miss.length > 1 ? 's' : ''} not found`, area: 'Spotting waste', severity: 'mistake', count: miss.length, msgs: miss.map(h => h.what), fix: 'Walk the floor again and look for: ' + miss.map(h => h.answer[0]).join(', ') + '.', why: 'We study the process, not the person.' }); }
+  /* time: the steps that took much longer than your usual step */
+  const ts = steps.filter(s => s.type !== 'info' && s.t > 0).map(s => s.t).sort((a, b) => a - b), med = ts.length ? ts[Math.floor(ts.length / 2)] : 0;
+  const slow = steps.filter(s => s.type !== 'info' && med && s.t > Math.max(20, med * 2.5)).sort((a, b) => b.t - a.t).slice(0, 3).map(s => ({ step: s.n, title: s.title, t: Math.round(s.t) }));
+  const strengths = areaList.filter(a => a.steps && !a.mistakes && !a.safety && a.area !== 'Knowing the standard work' || (a.area === 'Knowing the standard work' && a.steps > 1 && !a.mistakes)).map(a => a.area);
+  const clean = hunt ? 0 : steps.filter(s => !S.mistakes.some(x => x.step === s.n) && !S.viol.some(v => v.step === s.n)).length;
+  /* earlier runs of the same module by the same person */
+  const history = JSON.parse(LS.getItem(LS_REC) || '[]').filter(r => r.name && r.name === trainee() && r.module === m.name).map(r => ({ date: r.date, score: r.score, pass: r.pass }));
+  /* what to do next */
+  const nextSteps = [];
+  if (critical.length) nextSteps.push('Review the safety points below with your trainer before running this module again. A missed defect or a strike always means a retry.');
+  else if (S.viol.length) nextSteps.push('Go over the safety calls below with your trainer.');
+  if (pass && !S.mistakes.length && !S.viol.length) nextSteps.push('Clean run. Ready for a hands-on check-off on the floor with a trainer.');
+  else if (pass) nextSteps.push('Passed. Run it once more and aim for a clean run' + (improve.length ? ', paying attention to: ' + improve.slice(0, 3).map(e => e.title).join('; ') : '') + '.');
+  else nextSteps.push('Run it again. Focus on: ' + improve.slice(0, 3).map(e => e.title).join('; ') + '.');
+  if (areas['Device and EWM entry'] && areas['Device and EWM entry'].mistakes) nextSteps.push('Practise the device screens: the right key matters as much as the right value (F4, F7, F8, Enter).');
+  if (slow.length) nextSteps.push('Speed comes with repetition. The slowest steps were: ' + slow.map(s => s.title).join('; ') + '.');
+  if (history.length) { const last = history[history.length - 1]; nextSteps.push(score > last.score ? `Better than your last run (${last.score} on ${last.date}).` : score < last.score ? `Lower than your last run (${last.score} on ${last.date}).` : `Same score as your last run (${last.date}).`); }
+  return { v: 1, name: trainee() || '(name not set)', module: m.name, date: stamp(), secs, score, pass: pass ? 'PASS' : 'RETRY', steps: hunt ? HUNT.length : steps.length, clean, found: hunt ? Object.keys(S.found).length : null,
+    mistakes: S.mistakes.length, safety: S.viol.length, areas: areaList, strengths, improve: improve.map(({ step, title, area, severity, count, msgs, fix, why }) => ({ step, title, area, severity, count, msgs, fix, why })), slow, history, target: m.target || '', nextSteps };
+}
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+function reportHTML(r) {
+  const sev = { critical: ['#C00000', 'CRITICAL'], safety: ['#C00000', 'SAFETY'], mistake: ['#b26a00', 'MISTAKE'] };
+  const bar = (a) => { const ok = Math.max(0, a.steps - a.mistakes); return a.area === 'Safety' ? `<td colspan="2">${a.safety} safety call${a.safety === 1 ? '' : 's'}</td>` : `<td>${a.steps ? Math.round(100 * Math.min(ok, a.steps) / a.steps) + '%' : ''}</td><td>${a.mistakes || '0'}</td>`; };
+  return `<div class="rep">
+  <div class="rh"><div><b>ARDEN DC TRAINER</b><div>Completion report</div></div><div class="rr ${r.pass === 'PASS' ? 'ok' : 'no'}">${r.pass}</div></div>
+  <table class="kv"><tr><th>Trainee</th><td>${esc(r.name)}</td><th>Module</th><td>${esc(r.module)}</td></tr>
+  <tr><th>Date</th><td>${esc(r.date)}</td><th>Time</th><td>${mmss(r.secs)}</td></tr>
+  <tr><th>Score</th><td><b>${r.score}</b> of 100</td><th>${r.found != null ? 'Found' : 'Clean steps'}</th><td>${r.found != null ? r.found + ' of ' + r.steps : r.clean + ' of ' + r.steps}</td></tr>
+  <tr><th>Mistakes</th><td>${r.mistakes}</td><th>Safety calls</th><td>${r.safety}</td></tr></table>
+  <h3>How each part went</h3>
+  <table><tr><th>Area</th><th>Right first time</th><th>Mistakes</th></tr>${r.areas.map(a => `<tr><td>${esc(a.area)}</td>${bar(a)}</tr>`).join('')}</table>
+  ${r.strengths.length ? `<h3>Strengths</h3><p>${r.strengths.map(esc).join(', ')}: no mistakes.</p>` : ''}
+  <h3>Areas to improve</h3>
+  ${r.improve.length ? r.improve.map(e => `<div class="imp"><div class="it"><span class="tag" style="background:${sev[e.severity][0]}">${sev[e.severity][1]}</span> ${esc(e.title)}${e.step ? ` <span class="cnt">(trainer step ${e.step})</span>` : ''}${e.count > 1 ? ` <span class="cnt">(${e.count} times)</span>` : ''}</div>
+    <div class="iw">What happened: ${e.msgs.map(esc).join(' ')}</div>${e.fix ? `<div class="if">${esc(e.fix)}</div>` : ''}${e.why ? `<div class="iy">Why it matters: ${esc(e.why)}</div>` : ''}</div>`).join('') : '<p>None. Every step was right the first time.</p>'}
+  ${r.slow.length ? `<h3>Slowest steps</h3><p>${r.slow.map(s => `Step ${s.step}, ${esc(s.title)}: ${mmss(s.t)}`).join('<br>')}</p>` : ''}
+  <h3>Next steps</h3><ul>${r.nextSteps.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+  ${r.target ? `<p class="tg">Floor target: ${esc(r.target)}</p>` : ''}
+  ${r.history.length ? `<h3>Earlier runs</h3><p>${r.history.slice(-5).map(h => `${esc(h.date)}: ${h.score} (${esc(h.pass)})`).join('<br>')}</p>` : ''}
+  <table class="sig"><tr><td>Trainee signature</td><td>Trainer signature</td><td>Date</td></tr><tr><td></td><td></td><td></td></tr></table>
+  </div>`;
+}
+function showReport(r) {
+  modal(reportHTML(r) + `<div class="noprint"><button id="rpPrint">Print or save as PDF</button><button id="rpClose">Close</button></div>`);
+  $('#rpPrint').onclick = () => window.print(); $('#rpClose').onclick = closeModal;
+}
+function reportOnBoard(r, page = 0) {   /* the short version for the headset */
+  const items = r.improve.map(e => `${e.severity !== 'mistake' ? 'SAFETY ' : ''}${e.step ? '#' + e.step + ' ' : ''}${e.title}. ${e.fix || e.msgs[0] || ''}`);
+  const per = 3, pages = Math.max(1, Math.ceil(items.length / per)), shown = items.slice(page * per, page * per + per);
+  setPanel({ title: 'Report: ' + r.module, sub: `${r.name} · ${r.pass} · ${r.score}/100 · ${mmss(r.secs)}`,
+    text: (shown.length ? 'Areas to improve' + (pages > 1 ? ` (${page + 1} of ${pages})` : '') + ':\n' + shown.join('\n') : 'No areas to improve: every step right the first time.') + (r.strengths.length && !page ? '\nStrengths: ' + r.strengths.join(', ') + '.' : ''),
+    why: r.nextSteps[0], btns: [...(page + 1 < pages ? [{ icon: 'next', label: 'More', fn: () => reportOnBoard(r, page + 1) }] : []), { icon: 'back', label: 'Back to results', fn: () => resultsPanel(r) }] });
   placePanelVR('soft');
+}
+function resultsPanel(r) {
+  const top = r.improve.slice(0, 3).map(e => (e.severity !== 'mistake' ? 'SAFETY ' : '') + (e.step ? '#' + e.step + ' ' : '') + e.title);
+  setPanel({ title: `${r.module}: ${r.pass}`, sub: `${r.name} · ${mmss(r.secs)}`, text: `Score ${r.score} of 100. ${r.found != null ? `Found ${r.found} of ${r.steps}.` : `${r.clean} of ${r.steps} steps right first time.`} Mistakes ${r.mistakes}, safety ${r.safety}.` + (top.length ? '\n\nWork on: ' + top.join('; ') + '.' : '\n\nClean run.'),
+    btns: [{ icon: 'records', label: 'Full report', fn: () => renderer.xr.isPresenting ? reportOnBoard(r) : showReport(r), hot: true }, { icon: 'idea', label: 'Kaizen card', fn: kaizenCard }, ...(r.module !== 'Gemba waste hunt' ? [{ icon: 'again', label: 'Run it again', fn: () => startModule(S.lastMod) }] : []), { icon: 'menu', label: 'Menu', fn: menu }] });
+  placePanelVR('soft');
+}
+function finish() {
+  const r = buildReport(), m = S.mod;
+  const rec = { name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
+    improve: r.improve.map(e => (e.step ? '#' + e.step + ' ' : '') + e.title).join('; '), strengths: r.strengths.join('; '), report: r };
+  const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs));
+  S.phase = 'done'; S.lastRec = rec; resultsPanel(r);
 }
 const TIMWOODS = ['Transport', 'Inventory', 'Motion', 'Waiting', 'Overproduction', 'Over-processing', 'Defects', 'Skills (unused talent)'];
 function kaizenCard() {
@@ -1026,7 +1132,7 @@ function saveIdea(waste, note) {
 }
 function menu() {
   S.phase = 'menu'; S.mod = null; S.held = null; S.sub = null; clearSpot(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene('menu'); huntMarkers(false);
-  setPanel({ title: 'Arden DC Trainer', sub: trainee() ? 'Trainee: ' + trainee() : 'Set your name with Trainee', text: 'Pick a module. Every step follows the current standard work, and each one tells you why.', btns: [
+  setPanel({ title: 'Arden DC Trainer', sub: fullName(trainee()) ? 'Trainee: ' + trainee() : 'Set your full name with Trainee (on the page)', text: 'Pick a module. Every step follows the current standard work, and each one tells you why.', btns: [
     { icon: 'forklift', label: 'Forklift (PIT): inspect, drive, put away', fn: () => startModule('pit') },
     { icon: 'induct', label: 'Induction: EWM computer + scanner', fn: () => startModule('induct') },
     { icon: 'thor', label: 'Pick: Pallet Land on the THOR', fn: () => startModule('pick') },
@@ -1285,6 +1391,7 @@ huntSpot('w_double', 8.05, 1.2, -1, ['Transport'], 'A pallet dropped in the walk
 huntSpot('w_retype', -10, 2.0, 4.6, ['Over-processing', 'Skills (unused talent)'], 'The lead is re-typing hand-written carton weights into EWM. The weight should carry from the scale (Rec. 1).', () => { person(-10, 5.4, Math.PI, 0xff8c00); });
 function huntMarkers(on) { HP.visible = on; HUNT.forEach(h => { h.m.visible = on && !S.found[h.id]; }); }
 function startHunt() {
+  if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting) return askName(startHunt);
   S.mod = { id: 'hunt', name: 'Gemba waste hunt', steps: [] }; S.phase = 'hunt'; S.found = {}; S.mistakes = []; S.viol = []; S.t0 = now();
   clearToast(); S.held = null; S.sub = null; unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene('hunt'); huntMarkers(true); placePlayer(0, 10.2, 0); huntPanel();
 }
@@ -1303,10 +1410,7 @@ function huntHit(iid) {
 function huntDone() {
   huntMarkers(false); const n = Object.keys(S.found).length; S.sub = null;
   if (!n) return menu();   /* nothing found: no record */
-  S.phase = 'done';
-  const secs = Math.round(now() - S.t0); const score = Math.max(0, Math.round(100 * n / HUNT.length) - 5 * S.mistakes.length);
-  const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push({ name: trainee(), module: 'Gemba waste hunt', date: stamp(), secs, mistakes: S.mistakes.length, safety: 0, score, pass: n === HUNT.length ? 'PASS' : 'RETRY', notes: `found ${n}/${HUNT.length}` }); LS.setItem(LS_REC, JSON.stringify(recs));
-  setPanel({ title: 'Waste hunt done', sub: `${n} of ${HUNT.length} found`, text: `Score ${score}. Pick the waste you see most on your own shift for the idea list.`, btns: [{ label: 'Kaizen card', fn: kaizenCard, hot: true }, { label: 'Menu', fn: menu }] });
+  S.phase = 'done'; finish();
 }
 
 /* ============================================================
@@ -2016,22 +2120,29 @@ function showWho() { $('#who').textContent = trainee() ? 'Trainee: ' + trainee()
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.remove('hidden'); document.exitPointerLock && document.exitPointerLock(); for (const k in keyDown) keyDown[k] = false; }
 function ask(text, yes, fn, back) { modal(`<h2>${esc(text)}</h2><button id="askY">${esc(yes)}</button><button id="askN">Cancel</button>`); $('#askY').onclick = () => { closeModal(); fn(); }; $('#askN').onclick = () => { closeModal(); back && back(); }; }
 function closeModal() { $('#modal').classList.add('hidden'); }
-function askName() {
-  modal(`<h2>Trainee</h2><p>Name as it appears on the roster. Records stay on this device until you export them.</p><input id="nm" value="${esc(trainee())}" placeholder="First Last"><button id="nmOk">Save</button>`);
-  $('#nm').focus(); $('#nm').onkeydown = e => { if (e.key === 'Enter') $('#nmOk').click(); }; $('#nmOk').onclick = () => { LS.setItem(LS_NAME, $('#nm').value.trim()); showWho(); closeModal(); if (S.phase === 'menu') menu(); };
+function askName(then) {
+  modal(`<h2>Trainee</h2><p>Your full name, first and last, as it appears on the roster. It goes on your completion reports. Records stay on this device until you export them.</p><input id="nm" value="${esc(trainee())}" placeholder="First and last name" autocomplete="name"><div id="nmErr" style="color:#C00000;font-weight:700;min-height:20px"></div><button id="nmOk">Save</button>${trainee() ? '<button id="nmCancel">Cancel</button>' : ''}`);
+  $('#nm').focus(); $('#nm').onkeydown = e => { if (e.key === 'Enter') $('#nmOk').click(); };
+  if ($('#nmCancel')) $('#nmCancel').onclick = closeModal;
+  $('#nmOk').onclick = () => {
+    const v = $('#nm').value.trim().replace(/\s+/g, ' ');
+    if (!fullName(v)) { $('#nmErr').textContent = 'Please enter your full name: first and last.'; $('#nm').focus(); return; }
+    LS.setItem(LS_NAME, v); showWho(); closeModal(); if (S.phase === 'menu') menu(); if (typeof then === 'function') then();
+  };
 }
 function csv(rows, cols) { return [cols.join(','), ...rows.map(r => cols.map(c => { let v = String(r[c] ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(','))].join('\r\n'); }
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); }
 function showRecords() {
   const recs = JSON.parse(LS.getItem(LS_REC) || '[]'), ideas = JSON.parse(LS.getItem(LS_IDEA) || '[]');
   modal(`<h2>Training records</h2><p>${recs.length} runs on this device.</p>
-  <table><tr><th>Date</th><th>Trainee</th><th>Module</th><th>Time</th><th>Mistakes</th><th>Safety</th><th>Score</th><th>Result</th></tr>
-  ${recs.slice(-30).reverse().map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}</td><td>${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')}</td><td>${r.mistakes}</td><td>${r.safety}</td><td>${r.score}</td><td>${r.pass}</td></tr>`).join('')}</table>
+  <table><tr><th>Date</th><th>Trainee</th><th>Module</th><th>Time</th><th>Mistakes</th><th>Safety</th><th>Score</th><th>Result</th><th></th></tr>
+  ${recs.map((r, i) => [r, i]).slice(-30).reverse().map(([r, i]) => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}</td><td>${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')}</td><td>${r.mistakes}</td><td>${r.safety}</td><td>${r.score}</td><td>${r.pass}</td><td>${r.report ? `<button class="rpBtn" data-i="${i}">Report</button>` : ''}</td></tr>`).join('')}</table>
   <button id="exR">Export records (CSV)</button>
   <h2 style="margin-top:14px">Kaizen ideas</h2><p>${ideas.length} ideas.</p>
   <table><tr><th>Date</th><th>Trainee</th><th>Module</th><th>Waste</th><th>Note</th></tr>${ideas.slice(-20).reverse().map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}</td><td>${esc(r.waste)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>
   <button id="exI">Export ideas (CSV)</button><button id="clr" style="background:#C00000;color:#fff">Clear this device</button><button id="cls">Close</button>`);
-  $('#exR').onclick = () => download('arden-trainer-records.csv', csv(recs, ['date', 'name', 'module', 'secs', 'mistakes', 'safety', 'score', 'pass', 'notes']));
+  document.querySelectorAll('.rpBtn').forEach(b => b.onclick = () => { showReport(recs[+b.dataset.i].report); $('#rpClose').onclick = showRecords; });
+  $('#exR').onclick = () => download('arden-trainer-records.csv', csv(recs, ['date', 'name', 'module', 'secs', 'mistakes', 'safety', 'score', 'pass', 'improve', 'strengths', 'notes']));
   $('#exI').onclick = () => download('arden-trainer-ideas.csv', csv(ideas, ['date', 'name', 'module', 'waste', 'note']));
   $('#clr').onclick = () => ask('Delete all records and ideas on this device?', 'Delete', () => { LS.removeItem(LS_REC); LS.removeItem(LS_IDEA); showRecords(); }, showRecords);
   $('#cls').onclick = closeModal;
@@ -2068,11 +2179,11 @@ const TESTING = /[?&]test/.test(location.search);
 setBusy(LS.getItem('arden.trainer.busy') !== '0' && (!TESTING || /[?&]amb/.test(location.search)));
 placePlayer(0, 10.4, 0);
 showWho(); hudVis(); if (!TESTING && LS.getItem(LS_TOUR) !== '1') { menu(); tour(0); } else menu();
-if (!trainee() && !TESTING) askName();
+if (!fullName(trainee()) && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

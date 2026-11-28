@@ -136,6 +136,17 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 - **The password is not in this repo** (it is public). The workflow copies the repo secret `ARDENVT_PASSWORD` to Fly. With neither set the trainer is locked. To change it: change the repo secret and re-run the workflow.
 - Limits: one shared password, no per-person accounts, no lockout after wrong tries (a per-address limit would lock out a whole site sharing one Wi-Fi address). It keeps out people who only have the link. The source, including the standard work text, is readable by anyone in this public GitHub repo.
 
+## Completion report and full names (2026-11-28)
+- **Full name required:** the Trainee box only accepts a first and a last name. It asks on first visit and before a module starts if the name is missing or one word.
+- **Completion report** at the end of every module (and the waste hunt), saved with the run:
+  - Header: trainee, module, date, time, score, PASS or RETRY, clean steps, mistakes, safety calls.
+  - How each part went: right-first-time per area (standard work questions, hands-on handling, device and EWM entry, scanning, inspection, driving, safety).
+  - Strengths: areas with no mistakes.
+  - Areas to improve, safety first: the step, what happened, the right way (the correct answer, the keys and values for device screens, the right item or order), and why it matters from the SW.
+  - Slowest steps, next steps (check-off ready, run again with a focus, review safety with a trainer, practise device keys), the floor target, earlier runs of the same module by the same person, and signature lines for trainee, trainer and date.
+- Where it shows: "Full report" on the results panel (on PC and phone as a page with Print / save as PDF; in the headset as pages on the board). Every run in Records has a Report button. The records CSV has "improve" and "strengths" columns.
+- `test/report.mjs` runs a pack module with four deliberate mistakes and a clean induction run, checks the report, the Records copy and the full-name check, and prints the report to PDF.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
