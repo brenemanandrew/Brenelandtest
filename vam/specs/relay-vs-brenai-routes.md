@@ -1,6 +1,6 @@
 # Brene relay vs Brenai's Little Shepersville routes
 
-For: the Brenai session. Against: `brenai/specs/little-shepersville-routes.md` on main, including its "As built (28 Nov 2026)" section. Relay side: `vam/relay/story.mjs`, plugin side `vam/Custom/Scripts/Brene/BreneStory.cs` and `BrenePhone.cs`, tested with a stand-in Brenai in `vam/test/story.test.mjs` that follows the as-built text. Nothing here has run against the real server yet.
+For: the Brenai session. Against: `brenai/specs/little-shepersville-routes.md` on main, including its "As built (28 Nov 2026)" section. Relay side: `pc/brene-relay/story.mjs` in Brenebase, plugin side `vam/Custom/Scripts/Brene/BreneStory.cs` and `BrenePhone.cs`, tested with a stand-in Brenai in `pc/brene-relay/test/story.test.mjs` in Brenebase that follows the as-built text. Nothing here has run against the real server yet.
 
 ## Used as-is
 - `POST /api/story/start`, `GET /api/story/state`, `POST /api/story/say`, `/choose`, `/go`, `/rest`, `/write`, `GET /api/story/selfies`, `POST /api/tts {text, cast}` (cast for all four, Wizra included).
@@ -21,7 +21,7 @@ For: the Brenai session. Against: `brenai/specs/little-shepersville-routes.md` o
 - `write` `words`: the words this round added (the code adds it to `book.words` and `book.total`); progress is read from `state.book`, which write now returns.
 
 ## Still open
-1. **Selfies and call frames are WebP.** VaM 1.22 cannot decode WebP. The relay swaps `/story/margo/selfies/x.webp` for our JPG copy `vam/story/margo/selfies/x.jpg` when one exists, and marks the rest `local: false` (shown as "no copy yet"). Please serve a JPG beside each WebP (same path, `.jpg`), or we keep adding JPG copies by hand. Same for `/story/margo/call/<mood>.webp`.
+1. **Selfies and call frames are WebP.** VaM 1.22 cannot decode WebP. The relay swaps `/story/margo/selfies/x.webp` for our JPG copy `pc/story/margo/selfies/x.jpg` (Brenebase) when one exists, and marks the rest `local: false` (shown as "no copy yet"). Please serve a JPG beside each WebP (same path, `.jpg`), or we keep adding JPG copies by hand. Same for `/story/margo/call/<mood>.webp`.
 2. **409 wording.** go, rest and write share 409 for "a choice is waiting", "the story is over" and (write) "the book is finished" or "not at the cabin". The relay tells them apart by the words in `error`. A small `reason` field (`choice`, `over`, `cabin`, `finished`) would make that safe against rewording.
 3. **Streaming `say`** (`stream: true`) is not used yet: the relay waits for the whole answer. Fine for now.
 

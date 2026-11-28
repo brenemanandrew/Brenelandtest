@@ -1,6 +1,6 @@
 # Brenai: what the VaM Phone needs (provisional)
 
-The VaM plugin now has a Phone (texts and calls with Wizra, Zoe, Belinda, Margo). It talks to the Brene relay, which forwards to Brenai. These are the shapes the relay already sends and reads (`vam/relay/story.mjs`). Until Brenai has them, the relay answers plainly and nothing breaks.
+The VaM plugin now has a Phone (texts and calls with Wizra, Zoe, Belinda, Margo). It talks to the Brene relay, which forwards to Brenai. These are the shapes the relay already sends and reads (`pc/brene-relay/story.mjs` in Brenebase). Until Brenai has them, the relay answers plainly and nothing breaks.
 
 ## 1. Calls coming in
 A character can call the player. Either form works; both are fine together.

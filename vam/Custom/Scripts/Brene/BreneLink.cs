@@ -1,4 +1,4 @@
-// Brene for Virt-a-Mate: the link to the Brene relay on this PC (vam/relay/brene-relay.mjs, http://127.0.0.1:8767).
+// Brene for Virt-a-Mate: the link to the Brene relay on this PC (Brenebase pc/brene-relay/brene-relay.mjs, http://127.0.0.1:8767).
 // The relay gathers the glasses' head pose (from viture-bridge.py), hand tracking (from its hands page) and Wizra's replies
 // (from brenai.fly.dev or LM Studio), so this side only makes small local HTTP requests and never holds a password.
 //   GET  /state  -> {"pose":{"yaw","pitch","roll","pos":[x,y,z],"age"},"hands":[{"id","x","y","size","pinch","closed"}],"glasses":bool,"handsOn":bool}

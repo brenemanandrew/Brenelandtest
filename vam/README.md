@@ -1,5 +1,8 @@
 # Brene for Virt-a-Mate
 
+> **The relay now lives in Brenebase** (repo brenemanandrew/Brenebase, folder `pc/brene-relay`, Margo's pictures in `pc/story`, tests in `pc/brene-relay/test`). Brenebase's PC agent downloads it, starts it at login, restarts it after updates and shows it on the PC tab ("Brene relay (VaM)"). This repo keeps the VaM plugin (`Custom/Scripts/Brene`), its compile check (`test/compile.sh`) and the specs. Paths below that start with `relay/` or `story/` refer to that Brenebase folder.
+
+
 A VaM plugin plus a small helper app on the PC:
 - **Library:** a cleaner, visual front for VaM's Hub, your scene collection and your looks and poses. It's a page on the PC or your phone, and VaM loads what you tap.
 - **Panels:** big, themed panels you can drag around, in place of VaM's tiny menus. Each has an icon, and - shrinks it to a round icon chip.
