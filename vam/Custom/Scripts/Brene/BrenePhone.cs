@@ -9,6 +9,8 @@
 //              "calling"), the phone opens and rings (a tone made in code): Answer or Decline. No answer in 30 s = ignored.
 //   Waiting    a call coming in during a call: a banner "<Name> is calling..." with Switch (hang up, answer the new one) and Ignore.
 // Every choice goes to the relay as POST /story/call {who, action: answer|decline|ignore|end}, so the character remembers it.
+// Brenai's other events in an answer (a text from someone not there, a selfie, leaves, arrives) and a turning point opened by a
+// line (choice) are passed on to the story side (BreneStory.cs).
 // Part of BreneMain.
 using System;
 using System.Collections.Generic;
@@ -219,10 +221,18 @@ namespace Brene
                 var c = j["calling"] != null ? j["calling"].Value : "";
                 if (c != stateCalling) { stateCalling = c; if (c != "") Incoming(c, ""); }   // rings once per new caller, not every poll
             }
+            if (!fromState)
+            {
+                // a turning point opened by a line (the same one appears in the state's pending)
+                var ch = j["choice"];
+                if (ch != null && ch["id"] != null && ch["id"].Value != "" && ch["id"].Value != shownChoice) ShowChoice(ch);
+            }
             var ev = j["events"] != null ? j["events"].AsArray : null;
             if (ev != null) for (int i = 0; i < ev.Count; i++)
             {
-                var e = ev[i]; if (e == null || e["kind"].Value != "call") continue;
+                var e = ev[i]; if (e == null || e["kind"] == null) continue;
+                // texts from someone not there, a selfie, someone leaving or arriving: only from answers (the state repeats)
+                if (e["kind"].Value != "call") { if (!fromState) StoryEvent(e, e["kind"].Value); continue; }
                 var who = e["who"].Value; int k = Array.IndexOf(CAST, who); if (k < 0) continue;
                 var id = e["id"] != null ? e["id"].Value : "";
                 if (id != "") { if (seenEvents.Contains(id)) continue; seenEvents.Add(id); if (seenEvents.Count > 100) seenEvents.RemoveAt(0); }

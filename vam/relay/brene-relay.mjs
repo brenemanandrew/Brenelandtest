@@ -124,7 +124,13 @@ async function makeVoice(id, text, cast = '') {
   for (const k of [...voices.keys()]) if (+k < +id - 20) voices.delete(k);   // keep the last 20
 }
 
-const startVoice = (text, cast) => { const id = String(nextVoice++); voices.set(id, { state: 'making' }); makeVoice(id, text, cast); return id; };
+// inOrder: made after the voices queued before it (a turning point's lines, each in her own voice, ready in the order they are spoken)
+let voiceLine = Promise.resolve();
+const startVoice = (text, cast, inOrder) => {
+  const id = String(nextVoice++); voices.set(id, { state: 'making' });
+  if (inOrder) voiceLine = voiceLine.then(() => makeVoice(id, text, cast)); else makeVoice(id, text, cast);
+  return id;
+};
 const storyRoute = story({
   dataDir: path.dirname(arg('--data', path.join(HERE, 'brene-relay.json'))), storyDir: arg('--story', path.join(HERE, '..', 'story')), lib,
   brenai: { enabled: WIZRA === 'brenai', url: BRENAI, signedIn: () => !!cookies.brenai_u, signIn, cookie: cookieHeader },

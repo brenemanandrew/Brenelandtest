@@ -29,9 +29,10 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
 | `BreneWizra.cs` | Wizra's body: voice from her head, lip sync, expressions, looking at you. |
 | `BreneVR.cs` | The headset version: the panels on a floating board, poking buttons with your fingertip, glowing hands, the both-hands gesture for the ring menu, quick lines for the Phone. |
 | `BreneBand.cs` | The headset's wrist band on the left forearm and the ring menu it opens above the wrist. |
-| `BreneStory.cs` | Little Shepersville: story panel (day, time, place), places tied to scenes, turning-point choices, the cabin laptop. |
+| `BreneStory.cs` | Little Shepersville: story panel (day, date, time, place, book, next), Start new year, Rest, places tied to scenes, turning-point choices (lines played in order), Margo's selfies, the cabin laptop (Write rhythm round and the free notebook). |
 | `specs/brenai-phone-routes.md` | What Brenai's server needs for the Phone (call events, `calling`, `mode`, `/api/story/call`). |
-| `relay/story.mjs` | The relay's story routes (`/story/*`), talking to Brenai's story routes (provisional shapes until the Brenai session's spec). |
+| `specs/relay-vs-brenai-routes.md` | What in Brenai's Little Shepersville route spec the relay could not use as-is, and the routes we still need from them. |
+| `relay/story.mjs` | The relay's story routes (`/story/*`), talking to Brenai's story routes (`brenai/specs/little-shepersville-routes.md` on main). |
 | `story/margo/` | Margo's selfies and call faces as JPG (VaM cannot read WebP), from the Brenai session's branch. |
 | `BreneReactions.cs` | Personality (from Brenai) and touch reactions for the cast: steps 9 and 10 of the Character flow. |
 | `BreneLink.cs` | Talks to the relay on this PC: the state poll, the one shared JSON request (`Link.Json`), and the picture tiles and their loader (`Pics`, `Link.Thumbs`, `Link.Picture`). |
@@ -39,7 +40,7 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
 | `relay/library.mjs`, `relay/library.html` | The Library: scenes, looks and poses from your VaM folder (packages included, thumbnails read straight out of the `.var` files), and the VaM Hub with big picture tiles, sorting, type filter and one-tap Install (with missing dependencies). |
 | `relay/hands.html` | Hand tracking page (webcam, MediaPipe in the browser, served by the relay at `/hands`). |
 | `relay/start-brene.bat` | Double-click to start the relay. |
-| `test/` | `compile.sh` (C# compile check against stand-ins for Unity and VaM) and `relay.test.mjs` (relay end to end). |
+| `test/` | `compile.sh` (C# compile check against stand-ins for Unity and VaM), `relay.test.mjs` (relay end to end), `story.test.mjs` (the story routes) and `library.test.mjs`. |
 
 ## Install
 1. **Copy the plugin.** Copy `Custom/Scripts/Brene` into your VaM folder, so you have `VaM\Custom\Scripts\Brene\Brene.cslist`.
@@ -67,14 +68,24 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
 - **The Build Wizra tutorial** (Help) walks through the Character flow using her description from Brenai (about 5'4", black hair, pale skin, hourglass figure, goth style) and ends by making that person her body and saying hi.
 
 ## Little Shepersville (story game, in progress)
-- **The split:** Brenai's server is every character's mind and keeps the story (Brenai session). VaM is the town and the bodies (this plugin). Their route spec is still to come; the relay's Brenai calls are provisional and sit in three small functions in `relay/story.mjs`.
-- **The cast:** Wizra, Zoe, Belinda, Margo, on the Phone. The texts' top bar says who you're talking to (tap to switch) and whose body it is (tap to cycle the scene's people). The Character flow's last step can make the person Wizra, Zoe, Belinda or Margo. Each has her own voice, lip sync and expressions; several can talk at once. Every message carries where you are and who is in the scene.
-- **Until Brenai's story routes exist:** Wizra still answers through her normal chat; the others say plainly they aren't connected yet.
-- **Story panel** (dock, or radial > Story): day, time and place from Brenai, and the nine places. Go loads that place's VaM scene; Set scene picks it from your scenes.
-- **Turning points:** when Brenai has a question waiting, a card opens in the middle (on the board in VR) with its 2 to 4 answers.
+- **The split:** Brenai's server is every character's mind and the only keeper of the story (Brenai session). VaM is the town and the bodies (this plugin). The relay follows Brenai's route spec (`brenai/specs/little-shepersville-routes.md` on main) and keeps no story state; only which VaM scene is which place stays on the PC.
+- **Gate:** Brenai builds its routes only after Brene for VaM has loaded in VaM once and works. Until then the relay says plainly what is missing.
+- **The cast:** Wizra, Zoe, Belinda, Margo, on the Phone. The texts' top bar says who you're talking to (tap to switch) and whose body it is (tap to cycle the scene's people). The Character flow's last step can make the person Wizra, Zoe, Belinda or Margo. Each has her own voice (Brenai's `cast` voice, Wizra included), lip sync and expressions; several can talk at once. Every message carries where you are and who is in the scene.
+- **Her lines:** Brenai sends the spoken words and the actions apart. The relay puts them back as `*smiles* words` for the texts and her face, and voices only the words. Busy: "She's still answering". Her mind on the PC offline: "They're not here right now" (the world stays as it is).
+- **Until Brenai's story routes exist:** Wizra still answers through her normal chat; the others say plainly they aren't connected yet. Go still loads the scene.
+- **Story panel** (dock, or radial > Story): day, date, time and season; the place; the book (chapter, words of the chapter, deadline); who is where and their mood; what is next.
+  - **Start new year:** type your name, press Start new year. If a story is running it asks first; Start again keeps the old one as a backup.
+  - **Rest:** Next (next part of the day), Sleep (next morning), Skip (quiet days up to the next planned scene). A small card says what happened (days, words, texts, lines).
+  - **Places (10):** Rental cabin, Peak Pizza, Casa Belinda boutique, Casa Belinda spa, Main Street, Library, Wizra's flat, Lodge, Trail, Lake. Go moves you in the story first (time can pass, people arrive), then loads that place's VaM scene if one is set. Set scene picks it from your scenes. Scenes saved under the old names move over (Casa Belinda's goes to both the boutique and the spa).
+  - **Selfies:** Margo's unlocked selfies, Prev and Next. Brenai serves WebP; the relay swaps in our JPG copy from `story/margo` (VaM cannot read WebP). One without a copy says so.
+- **Turning points:** when Brenai has a question waiting, a card opens in the middle (on the board in VR) with its 2 to 4 answers. The answer goes by its id. The lines that follow play in order: each in the speaker's texts, on her face and in her voice, the next when she has finished.
+- **Events:** a text from someone not there lands in her texts; a selfie shows on a card and in her texts; someone leaving or arriving is noted in the texts.
 - **Margo's call:** on the Phone. Her call faces change with what she does in her replies (smiling, stern, delighted, listening); her voice plays like a phone call.
-- **Cabin laptop:** title, text, word count; Save keeps it on the PC (plus a dated copy) and sends it to Brenai; Tell Margo saves, calls her and tells her.
-- **Test:** `node vam/test/story.test.mjs`, 39 checks (including personality, touch and the Phone's call routes): a stand-in Brenai with and without the story routes.
+- **Cabin laptop:**
+  - **Write** (no typing, works in VR): pick a beat (Clue, Chase, Confession, Twist, Quiet), then the rhythm round: a marker runs along a bar, press Stop when it is in the bright zone, 5 presses, a little faster each time. The score (average accuracy, 0 to 1) goes to Brenai, which answers with the words written; writer's block halves them; a finished chapter can bring a selfie from Margo.
+  - **The notebook:** title, text, word count; Save keeps it on the PC (plus a dated copy); Tell Margo saves, calls her and tells her.
+- **Test:** `node vam/test/story.test.mjs`, 69 checks: a stand-in Brenai with the spec's routes (state, say with actions and voice text, choose by id with lines and voices made one after another, go with the scene queue, start, rest, write, selfies WebP to JPG, 409 and 503) and one without them.
+- **Still needed from Brenai** (personality, touch, calls, `mode`, call events): `specs/relay-vs-brenai-routes.md`.
 
 ## Mixed reality (see your room)
 - **Why:** walking around a dark room you can't see is risky. With this on, the characters stand in your real room.
@@ -185,6 +196,7 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
     - Wizra through a stand-in Brenai (password, PIN, streamed reply, cookies, wrong PIN);
     - Wizra through a stand-in LM Studio (her real persona, thinking stripped, LM Studio off).
     - things that used to stop or hang the relay: an odd address, a body over 1 MB, a second relay on the same port, two sign-ins at once.
+  - `story.test.mjs`, 69 checks: the story routes against stand-in Brenai servers shaped like Brenai's spec (with and without the routes). Brenai's real routes are not built yet.
 - **Not tested: nothing has run inside VaM yet.** What could go wrong there:
   - **VaM may refuse a call:** VaM checks plugins when it loads them. If it refuses `UnityEngine.Networking` (web requests to the relay), the plugin will not load at all. The fix is a file-based link instead: tell the coding session.
   - **Some buttons may do nothing:** Undo, Redo, Save scene, Open scene, VaM menu and Freeze call VaM by method name. If a name differs in your VaM version, that button simply does nothing. Report which.
@@ -192,6 +204,7 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
   - **Wizra's body unknowns:** her voice is fetched as plain bytes and decoded by hand (`WavClip`), because VaM has no audio download module. Lip sync and expressions guess VaM's morph names ("Mouth Open", "Smile", "Frown", "Surprise"). Eyes use the person's `Eyes` setting `lookMode` = "Player". None of it has been seen in VaM.
   - **VR unknowns:** the board relies on VaM letting its laser pointers press a plugin's canvases (`AddCanvas`, asked for by name). Poking assumes the controller's forward axis points where the finger would (change "Poke tip distance" if the dot sits wrong), and that `InputTracking` gives the controller positions under Steam Link. The board's size and distance, the gesture's distances, the wrist band's place on the forearm (it assumes the controller's forward axis runs along the forearm) and the ring's size have not been seen in a headset. Sliders and text boxes cannot be poked (use the laser).
   - **Phone unknowns:** the ring tone is made in code (`AudioClip.Create`), like her voice; not heard in VaM yet. Brenai's call routes do not exist yet (see `specs/brenai-phone-routes.md`).
+  - **Story unknowns:** the story panel now scrolls; the card, the Write panel's rhythm marker (moved by its anchors every frame) and lines played one after another have not been seen in VaM.
   - **Adding atoms may not work:** "Add a person" and "Add a light" ask VaM by name (`AddAtomByType`). If nothing appears, use VaM's Add Atom and report it. Light sliders use the light's `Light` settings `intensity` and `range`.
   - **Tutorial spotlight not tried:** its placement has not been seen on a real screen.
   - **Menu key may clash:** if VaM already uses the menu key, pick another in the plugin's settings.

@@ -3,7 +3,8 @@
 // (from brenai.fly.dev or LM Studio), so this side only makes small local HTTP requests and never holds a password.
 //   GET  /state  -> {"pose":{"yaw","pitch","roll","pos":[x,y,z],"age"},"hands":[{"id","x","y","size","pinch","closed"}],"glasses":bool,"handsOn":bool}
 //   POST /chat   {"text"} -> {"text"} or {"error"}
-//   POST /story/say {who, text, place, present, voice, mode} -> {text, voice, events?, calling?}; POST /story/call {who, action}
+//   POST /story/say {who, text, place, present, voice, mode} -> {who, text: '*action* words', spoken, actions, mood, choice?, events?, voice}
+//   (409 = she's still answering, 503 = they're not here: both come with {error}); POST /story/call {who, action}
 //   /state may carry "cmd" {"id","kind":"scene|look|pose|rescan","path","person"} from the library page; the plugin runs it and
 //   POST /vam    {"people":[uids],"selected","done":id,"error"} reports back (also once a second, so the page lists the people)
 using System;

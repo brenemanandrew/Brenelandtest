@@ -33,3 +33,4 @@ The character should remember these (a declined or missed call can come up later
 - `POST /story/say` passes `mode` through, and `events`, `calling`, `unread` back.
 - `POST /story/call { who, action }` forwards to `/api/story/call`. If Brenai answers 404: `{ ok: false, note }`.
 - Tests: `node vam/test/story.test.mjs`.
+- What else is still needed, and what in Brenai's final spec the relay adapts: `vam/specs/relay-vs-brenai-routes.md`.

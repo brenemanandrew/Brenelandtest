@@ -65,7 +65,7 @@ namespace UnityEngine
     public static class Resources { public static T GetBuiltinResource<T>(string n) where T : Object { return null; } }
     public class Font : Object { }
     public enum AudioType { WAV }
-    public class AudioClip : Object { public static AudioClip Create(string n, int len, int ch, int rate, bool stream) { return null; } public bool SetData(float[] d, int off) { return true; } }
+    public class AudioClip : Object { public float length { get { return 0; } } public static AudioClip Create(string n, int len, int ch, int rate, bool stream) { return null; } public bool SetData(float[] d, int off) { return true; } }
     public class AudioSource : Behaviour { public AudioClip clip; public bool isPlaying, loop; public float spatialBlend, minDistance, volume; public void Play() { } public void Stop() { } public void GetOutputData(float[] d, int ch) { } }
     public class Texture : Object { }
     public class Texture2D : Texture { public TextureWrapMode wrapMode; public Texture2D(int w, int h) { } public Texture2D(int w, int h, TextureFormat f, bool m) { } public bool LoadImage(byte[] b) { return true; } public void SetPixels32(Color32[] p) { } public void Apply() { } }
