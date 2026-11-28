@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Arden DC Trainer - sign in</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;background:#1d1f21;color:#1a1a1a;display:flex;flex-direction:column}
+#top{background:#000;height:52px;display:flex;align-items:center;padding:0 16px}
+#top b{color:#FDDB33;font-size:21px;letter-spacing:.5px}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
+form{background:#fff;border-top:6px solid #FDDB33;border-radius:8px;padding:22px;width:min(380px,100%);box-shadow:0 6px 24px rgba(0,0,0,.4)}
+h1{font-size:22px;margin-bottom:6px}
+p{color:#595959;font-size:15px;margin-bottom:14px}
+input{width:100%;font:inherit;font-size:20px;padding:10px 12px;border:2px solid #000;border-radius:6px}
+input:focus{outline:3px solid #FDDB33;outline-offset:1px}
+button{width:100%;margin-top:12px;background:#FDDB33;color:#000;border:2px solid #000;border-radius:6px;padding:11px;font:inherit;font-size:20px;font-weight:700;cursor:pointer}
+#msg{min-height:22px;margin-top:10px;font-size:15px;font-weight:700;color:#C00000}
+</style>
+</head>
+<body>
+<div id="top"><b>ARDEN DC TRAINER</b></div>
+<main>
+<form id="f" autocomplete="on">
+  <h1>Sign in</h1>
+  <p>Enter the trainer password. This device stays signed in.</p>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required autofocus>
+  <button type="submit">Open the trainer</button>
+  <div id="msg" role="alert"></div>
+</form>
+</main>
+<script>
+/* The password itself is never stored here: the page sends a SHA-256 of it as a cookie and the server compares that with its own copy. */
+async function token(pw) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ardenvt:' + pw));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg'), pw = document.getElementById('pw');
+  msg.textContent = '';
+  try {
+    document.cookie = 'avt=' + await token(pw.value) + '; Path=/; Max-Age=31536000; Secure; SameSite=Lax';
+    const r = await fetch('/auth-check', { cache: 'no-store' });
+    if (r.status === 204) { location.replace('/'); return; }
+    msg.textContent = 'That password is not right.';
+  } catch (err) { msg.textContent = 'Could not sign in: ' + err.message; }
+  document.cookie = 'avt=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+  pw.select();
+});
+</script>
+</body>
+</html>

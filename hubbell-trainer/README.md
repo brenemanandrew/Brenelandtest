@@ -130,6 +130,12 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 - **Inspection now says how.** The step lists the 8 points, says to walk around the truck, that each yellow dot is one check, how to use a dot on this device (trigger or fingertip in VR, click on PC, tap on a phone), what the card asks, and which points are still unchecked. The yellow arrow sits over the next unchecked point. In VR you can touch a dot with a fingertip. Every other hands-on step got the same per-device "how" line.
 - Checked in the emulator: board at 1.14 m and 0.30 m wide; after moving 3 m away it glides back to 1.17 m; walking at it, it backs off to 1.09 m; a fingertip on the tire dot opens its card. **Not checked in a headset**, in particular whether text this size is comfortable to read at that distance.
 
+## Hosting: https://ardenvt.fly.dev (2026-11-28)
+- Deployed by `.github/workflows/ardenvt-deploy.yml` on every push that touches `hubbell-trainer/` on main or the work branch `ccr-0a19c460-70gagy`, or by hand from the Actions tab. One nginx machine (`Dockerfile`, `nginx.conf`, `fly.toml`), stops when idle.
+- **Password gate.** Every page sends you to `/login.html` until you sign in; the device then stays signed in for a year. The page sends a SHA-256 of the password as a cookie and nginx compares it with its own copy, made at start-up from the Fly secret `APP_PASSWORD` (`deploy/20-trainer-auth.sh`).
+- **The password is not in this repo** (it is public). The workflow copies the repo secret `ARDENVT_PASSWORD` to Fly. With neither set the trainer is locked. To change it: change the repo secret and re-run the workflow.
+- Limits: one shared password, no per-person accounts, no lockout after wrong tries (a per-address limit would lock out a whole site sharing one Wi-Fi address). It keeps out people who only have the link. The source, including the standard work text, is readable by anyone in this public GitHub repo.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
