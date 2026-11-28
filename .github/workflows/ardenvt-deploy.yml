@@ -1,0 +1,28 @@
+# Deploys hubbell-trainer/ (Arden DC Trainer) to https://ardenvt.fly.dev.
+# Runs on pushes that touch hubbell-trainer/ on main or on the trainer's work branch, or by hand (Actions tab).
+# Needs the repo secret FLY_API_TOKEN. Creating the app the first time needs a token that may create apps
+# (BRENEBASE_FLY_TOKEN, an org token, is tried first).
+name: Arden Trainer Deploy
+on:
+  push:
+    branches: [main, ccr-0a19c460-70gagy]
+    paths: ['hubbell-trainer/**', '.github/workflows/ardenvt-deploy.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    concurrency: ardenvt-deploy
+    defaults:
+      run:
+        working-directory: hubbell-trainer
+    env:
+      FLY_API_TOKEN: ${{ secrets.BRENEBASE_FLY_TOKEN || secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: '[ -n "$FLY_API_TOKEN" ] || { echo "Missing FLY_API_TOKEN (or BRENEBASE_FLY_TOKEN)"; exit 1; }'
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl status --app ardenvt >/dev/null 2>&1 || flyctl apps create ardenvt
+      - run: flyctl deploy --remote-only --ha=false
+      - name: Check the page is up
+        run: |
+          for i in 1 2 3 4 5 6; do code=$(curl -s -o /dev/null -w "%{http_code}" https://ardenvt.fly.dev/); echo "try $i: $code"; [ "$code" = "200" ] && exit 0; sleep 10; done; exit 1
