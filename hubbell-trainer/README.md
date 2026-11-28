@@ -125,6 +125,11 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 
 - **Laser only with a scanner** (Andrew, 2026-11-28): with a scan gun or the handheld in your hand, a red beam and dot run from the scanner to what it is aimed at. No other laser anywhere. `test/laser.mjs` checks it is off without a scanner, on with one, and off again at the menu.
 
+## Board distance and inspection how-to (Andrew, 2026-11-28)
+- **The VR board is always about 3.75 ft (1.14 m) from you and half its old size (0.3 m wide).** It glides back to that distance when you walk away from it or toward it, and comes round if it ends up behind you. Its buttons are used by pointing and pulling the trigger (it is out of arm's reach by design). Because it is smaller and further, its text is larger on the board (48 px, about 1.4 cm) and shrinks only when a step has a lot of text. On the forklift it rides with the truck at 1.1 m, also half size.
+- **Inspection now says how.** The step lists the 8 points, says to walk around the truck, that each yellow dot is one check, how to use a dot on this device (trigger or fingertip in VR, click on PC, tap on a phone), what the card asks, and which points are still unchecked. The yellow arrow sits over the next unchecked point. In VR you can touch a dot with a fingertip. Every other hands-on step got the same per-device "how" line.
+- Checked in the emulator: board at 1.14 m and 0.30 m wide; after moving 3 m away it glides back to 1.17 m; walking at it, it backs off to 1.09 m; a fingertip on the tire dot opens its card. **Not checked in a headset**, in particular whether text this size is comfortable to read at that distance.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

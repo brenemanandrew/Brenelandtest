@@ -821,27 +821,35 @@ function drawPanel() {
     const pr = progress(); g.fillStyle = pr ? '#5a5a5a' : '#FDDB33'; g.fillRect(0, 96, w, 10); if (pr) { g.fillStyle = '#FDDB33'; g.fillRect(0, 96, w * pr, 10); }
     panelRects = [];
     const inMod = S.phase === 'run' || S.phase === 'hunt';
-    g.fillStyle = '#FDDB33'; g.font = 'bold 44px Calibri, Arial'; g.fillText(P.title.slice(0, inMod ? 32 : 40), 24, 62);
-    if (inMod) { const arm = now() < leaveArm; g.fillStyle = arm ? '#C00000' : hoverBtn === -2 ? '#FDDB33' : '#333'; g.fillRect(w - 190, 16, 170, 64); g.strokeStyle = '#FDDB33'; g.lineWidth = 3; g.strokeRect(w - 190, 16, 170, 64); g.fillStyle = arm ? '#fff' : hoverBtn === -2 ? '#000' : '#FDDB33'; g.font = 'bold 30px Calibri, Arial'; g.textAlign = 'center'; g.fillText(arm ? 'LEAVE?' : 'MENU', w - 105, 59); g.textAlign = 'left'; panelRects.push({ x: w - 190, y: 16, w: 170, h: 64, i: -2 }); }
-    let y = 150; g.fillStyle = '#595959'; g.font = '30px Calibri, Arial'; if (P.sub) { g.fillText(P.sub, 24, y); y += 46; }
-    g.fillStyle = '#111'; g.font = '36px Calibri, Arial';
-    for (const l of wrapText(g, P.text, w - 48)) { g.fillText(l, 24, y); y += 42; }
-    if (P.rf) { const lines = P.rf; const hh = 20 + lines.length * 36; g.fillStyle = '#10233a'; g.fillRect(24, y, w - 48, hh); g.fillStyle = '#9fe39f'; g.font = '30px Consolas, monospace'; lines.forEach((l, i) => g.fillText(l, 40, y + 42 + i * 36)); y += hh + 16; }
-    if (P.why) { g.font = '30px Calibri, Arial'; const wl = wrapText(g, 'WHY: ' + P.why, w - 72); g.fillStyle = '#FEF6CC'; g.fillRect(24, y, w - 48, 16 + wl.length * 34); g.fillStyle = '#FDDB33'; g.fillRect(24, y, 8, 16 + wl.length * 34); g.fillStyle = '#333'; wl.forEach((l, i) => g.fillText(l, 44, y + 38 + i * 34)); y += 30 + wl.length * 34; }
+    g.fillStyle = '#FDDB33'; g.font = 'bold 50px Calibri, Arial'; g.fillText(P.title.slice(0, inMod ? 27 : 36), 24, 66);
+    if (inMod) { const arm = now() < leaveArm; g.fillStyle = arm ? '#C00000' : hoverBtn === -2 ? '#FDDB33' : '#333'; g.fillRect(w - 190, 16, 170, 64); g.strokeStyle = '#FDDB33'; g.lineWidth = 3; g.strokeRect(w - 190, 16, 170, 64); g.fillStyle = arm ? '#fff' : hoverBtn === -2 ? '#000' : '#FDDB33'; g.font = 'bold 32px Calibri, Arial'; g.textAlign = 'center'; g.fillText(arm ? 'LEAVE?' : 'MENU', w - 105, 60); g.textAlign = 'left'; panelRects.push({ x: w - 190, y: 16, w: 170, h: 64, i: -2 }); }
+    /* The board is 0.3 m wide at 1.14 m, so the text is big: 48 px (about 1.4 cm) and it only shrinks when a step has a lot to say. */
+    let y = 154; g.fillStyle = '#595959'; g.font = '34px Calibri, Arial'; if (P.sub) { g.fillText(P.sub.slice(0, 56), 24, y); y += 50; }
+    const n = P.btns.length, cols = n > 3 ? 2 : 1, bw = cols === 2 ? (w - 72) / 2 : w - 48, bh = 92, rows = Math.ceil(n / cols), btnTop = h - 70 - rows * (bh + 12);
+    const rfH = P.rf ? 36 + P.rf.length * 40 : 0;
+    let fs = 48, wfs = 40, lines = [], wl = [];
+    for (; fs >= 28; fs -= 2) {
+      wfs = Math.min(40, fs - 4); g.font = fs + 'px Calibri, Arial'; lines = wrapText(g, P.text, w - 48);
+      g.font = wfs + 'px Calibri, Arial'; wl = P.why ? wrapText(g, 'WHY: ' + P.why, w - 72) : [];
+      if (y + lines.length * fs * 1.17 + rfH + (wl.length ? 34 + wl.length * wfs * 1.15 : 0) <= btnTop - 8) break;
+    }
+    g.fillStyle = '#111'; g.font = fs + 'px Calibri, Arial';
+    for (const l of lines) { g.fillText(l, 24, y); y += fs * 1.17; }
+    if (P.rf) { const hh = 20 + P.rf.length * 40; g.fillStyle = '#10233a'; g.fillRect(24, y, w - 48, hh); g.fillStyle = '#9fe39f'; g.font = '34px Consolas, monospace'; P.rf.forEach((l, i) => g.fillText(l, 40, y + 44 + i * 40)); y += hh + 16; }
+    if (wl.length) { const lh = wfs * 1.15; g.font = wfs + 'px Calibri, Arial'; g.fillStyle = '#FEF6CC'; g.fillRect(24, y, w - 48, 18 + wl.length * lh); g.fillStyle = '#FDDB33'; g.fillRect(24, y, 8, 18 + wl.length * lh); g.fillStyle = '#333'; wl.forEach((l, i) => g.fillText(l, 44, y + wfs + 4 + i * lh)); y += 34 + wl.length * lh; }
     /* buttons, 2 columns, bottom up */
-    const n = P.btns.length, cols = n > 3 ? 2 : 1, bw = cols === 2 ? (w - 72) / 2 : w - 48, bh = 74;
-    const rows = Math.ceil(n / cols); let by = Math.max(y + 10, h - 70 - rows * (bh + 12));
-    g.font = 'bold 32px Calibri, Arial';
+    const by = Math.max(y + 6, btnTop);
+    g.font = 'bold 38px Calibri, Arial';
     P.btns.forEach((b, i) => {
       const cx = 24 + (i % cols) * (bw + 24), cy = by + Math.floor(i / cols) * (bh + 12);
       g.fillStyle = i === hoverBtn ? '#ffe96b' : b.hot ? '#FDDB33' : '#fff'; g.fillRect(cx, cy, bw, bh); g.strokeStyle = '#000'; g.lineWidth = i === hoverBtn ? 8 : 4; g.strokeRect(cx, cy, bw, bh);
-      const io = b.icon ? 56 : 0; if (b.icon) drawIcon(g, b.icon, cx + 12, cy + 15, 44);
-      g.fillStyle = '#000'; const lines = wrapText(g, b.label, bw - 30 - io).slice(0, 2);
-      lines.forEach((l, k) => g.fillText(l, cx + 16 + io, cy + (lines.length === 1 ? 48 : 32 + k * 32)));
+      const io = b.icon ? 64 : 0; if (b.icon) drawIcon(g, b.icon, cx + 12, cy + 20, 52);
+      g.fillStyle = '#000'; const bl = wrapText(g, b.label, bw - 30 - io).slice(0, 2);
+      bl.forEach((l, k) => g.fillText(l, cx + 16 + io, cy + (bl.length === 1 ? 59 : 40 + k * 38)));
       panelRects.push({ x: cx, y: cy, w: bw, h: bh, i });
     });
-    if (toastMsg) { g.fillStyle = toastMsg.kind === 'bad' ? '#C00000' : toastMsg.kind === 'good' ? '#2E7D32' : '#000'; g.fillRect(0, h - 64, w, 64); g.fillStyle = '#fff'; g.font = 'bold 30px Calibri, Arial'; g.fillText(toastMsg.text.slice(0, 60), 20, h - 22); }
-    else if (P.foot) { g.fillStyle = '#595959'; g.font = '28px Calibri, Arial'; g.fillText(P.foot.slice(0, 70), 24, h - 22); }
+    if (toastMsg) { g.fillStyle = toastMsg.kind === 'bad' ? '#C00000' : toastMsg.kind === 'good' ? '#2E7D32' : '#000'; g.fillRect(0, h - 68, w, 68); g.fillStyle = '#fff'; g.font = 'bold 34px Calibri, Arial'; g.fillText(toastMsg.text.slice(0, 56), 20, h - 22); }
+    else if (P.foot) { g.fillStyle = '#595959'; g.font = '30px Calibri, Arial'; g.fillText(P.foot.slice(0, 66), 24, h - 22); }
   });
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -919,10 +927,12 @@ function showStep() {
   else if (st.type === 'keys') btns = st.pad.map(k => ({ label: k, fn: () => pressKey(k) }));
   else if (st.type === 'inspect') btns = [];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
-  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'Use the highlighted item.', scan: 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? 'Now put it where it goes.' : 'Pick it up.', order: 'Load them in the right order.', drive: '', inspect: `Checked ${Object.keys(S.inspected).length} of ${INSP.length}. Use each yellow dot.` }[st.type] || '';
+  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse() : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '',
+    inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${INSP.length}. Still to check: ${INSP.filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
   setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: st.text + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
   mirrorDev();
 }
+function howUse() { return renderer.xr.isPresenting ? 'Point your finger at it and pull the trigger, or touch it with your fingertip.' : TOUCH.on ? 'Tap it.' : 'Put the crosshair on it and click (or press E). If it says "move closer", walk up to it.'; }
 function footText() { const t = Math.round(now() - S.t0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  mistakes ${S.mistakes.length}  ·  safety ${S.viol.length}` + (F.onboard ? `  ·  ${Math.abs(F.v).toFixed(1)} m/s  forks ${(F.h * 39.37).toFixed(0)} in  ${F.tilt < -.02 ? 'tilt back' : F.tilt > .02 ? 'tilt fwd' : 'level'}` : ''); }
 function isCorrect(st, j) { return Array.isArray(st.correct) ? st.correct.includes(j) : st.correct === j; }
 function answer(j) {
@@ -1037,7 +1047,7 @@ const TOUR = [
     touch: 'Drag on the view to look around. The round pad at the bottom right walks.\nTap something to use it.\nYou can tap the keys on a device, or on the copy of its screen in the panel.',
     vr: 'Your hands show as glowing outlines where your real hands are. Left stick walks. Right stick turns.\nReach out and touch a button on this board, a device or your wrist with your index fingertip to press it. No trigger needed.\nFor things further away, point your finger at them and pull the trigger or squeeze the grip. The ring turns green when it is in reach.' },
   { t: 'This panel', spot: '#hud', pc: 'The panel shows the step you are on, what to do and why. The bar under the title is your progress.\nThe small button in its corner shrinks it to a round chip you can drag anywhere. Click the chip to bring the panel back.',
-    vr: 'This board shows the step you are on, what to do and why.\nLook at your left wrist: it shows your step, and its Menu button (or Y / B) opens a ring of round buttons above it: Board here, Hide board, Busy floor, Pull to move, Guide arrows, Leave. Poke one with a fingertip. The X button also brings the board to you.' },
+    vr: 'This board shows the step you are on, what to do and why. It stays about 4 feet from you; point at its buttons and pull the trigger.\nLook at your left wrist: it shows your step, and its Menu button (or Y / B) opens a ring of round buttons above it: Board here, Hide board, Busy floor, Pull to move, Guide arrows, Leave. Poke one with a fingertip. The X button also brings the board to you.' },
   { t: 'The devices', pc: 'Most steps are done on a device, like on the floor: the THOR terminal, the handheld, or a station screen.\nPress their keys, and scan barcodes with the scanner in your hand. A wrong scan or key shows the error on the device and counts as a mistake.\nA copy of the screen sits in this panel, and the keyboard works too.',
     vr: 'Most steps are done on a device, like on the floor: the THOR terminal, the handheld, or a station screen.\nPress their keys with the pointer or a fingertip, and scan barcodes with the scanner in your right hand. A wrong scan or key shows the error on the device and counts as a mistake.' },
   { t: 'The forklift', touch: 'The round pad drives and steers. The yellow buttons raise and lower the forks, tilt, and sound the horn.\nSpeed and fork height show at the bottom of the panel.', pc: 'W and S drive, A and D steer. R and F raise and lower the forks, T and G tilt back and forward, H is the horn.\nSpeed and fork height show at the bottom of the panel.', vr: 'Left stick drives and steers. Right stick up and down lifts, left and right tilts. A is the horn.\nSpeed and fork height show at the bottom of the board, which rides with the truck.' },
@@ -1084,8 +1094,8 @@ MODS.pit = {
   steps: [
     info('Before you start', 'This module covers a sit-down counterbalance truck: pre-shift inspection, travel rules, picking up a pallet, putting it away at height and parking.\n\nThe PIT rules here are general OSHA basics. Where Arden has its own PIT standard work, that wins.', 'You learn the order of the job before you touch the truck.'),
     choice('Who may drive', 'Who is allowed to operate a forklift here?', ['Anyone with a driver\'s license', 'Only operators trained and evaluated on this type of truck', 'Anyone a coworker has shown how to drive', 'Anyone, if the lead says it is busy'], 1, 'OSHA requires training and a hands-on evaluation for each truck type, and a refresher at least every 3 years.', { critical: true, fb: ['A car license does not cover a PIT.', '', 'Being shown is not being trained and evaluated.', 'Being busy never changes who is qualified.'] }),
-    act('Walk to the truck', 'Walk to the yellow forklift parked in PIT Charging.', 'insp_forks', 'The inspection happens before the shift, at the truck, with the truck off.', { target: ['insp_forks', 'insp_chains', 'insp_hyd', 'insp_tires', 'insp_horn', 'insp_lights', 'insp_belt', 'insp_plate', 'fl_seat'], enter() { inspHotspots(true); }, onHit() { } }),
-    { type: 'inspect', title: 'Pre-shift inspection', text: 'Check every yellow dot on the truck. Each one: OK, or a defect you report.', why: 'A defect found in the charging area is a work order. The same defect found in the aisle is an incident.', enter() { inspHotspots(true); S.inspected = {}; } },
+    act('Walk to the truck', 'Walk to the yellow forklift parked in PIT Charging (the yellow box on the floor at the east wall). Use any yellow dot on the truck to start the inspection.', 'insp_forks', 'The inspection happens before the shift, at the truck, with the truck off.', { target: ['insp_forks', 'insp_chains', 'insp_hyd', 'insp_tires', 'insp_horn', 'insp_lights', 'insp_belt', 'insp_plate', 'fl_seat'], enter() { inspHotspots(true); }, onHit() { } }),
+    { type: 'inspect', title: 'Pre-shift inspection', text: 'Before the truck moves, check all 8 points: forks, lift chains, hydraulic hoses, tires and wheels, horn, lights, seatbelt, data plate. One of them may have a defect today.', why: 'A defect found in the charging area is a work order. The same defect found in the aisle is an incident.', enter() { inspHotspots(true); S.inspected = {}; } },
     choice('You found a defect', 'The truck failed inspection. What do you do?', ['Use it carefully and report it at break', 'Tag it out of service, leave it parked, tell your lead, take another truck', 'Fix it yourself so you can start', 'Use it, the next shift will catch it'], 1, 'A tagged truck cannot hurt anyone. Maintenance fixes it, not the operator.', { critical: true, skipIf: () => !F.defect, fb: ['Driving a known defect is how incidents happen.', '', 'Operators do not repair trucks.', 'Never pass a defect on.'], onDone() { setDefect(null); toast('Truck tagged out. A spare truck of the same type is assigned.', 'good', 3); } }),
     act('Get on', 'Get on the truck: use the seat.', 'fl_seat', 'Mount facing the truck.'),
     choice('Mounting', 'How do you get on and off?', ['Face the truck, three points of contact, use the step and grab handle', 'Jump up from the side', 'Step up on the forks', 'Whatever is fastest'], 0, 'Most PIT injuries off the job site are slips getting on and off.', { fb: ['', 'Jumping is how ankles go.', 'Never stand on the forks.', 'Three points of contact, every time.'], onDone() { mountTruck(); } }),
@@ -1846,6 +1856,7 @@ function updateGuide(t) {
   const st = cur(); arrow.visible = false;
   if (!S.guide || !st || S.phase !== 'run' || S.sub) return;
   let tgt = st.type === 'carry' && S.held ? st.dest : st.type === 'carry' ? st.item : st.target;
+  if (st.type === 'inspect') { const nx = INSP.find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; if (!tgt) return; }
   if (st.type === 'rf') { const d = DEV[st.dev], f = d.scr.fields[d.scr.focus]; tgt = f && !f.ok && f.via === 'scan' && typeof f.expect === 'string' ? 'bc:' + f.expect : (st.dev === 'mc' || (S.riding && st.dev.startsWith('thor'))) ? null : 'dev:' + st.dev; if (!tgt) return; } if (Array.isArray(tgt)) tgt = st.type === 'order' ? st.seq[S.k] : tgt[0];
   let p = null;
   if (TARGET_POS[tgt]) p = TARGET_POS[tgt]();
@@ -1854,24 +1865,25 @@ function updateGuide(t) {
   arrow.visible = true; arrow.position.set(p.x, p.y + .45 + Math.sin(t * 4) * .08, p.z);
 }
 /* VR panel placement */
-const BOARD = { dist: .62, side: .5, drop: .1, scale: .75 };   /* 0.6 m board at arm's length, 29 degrees left of where you look; buttons are 4.3 cm tall */
-function placePanelVR(mode) {   /* true = bring it here now; 'soft' = new content, move only if it is out of reach or out of view; false = every frame */
+const BOARD = { dist: 1.14, side: .5, drop: .1, scale: .375, goal: null };   /* Andrew: always about 3.75 ft (1.14 m) away and half the old size (0.3 m wide), 29 degrees left of where you look */
+function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it about 3.75 ft away and in view, gliding there when you move */
   if (!renderer.xr.isPresenting) { panel.visible = false; return; }
   panel.visible = !S.boardOff;
   if (F.onboard) {
     if (panel.parent !== truck) truck.add(panel);
-    panel.position.set(-.55, 1.65, .55); panel.rotation.set(0, Math.PI + .5, 0); panel.scale.setScalar(.75); return;
+    BOARD.goal = null; panel.position.set(-.55, 1.65, .55); panel.rotation.set(0, Math.PI + .5, 0); panel.scale.setScalar(BOARD.scale); return;   /* 1.1 m from the seat */
   }
   const par = S.riding ? rig : scene;   /* on a THOR the board rides along */
   if (panel.parent !== par) par.attach(panel);
   panel.scale.setScalar(BOARD.scale);
   const head = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3()); dir.y = 0; dir.normalize();
-  const to = panel.getWorldPosition(new THREE.Vector3()).sub(head), d = to.length(); to.y = 0; to.normalize();
-  const lost = mode === 'soft' ? (d > 1.3 || to.dot(dir) < .2) : d > 2.2;
-  if (mode === true || lost) {
-    dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side);
-    const w = head.clone().add(dir.multiplyScalar(BOARD.dist)); w.y = head.y - BOARD.drop;
-    panel.position.copy(par.worldToLocal(w.clone())); panel.lookAt(head);
+  const cur = panel.getWorldPosition(new THREE.Vector3()), to = cur.clone().sub(head); to.y = 0; const d = to.length(); to.normalize();
+  const off = d > BOARD.dist + .3 || d < BOARD.dist - .3 || to.dot(dir) < 0;   /* too far, too close, or behind you */
+  if (mode === true || off) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side); BOARD.goal = head.clone().add(dir.multiplyScalar(BOARD.dist)); BOARD.goal.y = head.y - BOARD.drop; }
+  if (BOARD.goal) {
+    const k = mode === true || cur.distanceTo(BOARD.goal) > 4 ? 1 : .12;   /* glide, or jump when asked for or far away */
+    cur.lerp(BOARD.goal, k); panel.position.copy(par.worldToLocal(cur.clone())); panel.lookAt(head);
+    if (cur.distanceTo(BOARD.goal) < .01) BOARD.goal = null;
   }
 }
 /* wrist dock on the left controller: shows when you look at it */
@@ -1943,8 +1955,10 @@ function updatePoke() {
   const surf = []; if (isVisible(panel)) surf.push([panel, 'panel']); if (isVisible(wrist)) surf.push([wrist, 'wrist']);
   if (RING.open) for (const b of RING.btn) surf.push([b.m, 'ring:' + b.k]);
   for (const d of Object.values(DEV)) if (isVisible(d.mesh)) surf.push([d.mesh, d.id]);
+  const dots = [...INSP.map(q => TR_[q.id]), ...HUNT.map(q => q.m)].filter(m => isVisible(m));
   ctrls.forEach((c, ci) => {
     const H = HANDS[ci]; if (!H.live) return; const tip = H.tipW;
+    for (const m of dots) { const id = m.userData.iid, near = tip.distanceTo(m.getWorldPosition(new THREE.Vector3())) < (id.startsWith('w_') ? .2 : .1), key = ci + 'dot' + id; if (near && !POKE.st.get(key) && !S.sub) { buzz(.35, 25); onInteract(id, c); } POKE.st.set(key, near); }   /* touch a yellow dot */
     for (const [m, id] of surf) {
       if (m.parent === c || (m.parent && m.parent.parent === c)) continue;   /* not the thing this hand is holding */
       const l = m.worldToLocal(tip.clone()), gp = m.geometry.parameters, key = ci + id, st = POKE.st.get(key) || { z: 99, down: false }; POKE.st.set(key, st);
@@ -2058,7 +2072,7 @@ if (!trainee() && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

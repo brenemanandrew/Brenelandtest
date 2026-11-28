@@ -37,7 +37,7 @@ const r2 = await page.evaluate(async () => {
   const res = { panelVisible: panel && panel.visible };
   if (!panel) return res;
   panel.updateMatrixWorld();
-  const rows = Math.ceil(T.panelState().btns.length / 2); const btnLocal = new (T.camera.position.constructor)(-.4 + (24 + 220) / 1024 * .8, .4 - (1024 - 70 - rows * 86 + 37) / 1024 * .8, 0);
+  const rows = Math.ceil(T.panelState().btns.length / 2); const btnLocal = new (T.camera.position.constructor)(-.4 + (24 + 220) / 1024 * .8, .4 - (1024 - 70 - rows * 104 + 46) / 1024 * .8, 0);
   const target = panel.localToWorld(btnLocal.clone());
   const rig = T.camera.parent;
   const tl = rig.worldToLocal(target.clone());
@@ -101,7 +101,7 @@ const r5 = await page.evaluate(async () => {
   /* poke: push the right controller tip through the first menu button from the front, no trigger */
   T.panel.updateMatrixWorld(true);
   const rows = Math.ceil(T.panelState().btns.length / 2);
-  const local = new THREE.Vector3(-.4 + (24 + 220) / 1024 * .8, .4 - (1024 - 70 - rows * 86 + 37) / 1024 * .8, 0);
+  const local = new THREE.Vector3(-.4 + (24 + 220) / 1024 * .8, .4 - (1024 - 70 - rows * 104 + 46) / 1024 * .8, 0);
   const nrm = new THREE.Vector3(0, 0, 1).transformDirection(T.panel.matrixWorld), at = T.panel.localToWorld(local.clone());
   const c = d.controllers.right, q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(at.clone().add(nrm), at, new THREE.Vector3(0, 1, 0)));
   c.quaternion.set(q.x, q.y, q.z, q.w);
@@ -166,6 +166,26 @@ const r7 = await page.evaluate(async () => {
   return out;
 });
 console.log('ring, gesture, pull', JSON.stringify(r7));
+const r8 = await page.evaluate(async () => {
+  const T = window.TR, d = window.__dev, THREE = T.THREE, wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+  const dist = () => { const h = T.camera.getWorldPosition(new THREE.Vector3()), p = T.panel.getWorldPosition(new THREE.Vector3()); return +Math.hypot(p.x - h.x, p.z - h.z).toFixed(2); };
+  T.FAKE_HANDS.list = null; T.ringClose(); T.menu(); T.placePlayer(0, 10.4, 0); d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); await wait(300); T.placePanelVR(true); await wait(300);
+  out.boardDistM = dist(); out.boardWidthM = +(0.8 * T.panel.getWorldScale(new THREE.Vector3()).x).toFixed(2);
+  T.rig.position.x += 3; await wait(200); out.rightAfterMoving3m = dist(); await wait(2500); out.afterGlide = dist();          /* you move away: it follows */
+  T.rig.position.z -= .8; T.rig.position.x -= .6; await wait(2500); out.afterWalkingTowardIt = dist();                              /* you walk at it: it backs off */
+  T.startModule('pit'); T.next(); T.answer(1); T.onInteract('insp_forks', T.camera); await wait(300);
+  out.inspectText = T.panelState().text.slice(0, 400);
+  /* touch a yellow dot with the right fingertip: its card opens */
+  const dot = T.TR_.insp_tires.getWorldPosition(new THREE.Vector3()); T.placePlayer(dot.x + .6, dot.z, Math.PI / 2); await wait(300);
+  const c = d.controllers.right, RH = T.HANDS.find(H => H.info && H.info.side === 'right');
+  c.position.set(.25, 1.0, -.2); await wait(300); const off = RH.tipW.clone().sub(RH.c.getWorldPosition(new THREE.Vector3()));
+  const p = T.rig.worldToLocal(dot.clone().sub(off)); c.position.set(p.x, p.y, p.z); await wait(500);
+  out.touchedDotCard = T.panelState().title;
+  return out;
+});
+console.log('board distance, inspection', JSON.stringify(r8, null, 1));
+await page.evaluate(async () => { const T = window.TR, d = window.__dev, w = ms => new Promise(r => setTimeout(r, ms)); T.inspAnswer(T.INSP.find(q => q.id === 'insp_tires'), T.F.defect === 'insp_tires'); const dot = T.TR_.insp_forks.getWorldPosition(new T.THREE.Vector3()); T.placePlayer(dot.x - 1.2, dot.z + 2.2, -.5); d.position.set(0, 1.6, 0); d.quaternion.set(0, .2, 0, .98); d.controllers.right.position.set(.25, 1.1, -.3); d.controllers.left.position.set(-.25, .9, -.2); await w(300); T.placePanelVR(true); await w(600); });
+await page.screenshot({ path: 'xr7.png' });
 await page.evaluate(async () => { const T = window.TR, d = window.__dev; T.startModule('pick'); d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); d.controllers.left.position.set(-.12, 1.25, -.38); d.controllers.right.position.set(.22, 1.2, -.3); await new Promise(r => setTimeout(r, 400)); T.ringOpen(); await new Promise(r => setTimeout(r, 400)); });
 await page.screenshot({ path: 'xr6.png' }); await page.screenshot({ path: 'xr3.png' });
 await page.evaluate(async () => { const d = window.__dev; d.primaryInputMode = 'controller'; await new Promise(r => setTimeout(r, 500)); }); await page.screenshot({ path: 'xr4.png' }); await page.screenshot({ path: 'xr2.png' });
