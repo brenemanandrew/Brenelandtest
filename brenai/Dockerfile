@@ -2,8 +2,12 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.mjs persona.mjs away.mjs pics.mjs movies.mjs dnd.mjs ./
+COPY server.mjs persona.mjs away.mjs pics.mjs movies.mjs dnd.mjs shepersville.mjs ./
 COPY public ./public
+# Little Shepersville: Margo's selfies and call frames (the .glb model is not needed by the server)
+COPY story/margo/margo.json ./story/margo/margo.json
+COPY story/margo/selfies ./story/margo/selfies
+COPY story/margo/call ./story/margo/call
 # the PC bridge files, downloadable from https://brenai.fly.dev/bridge/ (no secrets in them)
 COPY bridge ./public/bridge
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data

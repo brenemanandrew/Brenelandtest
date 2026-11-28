@@ -2,7 +2,7 @@
 
 From: the Brenai session, 27 Nov 2026. For: the Brenebase session to check against the relay before either side builds.
 Design: https://claude.ai/artifact/96dzTmaay7GQejkvGPLmoV ("Where it runs" has the split of work).
-Gate: nothing here is built until Andrew has loaded Brene for VaM in VaM once and it works.
+Status (28 Nov 2026): **built and live on brenai.fly.dev**, on Andrew's go-ahead. Engine: `shepersville.mjs`; checks: `node tools/shepersville-test.mjs`. See "As built" at the end for what differs from the draft.
 
 ## Ground rules
 - **Sign-in:** the same as today. Site password cookie, then the player's PIN (`/api/login`, `/api/pin`). Every route below acts for the signed-in player.
@@ -83,3 +83,17 @@ Same shape as today: `{ error: 'plain words' }` with 400 (bad input), 401 (signe
 
 ## Not in this spec (later)
 Night-time signs, sabotage events and endings are server-side and appear only as `say` lines, `events` and `state`. The relay needs nothing extra for them. Speech input for VR is not planned yet.
+
+## As built (28 Nov 2026)
+Everything above is in. Differences and additions, all additive:
+- **state** also has `name`, `inspiration` (`{ mystery, heart, wit, drama, dread }`, 0 to 9 each), `inbox` (the last 12 texts: `{ who, text, date, read }`), `book.total`, `book.finished`, `book.missed`, `book.deadline.date`, and, once the year is over, `on: false` with `ending: { id, title, text, book }`.
+- **events** has one more kind: `{ kind: 'notice', text }`, a small thing the player notices (a sign). `go`, `rest` and `write` can return `events` as well as `say`.
+- **say**: `place` and `present` are accepted and ignored; the server always uses its own state. Talking to someone who is elsewhere is a text exchange (she answers short). Margo is always by phone. Before the player has met Zoe or Belinda, `say` to them is 400.
+- **go**: 409 while a turning point waits (answer it first). `arrived` lists everyone at the place after the move.
+- **write**: only at the cabin (409 elsewhere); costs one time slot. Also returns `state`, and `finished: [chapter]` when a chapter closes.
+- **rest skip** stops at the next scene that is ready, the day before a deadline, or after 45 days, and writes a few quiet words a day.
+- **Turning points**: all 18 are in with their answers, effects and the first scripted lines. The place is in `pending.place`; `state.next` says where to go.
+- **Endings**: 13 of the 14 (Second Edition, the New Game+ one, is not in).
+- **TTS**: `/api/tts` already takes `cast`; for now each character is the same voice at a slightly different pace. Separate voices are not chosen yet.
+- **Not built yet**: Margo's weekly call as a scene with the tell-the-truth-or-lie choice, sabotage scenes beyond the notices, the "Known" and "Together" talks as their own scenes, per-character memory beyond the last 20 exchanges, and any page in the Brenai app (the routes are for the relay).
+

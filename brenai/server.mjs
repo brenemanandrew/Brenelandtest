@@ -23,6 +23,7 @@ import webpush from 'web-push';
 import { MOVIES, beatAt } from './movies.mjs';
 import { skillOf as dndSkill, CHARS as DND_CHARS, newGame as dndNew, view as dndView, declare as dndDeclare, roll as dndRoll, sceneOf as dndScene, PROMPT as DND, advOf as dndAdv, advList as dndAdvs } from './dnd.mjs';
 import { TRAITS_DEFAULT } from './persona.mjs';
+import * as LS from './shepersville.mjs';
 import { PERSONA, SHEET_DEFAULT, SETTINGS_DEFAULT, STATE_BLOCK, LEARN_PROMPT } from './persona.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -815,6 +816,8 @@ function readBody(req) {
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
 const hi3d = { tok: '', tokUntil: 0, jobs: {} };   /* Hi3D: a signed-in token and the jobs sent this run */
+const STORY_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'story'); try { LS.setMargo(JSON.parse(fs.readFileSync(path.join(STORY_DIR, 'margo', 'margo.json'), 'utf8'))); } catch {}
+const storyBusy = new Set(); let storyLine = Promise.resolve();   /* Little Shepersville: who is answering now (per player and character), and one reply at a time on the PC model */
 let busy = false; const INBOX_FILE = path.join(DATA_DIR, 'inbox.json'), inbox = { code: '', until: 0 }; try { Object.assign(inbox, JSON.parse(fs.readFileSync(INBOX_FILE, 'utf8'))); } catch {} const inboxSave = () => { try { fs.writeFileSync(INBOX_FILE, JSON.stringify(inbox)); } catch {} };   /* (kept on disk, so a deploy does not close an open inbox) */
 // the match questions (the page shows them as picture cards, in this order): what each answer does to her temperament
 const MATCH = [
@@ -1028,6 +1031,30 @@ async function handle(req, res) {
         const g = currentGlow(); return json(res, 200, { facts: (db.facts || []).map(f => f.text), art: artView(), settings: { sfw: db.settings.sfw, bleep: db.settings.bleep, length: db.settings.length }, sheet: db.sheet, persona: db.persona || PERSONA('{user}'), personaEdited: !!db.persona, traitsDefault: TRAITS_DEFAULT, now: db.nowNote || '', feeling: db.feeling && Date.now() - db.feeling.at < 72 * 3600000 ? db.feeling.text : '', mood: g && g.kind ? `${g.kind}: back from ${g.where}, ${g.truth}` : '', away: db.away ? db.away.where || 'out' : '', notes: db.profile || '', levelMax: ROM_MAX, ...placeView() }); }
       // "Wizra: ..." typed by an owner: the line is put down as hers. It goes into the record as her own turn, so to her it is something she said.
       /* Story truths: something the player declares to have happened. POST { add: text } stores it (it is then in every prompt), { remove: text } takes one out, GET lists them. */
+      // Little Shepersville (specs/little-shepersville-routes.md): the story mode's own save (db.story) and its routes. Free play is untouched.
+      if (url.pathname.startsWith('/api/story/')) { const act = url.pathname.slice(11), S = db.story, post = req.method === 'POST', b = post ? await readBody(req) : {};
+        const done = r => { if (r && r.error) return json(res, r.code || 400, { error: r.error }); save(); return json(res, 200, r); };
+        if (act === 'state' && !post) return json(res, 200, S ? LS.view(S) : { on: false });
+        if (act === 'selfies' && !post) return json(res, 200, LS.selfies(S));
+        if (act === 'start' && post) { if (S && S.on && !b.again) return json(res, 409, { error: 'A story is already running. Send again: true to start over (the old one is kept as a backup).' }); if (S) db.storyOld = S; db.story = LS.start(b.name || USER_NAME, S); return done(LS.view(db.story)); }
+        if (!post) return json(res, 404, { error: 'no such route' });
+        if (!S) return json(res, 409, { error: 'No story yet: start one first.' });
+        if (act === 'choose') return done(LS.choose(S, String(b.id || ''), String(b.answer || '')));
+        if (act === 'go') return done(LS.go(S, String(b.place || '')));
+        if (act === 'rest') return done(LS.rest(S, String(b.until || 'next')));
+        if (act === 'write') return done(LS.write(S, String(b.beat || ''), b.score));
+        if (act === 'say') { const who = String(b.who || ''), said = String(b.text || '').trim().slice(0, 600), no = LS.canSay(S, who), key = cur().id + '|' + who;
+          if (no) return json(res, 400, { error: no }); if (!said) return json(res, 400, { error: 'empty' });
+          if (storyBusy.has(key)) return json(res, 409, { error: 'She is still answering.' });
+          if (!brain.ws && !client) return json(res, 503, { error: 'Her mind on the PC is offline.' });
+          storyBusy.add(key); const stream = !!b.stream, send = o => res.write(`data: ${JSON.stringify(o)}\n\n`); if (stream) res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+          const turn = storyLine.then(async () => { const p = LS.sayPrompt(S, who, said), onDelta = d => { if (stream) send({ t: 'delta', d }); };
+            if (brain.ws) return brainJob({ system: p.system, messages: p.messages, max_tokens: 220, temperature: 0.85, stream }, onDelta);
+            const m = await client.messages.create({ model: MODEL, max_tokens: 400, system: p.system, messages: p.messages }); return m.content.filter(x => x.type === 'text').map(x => x.text).join(''); });
+          storyLine = turn.catch(() => {});
+          try { const raw = cleanLocal(await turn).replace(new RegExp('^\\s*(' + who + ')\\s*:\\s*', 'i'), ''), out = LS.sayDone(S, who, said, raw); save(); storyBusy.delete(key); if (stream) { send({ t: 'done', ...out }); return res.end(); } return json(res, 200, out); }
+          catch (e) { storyBusy.delete(key); if (stream) { send({ t: 'error', error: e.message }); return res.end(); } return json(res, 503, { error: e.message }); } }
+        return json(res, 404, { error: 'no such route' }); }
       if (url.pathname === '/api/story') { if (req.method === 'POST') { const b = await readBody(req), add = String(b.add || '').trim().slice(0, 400), gone = String(b.remove || '').trim(); db.facts = db.facts || []; if (add && !db.facts.some(f => f.text === add)) { db.facts.push({ text: add, at: Date.now() }); if (db.facts.length > 30) db.facts.shift(); } if (gone) db.facts = db.facts.filter(f => f.text !== gone); if (b.clear) db.facts = []; save(); } return json(res, 200, { facts: (db.facts || []).map(f => f.text) }); }
       if (url.pathname === '/api/puppet' && req.method === 'POST') { if (!isOwner()) return json(res, 403, { error: 'owner only' }); const b = await readBody(req), text = String(b.text || '').trim().slice(0, 2000); if (!text) return json(res, 400, { error: 'say what?' });
         if (busy) return json(res, 409, { error: 'She is in the middle of answering. Try again in a moment.' }); db.log.push({ who: 'her', text, at: Date.now(), put: true }); if (Array.isArray(db.history) && db.history.length && db.history[db.history.length - 1].role === 'user') db.history.push({ role: 'assistant', content: [{ type: 'text', text }] }); save(); return json(res, 200, { ...placeView(), text }); }
@@ -1554,6 +1581,8 @@ async function handle(req, res) {
       return json(res, 404, { error: 'not found' });
     }
 
+    /* Little Shepersville: Margo's selfies and call frames, for someone signed in */
+    { const m = /^\/story\/margo\/(selfies|call)\/([a-z0-9-]+\.webp)$/.exec(url.pathname); if (m) { if (!authed(req)) return json(res, 401, { error: 'login' }); return sendFile(req, res, path.join(STORY_DIR, 'margo', m[1], m[2]), 'image/webp', 'private, max-age=86400'); } }
     // static files
     let p = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     if (!p) p = 'index.html';
