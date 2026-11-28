@@ -32,6 +32,7 @@ Not part of Breneland. Works in VaM's desktop mode and in a VR headset (Quest, I
 | `BreneWizra.cs` | Wizra's body: voice from her head, lip sync, expressions, looking at you. |
 | `BreneVR.cs` | The headset version: the panels on a floating board, poking buttons with your fingertip, glowing hands, the both-hands gesture for the ring menu, quick lines for the Phone. |
 | `BreneBand.cs` | The headset's wrist band on the left forearm and the ring menu it opens above the wrist. |
+| `BreneHome.cs` | The Home screen (Andrew's sketch): Virt-a-Mate title, Hub, Scene Select and Creator pills, a Settings link (VaM settings, look and layout, glasses). Opens at every start until "Show at start" is unticked; Home on the dock and in the radial menu. It opens VaM's own screens by pressing VaM's button with that label; if none matches, the labels it saw go to output_log.txt ("Brene home: VaM buttons in sight"). |
 | `BreneStory.cs` | Little Shepersville: story panel (day, date, time, place, book, next), Start new year, Rest, places tied to scenes, turning-point choices (lines played in order), Margo's selfies, the cabin laptop (Write rhythm round and the free notebook). |
 | `specs/brenai-phone-routes.md` | What Brenai's server needs for the Phone (call events, `calling`, `mode`, `/api/story/call`). |
 | `specs/relay-vs-brenai-routes.md` | What in Brenai's Little Shepersville route spec the relay could not use as-is, and the routes we still need from them. |

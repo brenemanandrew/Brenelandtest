@@ -62,11 +62,14 @@ namespace Brene
                 pokeTip = new JSONStorableFloat("Poke tip distance (m)", 0.07f, (float v) => { }, 0.02f, 0.15f); RegisterFloat(pokeTip); CreateSlider(pokeTip, true);
                 InitBand();
 
-                InitWizra(); InitReactions(); InitMR();
+                InitWizra(); InitReactions(); InitMR(); InitHome();
                 Actions();
                 BuildCanvas();
                 LoadLayout();
-                if (!tourOff) welcomeAt = Time.realtimeSinceStartup + 2.5f;   // the Welcome tour at every start, unless ticked off on its card
+                // the Home screen at every start (unless unticked); the Welcome tour follows when Home is closed with x.
+                // Home off: the Welcome tour at every start, unless ticked off on its card
+                if (!homeOff) { OpenHome(); homeAtStart = true; }
+                else if (!tourOff) welcomeAt = Time.realtimeSinceStartup + 2.5f;
                 link.OnCmd = RunCmd; link.Report = SceneReport; twiceCheckAt = Time.realtimeSinceStartup + 3f;
                 StartCoroutine(link.Poll(() => true));   // always: the library page needs the scene's people and sends commands
             }
@@ -142,9 +145,10 @@ namespace Brene
             foreach (var id in new[] { "play", "freeze", "undo", "redo", "save", "load", "menu" }) MakeButton(id, pScene);
             foreach (var id in new[] { "mr", "head", "stereo", "full", "center", "hands" }) MakeButton(id, pGlasses);
             foreach (var id in new[] { "theme", "bigger", "smaller", "savelayout", "panels", "fitless", "fitmore" }) MakeButton(id, pLayout);
-            MakeButton("radial", pDock); MakeButton("tools", pDock); MakeButton("chat", pDock); MakeButton("character", pDock); MakeButton("edit", pDock);
+            MakeButton("home", pDock); MakeButton("radial", pDock); MakeButton("tools", pDock); MakeButton("chat", pDock); MakeButton("character", pDock); MakeButton("edit", pDock);
             chr = new Character(this, link, ApplyPreset); chr.Build(root);
             BuildGuides(root);
+            BuildHome(root);
             // the radial menu has its own canvas so it still opens when the panels are hidden
             if (radialGo == null)
             {
@@ -174,7 +178,7 @@ namespace Brene
             foreach (var p in new[] { pChoice, pickFlow.Panel, pVamMenu, pCard, pWrite, pEnd, pNotice }) p.Kind = "dialog";
             foreach (var p in Panel.All) if (p.Kind != "dock") p.Root.gameObject.SetActive(false);
             // the dock in a sensible order
-            int at = 0; foreach (var id in new[] { "radial", "tools", "chat", "character", "sceneflow", "glassflow", "story", "help", "edit" }) { Act a; if (acts.TryGetValue(id, out a) && a.btn != null) { a.btn.transform.SetParent(pDock.Body, false); a.btn.transform.SetSiblingIndex(at++); } }
+            int at = 0; foreach (var id in new[] { "home", "radial", "tools", "chat", "character", "sceneflow", "glassflow", "story", "help", "edit" }) { Act a; if (acts.TryGetValue(id, out a) && a.btn != null) { a.btn.transform.SetParent(pDock.Body, false); a.btn.transform.SetSiblingIndex(at++); } }
             foreach (var p in Panel.All) p.Fit();
             pGlasses.Root.anchoredPosition = new Vector2(20, pScene.Root.anchoredPosition.y - pScene.Root.sizeDelta.y - 16);
             PlaceRight(pChat, 20); PlaceBottomRight(pDock);
@@ -253,6 +257,7 @@ namespace Brene
             Func<string, RItem> act = id => { Act a = acts[id]; return new RItem(a.label == "Play mode" && SuperController.singleton.gameMode != SuperController.GameMode.Play ? "Edit mode" : a.label, () => { a.run(); Refresh(); }) { On = a.on }; };
             Func<string, RItem> sec = s => new RItem(s, () => chr.Open(s));
             var items = new List<RItem> {
+                new RItem("Home", OpenHome),
                 new RItem("Character", new List<RItem> { new RItem("Start", () => chr.Open("Who")), sec("Body"), sec("Face"), sec("Skin"), sec("Hair"), sec("Clothes"), sec("Pose"), new RItem("Save", () => chr.Open("Finish")) }),
                 new RItem("Scene", new List<RItem> { act("play"), act("freeze"), act("undo"), act("redo"), act("save"), act("load") }),
                 act("play"),
@@ -324,7 +329,7 @@ namespace Brene
         {
             try
             {
-                var j = new JSONClass(); j["v"].AsInt = 2; j["theme"] = Theme.Name; j["menuX"].AsFloat = menuMove.x; j["menuY"].AsFloat = menuMove.y; j["menuZ"].AsFloat = menuMove.z; j["menuSize"].AsFloat = menuSize; j["tourOff"].AsBool = tourOff; j["size"].AsFloat = uiSize.val;
+                var j = new JSONClass(); j["v"].AsInt = 2; j["theme"] = Theme.Name; j["menuX"].AsFloat = menuMove.x; j["menuY"].AsFloat = menuMove.y; j["menuZ"].AsFloat = menuMove.z; j["menuSize"].AsFloat = menuSize; j["tourOff"].AsBool = tourOff; j["homeOff"].AsBool = homeOff; j["size"].AsFloat = uiSize.val;
                 var ps = new JSONClass();
                 foreach (var p in Panel.All)
                 {
@@ -357,7 +362,7 @@ namespace Brene
                 if (j == null) return;
                 if (j["theme"] != null && Array.IndexOf(Theme.Names, j["theme"].Value) >= 0) { Theme.Name = j["theme"].Value; Theme.ApplyAll(canvasGo.transform); }
                 if (j["size"] != null) uiSize.val = Mathf.Clamp(j["size"].AsFloat, 0.6f, 3f);
-                tourOff = j["tourOff"].AsBool;   // (the old "tutorialSeen" is no longer read: Welcome opens at every start until ticked off)
+                tourOff = j["tourOff"].AsBool; homeOff = j["homeOff"].AsBool;   // (the old "tutorialSeen" is no longer read: Welcome opens at every start until ticked off)
                 if (j["menuSize"] != null) { menuMove = new Vector3(j["menuX"].AsFloat, j["menuY"].AsFloat, j["menuZ"].AsFloat); menuSize = Mathf.Clamp(j["menuSize"].AsFloat, 0.4f, 2.5f); }
                 var ps = j["panels"];
                 foreach (var p in Panel.All)

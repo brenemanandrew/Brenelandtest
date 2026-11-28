@@ -63,6 +63,27 @@ namespace Brene
             }
         }
 
+        static Sprite pill;
+        // a white pill (fully round ends) for the Home screen's big buttons, nine-sliced so it stretches sideways
+        public static Sprite Pill
+        {
+            get
+            {
+                if (pill != null) return pill;
+                int n = 112, r = 54; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false); tex.wrapMode = TextureWrapMode.Clamp;
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, r, n - r), cy = Mathf.Clamp(y + 0.5f, r, n - r);
+                    float d = Mathf.Sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(r - d + 0.5f)));
+                }
+                tex.SetPixels32(px); tex.Apply();
+                pill = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
+                return pill;
+            }
+        }
+
         public static void ApplyAll(Transform root)
         {
             foreach (var s in root.GetComponentsInChildren<Skin>(true)) s.Apply();

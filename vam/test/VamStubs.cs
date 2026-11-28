@@ -22,7 +22,7 @@ namespace UnityEngine
     public enum TextureFormat { RGBA32 }
     public enum TextureWrapMode { Clamp }
     public enum SpriteMeshType { FullRect, Tight }
-    public enum TextAnchor { UpperLeft, UpperCenter, MiddleLeft, MiddleCenter }
+    public enum TextAnchor { UpperLeft, UpperCenter, MiddleLeft, MiddleCenter, LowerCenter }
     public enum FontStyle { Normal, Bold, Italic }
     public enum RenderMode { ScreenSpaceOverlay, WorldSpace }
     public class GameObject : Object
@@ -76,7 +76,7 @@ namespace UnityEngine
     public class Rigidbody : Component { }
     public class Camera : Behaviour { public static Camera main; public CameraClearFlags clearFlags; public Color backgroundColor; public static Camera[] allCameras; public bool stereoEnabled; public float fieldOfView, nearClipPlane, farClipPlane, depth, aspect; public int cullingMask; public Rect rect; public void CopyFrom(Camera c) { } public void ResetAspect() { }
         public Ray ScreenPointToRay(Vector3 p) { return new Ray(); } public Vector3 WorldToScreenPoint(Vector3 p) { return p; } }
-    public class Canvas : Behaviour { public bool isRootCanvas; public RenderMode renderMode; public int sortingOrder; public float scaleFactor; public Camera worldCamera; public static void ForceUpdateCanvases() { } }
+    public class Canvas : Behaviour { public bool isRootCanvas; public RenderMode renderMode; public int sortingOrder; public float scaleFactor; public Camera worldCamera; public Canvas rootCanvas; public static void ForceUpdateCanvases() { } }
     public class CanvasGroup : Behaviour { public bool blocksRaycasts; public float alpha; }
 }
 namespace UnityEngine.Events { public class UnityEvent { public void AddListener(Action a) { } public void Invoke() { } } public class UnityEvent<T> { public void AddListener(Action<T> a) { } } }

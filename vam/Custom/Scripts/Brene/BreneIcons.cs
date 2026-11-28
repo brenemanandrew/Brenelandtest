@@ -21,6 +21,7 @@ namespace Brene
         {
             switch (id)
             {
+                case "home": return "home";
                 case "radial": return "ring";
                 case "tools": return "tools";
                 case "chat": return "phone";
@@ -85,6 +86,8 @@ namespace Brene
                     Arc(a, 32, 41, 12, 6.5f, -60, 200); Seg(a, 38, 30.6f, 32, 23, 6.5f); Disc(a, 32, 10, 4.5f); break;
                 case "edit":   // a pencil
                     Seg(a, 16, 16, 47, 47, 11); Seg(a, 9, 9, 15, 15, 4.5f); Cut(a, 38, 52, 52, 38, 2.5f); break;
+                case "home":   // a house
+                    RBox(a, 14, 6, 50, 34, 3); Seg(a, 8, 32, 32, 56, 6); Seg(a, 32, 56, 56, 32, 6); Cut(a, 32, 6, 32, 20, 5); break;
                 case "ring":   // the radial menu
                     Ring(a, 32, 32, 21, 7); Disc(a, 32, 32, 5.5f); break;
                 case "layout":
