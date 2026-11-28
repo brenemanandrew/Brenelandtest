@@ -81,6 +81,15 @@ export function buildPlaces(THREE, A) {
       let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.045)'; c.fillRect(rnd() * W, rnd() * H, 1.5, 1.5 + rnd() * 3); } });
     t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return wallTex[colour] = t; }
   // Where a floor meets the walls it is a little darker, and darker again in the corners: a see-through painting laid just over the floor.
+  /* Studio-made places: a floor in the place's own colour with some life in it (indoors: faint boards and wear; outdoors: mottled ground with tufts), one texture per colour and kind */
+  const groundTex = {};
+  function groundPaint(colour, kind) { const key = kind + colour; if (groundTex[key]) return groundTex[key]; const t = paint(512, 512, (c, W, H) => { c.fillStyle = colour; c.fillRect(0, 0, W, H); let sd = 7 + colour.length * 131 + colour.charCodeAt(1) * 17; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+      if (kind === 'out') { for (let i = 0; i < 46; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 70, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rnd() < 0.5 ? 'rgba(255,255,220,0.10)' : 'rgba(0,20,10,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) { c.setTransform(1, 0, 0, 1, dx, dy); c.fillRect(x - r, y - r, r * 2, r * 2); } } c.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 1500; i++) { const x = rnd() * W, y = rnd() * H; c.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,230,0.16)' : 'rgba(0,30,10,0.18)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rnd() * 4 - 2, y - 3 - rnd() * 5); c.stroke(); } }
+      else { for (let y = 0; y < H; y += 64) { c.fillStyle = (y / 64) % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)'; c.fillRect(0, y, W, 62); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, y + 62, W, 2); c.fillRect((y * 3 + 90) % W, y, 2, 62); c.fillRect((y * 5 + 310) % W, y, 2, 62); }
+        for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.07)'; c.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 10, 1.5); } } });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (groundTex[key] = t); }
+  const tiled = (colour, kind, w, d) => { const t = groundPaint(colour, kind).clone(); t.needsUpdate = true; t.repeat.set(w, d); return toon('#ffffff', { map: t }); };
   function floorShade(x0, x1, z0, z1) { const t = paint(256, 256, (c, W, H) => { c.clearRect(0, 0, W, H); for (const [a, b, d, e] of [[0, 0, 0, 44], [0, H, 0, H - 44], [0, 0, 44, 0], [W, 0, W - 44, 0]]) { const g = c.createLinearGradient(a, b, d, e); g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, floorY + 0.004, (z0 + z1) / 2); m.renderOrder = 1; into.add(m); return m; }
   function wall(face, fixed, from, to, height, colour, holes = [], worldMat = null, trim = '#f3ead8') {
@@ -233,11 +242,21 @@ export function buildPlaces(THREE, A) {
     outdoor[m.id] = !!m.open; bare[m.id] = !!m.bare; dark[m.id] = m.open ? (m.sky === 'night' ? 1 : m.sky === 'dusk' ? 0.5 : 0) : Math.max(0, Math.min(1, +m.dim || 0));
     if (m.open) { // outdoors: ground to the horizon, a sky, no walls
       const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
-      TAG = 'floor'; reg(flat(B.x1 - B.x0, B.z1 - B.z0, cx, floorY - 0.006, cz, toon(m.floor || '#4f8a55'), true)); TAG = '';
-      const far = new THREE.Mesh(new THREE.CircleGeometry(30, 48), toon(m.floor || '#4f8a55')); far.rotation.x = -Math.PI / 2; far.position.set(cx, floorY - 0.012, cz); g.add(far);
+      const gc = m.floor || '#4f8a55';
+      TAG = 'floor'; reg(flat(B.x1 - B.x0, B.z1 - B.z0, cx, floorY - 0.006, cz, tiled(gc, 'out', (B.x1 - B.x0) / 3, (B.z1 - B.z0) / 3), true)); TAG = '';
+      const far = new THREE.Mesh(new THREE.CircleGeometry(30, 48), tiled(gc, 'out', 20, 20)); far.rotation.x = -Math.PI / 2; far.position.set(cx, floorY - 0.012, cz); g.add(far);
       const SKY = { night: ['#070b24', '#1b2452', '#3a3f7a'], dusk: ['#2a2f6e', '#c76a8a', '#ffb27a'], day: ['#3f8fe0', '#8cc8ff', '#e6f6ff'] }[m.sky] || ['#3f8fe0', '#8cc8ff', '#e6f6ff'];
-      const sky = new THREE.Mesh(new THREE.SphereGeometry(32, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: paint(64, 512, (c, W, H) => {
-        const gr = c.createLinearGradient(0, 0, 0, H * 0.52); gr.addColorStop(0, SKY[0]); gr.addColorStop(0.6, SKY[1]); gr.addColorStop(1, SKY[2]); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = SKY[2]; c.fillRect(0, H * 0.52, W, H); }) })); sky.position.set(cx, floorY, cz); g.add(sky);
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(32, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: paint(2048, 512, (c, W, H) => {
+        const gr = c.createLinearGradient(0, 0, 0, H * 0.52); gr.addColorStop(0, SKY[0]); gr.addColorStop(0.6, SKY[1]); gr.addColorStop(1, SKY[2]); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = SKY[2]; c.fillRect(0, H * 0.52, W, H);
+        let sd = 5 + String(m.id).length * 977; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, night = m.sky === 'night';
+        /* clouds: soft flat-bottomed heaps, fewer and darker at night; drawn three times across so the seam does not show */
+        for (let i = 0; i < (night ? 5 : 11); i++) { const x = rnd() * W, y = H * (0.2 + rnd() * 0.2), k = 0.6 + rnd() * 0.9; c.fillStyle = night ? 'rgba(60,66,120,0.5)' : m.sky === 'dusk' ? 'rgba(255,214,190,0.75)' : 'rgba(255,255,255,0.9)';
+          for (const dx of [-W, 0, W]) { for (const [ox, oy, r] of [[0, 0, 26], [34, -10, 32], [72, -2, 26], [104, 6, 18], [-28, 6, 18]]) { c.beginPath(); c.ellipse(x + dx + ox * k, y + oy * k * 0.6, r * k, r * k * 0.55, 0, 0, Math.PI * 2); c.fill(); } } }
+        /* far hills and a line of trees on the horizon, in the ground's colour faded toward the sky */
+        const hill = (base, amp, f1, f2, ph, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H * 0.53); for (let x = 0; x <= W; x += 8) { const a = x / W * Math.PI * 2; c.lineTo(x, H * base - H * amp * (0.55 + 0.3 * Math.sin(a * f1 + ph) + 0.15 * Math.sin(a * f2 + ph * 2.3))); } c.lineTo(W, H * 0.53); c.closePath(); c.fill(); };
+        c.globalAlpha = night ? 0.9 : 0.55; hill(0.5, 0.075, 3, 7, 1.1, night ? '#141a3c' : gc); c.globalAlpha = night ? 1 : 0.8; hill(0.505, 0.04, 5, 11, 4.2, night ? '#0d1230' : gc); c.globalAlpha = 1;
+        c.fillStyle = night ? '#0a0e26' : 'rgba(20,50,30,0.55)'; for (let x = 0; x < W; x += 9 + rnd() * 14) { const h2 = 6 + rnd() * 12, y = H * 0.502; c.beginPath(); c.moveTo(x - 5, y + 4); c.lineTo(x, y - h2); c.lineTo(x + 5, y + 4); c.closePath(); c.fill(); }
+        c.fillStyle = night ? '#0a0e26' : gc; c.fillRect(0, H * 0.505, W, H * 0.5); }) })); sky.position.set(cx, floorY, cz); g.add(sky);
       if (m.sky === 'night' || m.sky === 'dusk') {
         const n = m.sky === 'night' ? 420 : 90, pos = new Float32Array(n * 3); for (let k = 0; k < n; k++) { const a = (k * 2.399963) % (Math.PI * 2), e = 0.12 + 1.35 * ((k * 0.6180339) % 1), r = 30; pos[k * 3] = cx + r * Math.cos(e) * Math.cos(a); pos[k * 3 + 1] = floorY + r * Math.sin(e); pos[k * 3 + 2] = cz + r * Math.cos(e) * Math.sin(a); }
         const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true })); g.add(stars);
@@ -246,8 +265,8 @@ export function buildPlaces(THREE, A) {
         (alive[m.id] = alive[m.id] || []).push(t => { stars.material.opacity = 0.8 + 0.2 * Math.sin(t / 900); });
       }
     } else {
-    TAG = 'floor'; reg(flat(B.x1 - B.x0, B.z1 - B.z0, (B.x0 + B.x1) / 2, floorY - 0.006, (B.z0 + B.z1) / 2, toon(m.floor || '#3a2f52'), true));
-    TAG = ''; flat(B.x1 - B.x0, B.z1 - B.z0, (B.x0 + B.x1) / 2, floorY + B.h, (B.z0 + B.z1) / 2, toon('#f2eef6'), false);
+    TAG = 'floor'; reg(flat(B.x1 - B.x0, B.z1 - B.z0, (B.x0 + B.x1) / 2, floorY - 0.006, (B.z0 + B.z1) / 2, tiled(m.floor || '#3a2f52', 'in', (B.x1 - B.x0) / 2.4, (B.z1 - B.z0) / 2.4), true));
+    TAG = ''; floorShade(B.x0, B.x1, B.z0, B.z1); flat(B.x1 - B.x0, B.z1 - B.z0, (B.x0 + B.x1) / 2, floorY + B.h, (B.z0 + B.z1) / 2, toon('#f2eef6'), false);
     const wc = m.wall || '#6d5a8f';
     wall('N', B.z0, B.x0, B.x1, B.h, wc, m.windows === false ? [] : [{ at: 0.1, w: 1.15, y0: 1.05, y1: 2.05 }], out);
     wall('W', B.x0, B.z0, B.z1, B.h, wc, m.windows === false ? [] : [{ at: (B.z0 + B.z1) / 2, w: 1.4, y0: 0.95, y1: 2.05 }], out); wall('E', B.x1, B.z0, B.z1, B.h, wc); wall('S', B.z1, B.x0, B.x1, B.h, wc);
