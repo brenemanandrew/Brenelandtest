@@ -370,7 +370,16 @@ function gunProp(x, y, z, id, name, parent = scene) {
 }
 const laserLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xff2020 }));
 laserLine.visible = false; laserLine.frustumCulled = false; scene.add(laserLine);
-function laser(from, to) { const a = from.getWorldPosition(new THREE.Vector3()); laserLine.geometry.setFromPoints([a, to.clone()]); laserLine.visible = true; setTimeout(() => { laserLine.visible = false; }, 160); }
+function laser(from, to) { const a = from.getWorldPosition(new THREE.Vector3()); laserLine.geometry.setFromPoints([a, to.clone()]); laserLine.visible = true; laserFlash = performance.now() + 160; }
+let laserFlash = 0;
+const laserDot = new THREE.Mesh(new THREE.SphereGeometry(.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2020, depthTest: false })); laserDot.renderOrder = 11; laserDot.visible = false; scene.add(laserDot);
+/* the only laser in the app: a scanner in your hand shows a red aiming beam and dot, from the scanner to what it is pointed at */
+function aimLaser(aim) {
+  if (!S.tool || !aim) { if (performance.now() > laserFlash) laserLine.visible = false; laserDot.visible = false; return; }
+  const tool = S.tool === 'mc' ? DEV.mc.group : TOOL.gun, a = tool.localToWorld(S.tool === 'mc' ? new THREE.Vector3(0, .01, 0) : new THREE.Vector3(0, .01, -.13));
+  const b = aim.h && !aim.h.panel ? aim.h.point.clone() : aim.o.clone().addScaledVector(aim.d, 6);
+  laserLine.geometry.setFromPoints([a, b]); laserLine.visible = true; laserDot.visible = !!(aim.h && !aim.h.panel); laserDot.position.copy(b);
+}
 
 /* ============================================================
    THE WAREHOUSE (meters; x east, z south). Laid out from the Arden floor plan (Facility Outlook deck, Jan 2026) plus
@@ -1810,10 +1819,11 @@ function selectFrom(src) {
   onInteract(h.iid, hand, h);
 }
 function updateHover() {
-  let shown = false, hb = -1;
+  let shown = false, hb = -1, aim = null;
   const xr = renderer.xr.isPresenting, srcs = xr ? [0, 1] : ['desk'], far = S.phase === 'hunt' ? 14 : REACH;
   for (const s of srcs) {
     const h = castFrom(s); HITS[s] = h;
+    if (S.tool && (s === 'desk' || ctrls[s] === rightCtrl())) aim = { h, o: ray.ray.origin.clone(), d: ray.ray.direction.clone() };
     if (s !== 'desk') ctrls[s].userData.line.scale.z = h ? h.dist : 3;
     if (h && !shown) {
       shown = true; reticle.visible = true; reticle.position.copy(h.point); reticle.lookAt(camera.getWorldPosition(_w));
@@ -1823,6 +1833,7 @@ function updateHover() {
     if (h && h.panel && hb === -1) { const r = panelRectAt(h.uv); if (r) hb = r.i; }
   }
   if (xr && hb !== hoverBtn) { hoverBtn = hb; drawPanel(); }
+  aimLaser(aim);
   if (!shown) { reticle.visible = false; $('#look').textContent = xr || document.pointerLockElement === cvs || uiBlocked() ? '' : TOUCH.on || S.demo ? '' : 'Click the view to look around'; }
 }
 /* guide arrow over the current target */
@@ -2047,7 +2058,7 @@ if (!trainee() && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

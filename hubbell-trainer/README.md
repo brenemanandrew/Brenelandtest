@@ -123,6 +123,8 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 - Not taken: touch physics on characters (the people here only block you).
 - Checked in the emulator: ring opens 0.20 m above the wrist, press and debounce, a fingertip poke closes it, the gesture walks and stops when the thumb lifts, a 0.30 m pull moves you 0.30 m. Hand readings for the gesture and the pull were fed in by the test. **Not checked in a headset.**
 
+- **Laser only with a scanner** (Andrew, 2026-11-28): with a scan gun or the handheld in your hand, a red beam and dot run from the scanner to what it is aimed at. No other laser anywhere. `test/laser.mjs` checks it is off without a scanner, on with one, and off again at the menu.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

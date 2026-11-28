@@ -1,0 +1,12 @@
+import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const b = await chromium.launch({ args: ['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction(() => window.TR); await p.waitForTimeout(800);
+const st = () => p.evaluate(() => ({ line: window.TR.laserLine.visible, dot: window.TR.laserDot.visible, tool: window.TR.S.tool }));
+await p.evaluate(() => { const T = window.TR; T.S.demo = true; T.startModule('pack'); T.next(); }); await p.waitForTimeout(400);
+console.log('no scanner:', JSON.stringify(await st()));
+await p.evaluate(() => { const T = window.TR; T.onInteract('pk_gun', T.camera); const o = T.OBJ['bc:HU8000451'].getWorldPosition(new T.THREE.Vector3()); T.placePlayer(4.2, 6.6, 0); const dx = o.x - 4.2, dz = o.z - 6.6; T.setLook(Math.atan2(-dx, -dz), Math.atan2(o.y - 1.65, Math.hypot(dx, dz))); }); await p.waitForTimeout(500);
+console.log('scanner in hand, aimed at the tote barcode:', JSON.stringify(await st())); await p.screenshot({ path: 'laser.png' });
+await p.evaluate(() => window.TR.menu()); await p.waitForTimeout(400);
+console.log('back at the menu:', JSON.stringify(await st()), 'ERRORS', JSON.stringify(errs)); await b.close();
