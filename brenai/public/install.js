@@ -1,8 +1,7 @@
 // Install for a fast start: download the game's files to this device in one go, with a progress bar, small or large.
 //   small: the game, all her moves, and the outfit she is wearing now
 //   large: that, plus every outfit she can wear at her level, her beach outfits, the beach and village pieces, and hand tracking
-// The files go into the browser's (or the Brenai app's) storage, where sw.js serves them from. Asked once the first time the Android
-// app opens; any time from the menu (📦). WizraInstall.open() shows it; WizraInstall.status() says what is installed.
+// The files go into the browser's storage, where sw.js serves them from. Opened from the menu (📦). WizraInstall.open() shows it; WizraInstall.status() says what is installed.
 (function () {
   const ASSETS = 'brenai-assets-v1', CODE = 'brenai-code-v1', KEY = 'brenai.install';
   const isCode = url => { const u = new URL(url, location.href); return u.origin === location.origin && (u.pathname === '/' || /\.(js|mjs|css|html)$/.test(u.pathname)); };
@@ -46,7 +45,6 @@
     document.body.append(box); }
   function status() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
   window.WizraInstall = { open, status };
-  /* the service worker, and the first-run offer inside the Android app (once she is signed in and on screen) */
+  /* the service worker */
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  if (/BrenaiApp/.test(navigator.userAgent) && !status() && !localStorage.getItem(KEY + '.asked')) { const t = setInterval(() => { try { if (window.avatar && avatar.canVisit && avatar.canVisit()) { clearInterval(t); setTimeout(() => open(true), 1500); } } catch {} }, 2000); }
 })();

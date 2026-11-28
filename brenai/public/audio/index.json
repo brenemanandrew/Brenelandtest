@@ -225,7 +225,10 @@
    "hangup1.mp3",
    "hangup2.mp3"
   ],
-  "dial": [],
+  "dial": [
+   "dial1.mp3",
+   "dial2.mp3"
+  ],
   "phone": [
    "phone1.mp3",
    "phone2.mp3",
@@ -240,6 +243,18 @@
   ],
   "saxfall": [
    "saxfall1.mp3"
+  ],
+  "anger": [
+   "anger1.mp3",
+   "anger2.mp3"
+  ],
+  "saxwolf": [
+   "saxwolf1.mp3",
+   "saxwolf2.mp3"
+  ],
+  "saxhit": [
+   "saxhit1.mp3",
+   "saxhit2.mp3"
   ]
  }
 }

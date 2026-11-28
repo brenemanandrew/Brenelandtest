@@ -44,6 +44,14 @@ Everything here is CC0 (public domain dedication): free to use, no credit requir
 - ring: "Signal-Ring 1", https://freesound.org/s/399315/
 - saxwin: "Saxophone 1 - Tenor (processed)", https://freesound.org/s/447843/
 - saxfall: "POP HORNS FALL A unison.wav", https://freesound.org/s/450882/
+- anger: "exasperated sigh.wav", https://freesound.org/s/242901/
+- anger: "Frustrated Ahhh 2", https://freesound.org/s/812303/
+- saxwolf: "Tenor Sax Phrase with Ghosted Note" (first 2.6 s), https://freesound.org/s/479052/
+- saxwolf: "sax-phrase-T5.wav" (first 2.6 s), https://freesound.org/s/328931/
+- dial: "old-ringback-us-with-correct-cadence.wav", https://freesound.org/s/337658/
+- dial: "SFX – Ringback (Bell System)", https://freesound.org/s/876538/
+- saxhit: "sax-phrase-T5.wav" (first note), https://freesound.org/s/328931/
+- saxhit: "Tenor Sax Phrase with Ghosted Note" (first note), https://freesound.org/s/479052/
 
 ## Music (opengameart.org)
 
