@@ -24,7 +24,7 @@ namespace Brene
         {
             mrKey = new JSONStorableStringChooser("Mixed reality key colour", new List<string> { "Green", "Blue", "Magenta", "Black" }, "Green", "Mixed reality key colour");
             RegisterStringChooser(mrKey); CreatePopup(mrKey, true);
-            mrOn = new JSONStorableBool("Mixed reality (passthrough)", false, (bool v) => { if (v) MrStart(); else MrStop(); Refresh(); try { if (wristMr != null) Ui.SetOn(wristMr, v); } catch (Exception) { } });
+            mrOn = new JSONStorableBool("Mixed reality (passthrough)", false, (bool v) => { if (v) MrStart(); else MrStop(); Refresh(); try { RingRefresh(); } catch (Exception) { } });
             RegisterBool(mrOn); CreateToggle(mrOn, true);
             Add("mr", "Mixed reality", () => mrOn.val = !mrOn.val, () => mrOn.val);
         }

@@ -200,12 +200,17 @@ namespace Brene
     }
     // A hand in the headset, drawn the way the owner asked: just the outline of a hand. A smooth see-through hand with a glowing
     // edge (no bones, no joint dots, no laser dots), turned with the controller. VaM plugins cannot bring their own shaders, so
-    // the glowing edge is painted into a picture once (from distance-to-edge maths over a palm, four fingers and a thumb) and
-    // shown on a small world-space panel lying in the hand's plane; the colour tints it (pale cyan, warm gold when pressing).
+    // the glowing edge is painted into a picture once (from distance-to-edge maths over a palm, four fingers, a thumb and the
+    // start of the forearm) and shown on a small world-space panel lying in the hand's plane; the colour tints it (pale cyan,
+    // warm gold when pressing). Like the headset's own hands it fades out up the forearm: full at the knuckles, gone about
+    // 7.5 cm behind the wrist (Brenai's smoothstep(-0.075, 0.03) along the hand).
     public class BreneHand
     {
-        const int W = 160, H = 320;                    // the picture: a right hand seen from the back, fingers up, 10 by 20 cm
-        const float TIPX = 42, TIPY = 302;             // the index fingertip in the picture: it sits on the poke point
+        const int W = 160, H = 448;                    // the picture: a right hand seen from the back, fingers up, 10 by 28 cm
+        const float OFF = 128;                         // the hand sits this far up the picture; the forearm fills the space below
+        const float PX = 0.20f / 320f;                 // metres per pixel (the hand itself is 20 cm long)
+        const float WRIST = 22 + OFF;                  // the bottom of the palm: where the fade is measured from
+        const float TIPX = 42, TIPY = 302 + OFF;       // the index fingertip in the picture: it sits on the poke point
         readonly GameObject go; readonly Image img; readonly bool left;
         static Sprite sprite;
 
@@ -227,7 +232,7 @@ namespace Brene
             if (!go.activeSelf) go.SetActive(true);
             var t = go.transform;
             t.rotation = Quaternion.LookRotation(rot * Vector3.up, rot * Vector3.forward);   // lying in the hand's plane, fingers forward
-            t.localScale = new Vector3(left ? -1f : 1f, 1f, 1f) * (0.20f / H);             // a left hand is the right one mirrored
+            t.localScale = new Vector3(left ? -1f : 1f, 1f, 1f) * PX;                      // a left hand is the right one mirrored
             t.position = tip;
             img.color = c;
         }
@@ -247,15 +252,20 @@ namespace Brene
             float ox = Mathf.Max(qx, 0), oy = Mathf.Max(qy, 0);
             return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
         }
+        // two shapes joined with a soft fillet k pixels wide (so the wrist narrows smoothly into the forearm)
+        static float SMin(float a, float b, float k) { float h = Mathf.Clamp01(0.5f + 0.5f * (b - a) / k); return b + (a - b) * h - k * h * (1 - h); }
+        // 0 below e0, 1 above e1, smooth between (GLSL's smoothstep)
+        static float Smooth(float e0, float e1, float x) { float t = Mathf.Clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); }
         // distance to the hand's edge in pixels: below zero inside
         static float Dist(float x, float y)
         {
-            float d = Box(x, y, 28, 22, 124, 178, 26);                         // palm, wrist to knuckles
-            d = Mathf.Min(d, Seg(x, y, 42, 168, 42, 290, 12));                  // index
-            d = Mathf.Min(d, Seg(x, y, 70, 172, 70, 300, 12.5f));               // middle
-            d = Mathf.Min(d, Seg(x, y, 97, 168, 97, 286, 12));                  // ring
-            d = Mathf.Min(d, Seg(x, y, 121, 160, 124, 250, 11));                // little finger
-            d = Mathf.Min(d, Seg(x, y, 40, 70, 12, 150, 13));                   // thumb, whole, out to the side
+            float d = Box(x, y, 28, 22 + OFF, 124, 178 + OFF, 26);                       // palm, wrist to knuckles
+            d = SMin(d, Box(x, y, 40, -80, 112, 60 + OFF, 22), 14);                       // forearm, off the bottom of the picture
+            d = Mathf.Min(d, Seg(x, y, 42, 168 + OFF, 42, 290 + OFF, 12));                // index
+            d = Mathf.Min(d, Seg(x, y, 70, 172 + OFF, 70, 300 + OFF, 12.5f));             // middle
+            d = Mathf.Min(d, Seg(x, y, 97, 168 + OFF, 97, 286 + OFF, 12));                // ring
+            d = Mathf.Min(d, Seg(x, y, 121, 160 + OFF, 124, 250 + OFF, 11));              // little finger
+            d = Mathf.Min(d, Seg(x, y, 40, 70 + OFF, 12, 150 + OFF, 13));                 // thumb, whole, out to the side
             return d;
         }
         static Sprite Sprite_()
@@ -270,7 +280,9 @@ namespace Brene
                 float rim = Mathf.Exp(-(d * d) / (2f * 1.6f * 1.6f));
                 float halo = d > 0 ? 0.45f * Mathf.Exp(-d / 3.5f) : 0f;
                 float fill = d < 0 ? 0.10f : 0f;
-                float a = Mathf.Clamp01(Mathf.Max(rim, Mathf.Max(halo, fill)));
+                // faded along the hand: gone 7.5 cm (120 px) behind the wrist, full 3 cm (48 px) ahead of it
+                float fade = Smooth(WRIST - 0.075f / PX, WRIST + 0.03f / PX, y + 0.5f);
+                float a = Mathf.Clamp01(Mathf.Max(rim, Mathf.Max(halo, fill))) * fade;
                 px[y * W + x] = new Color32(255, 255, 255, (byte)(255 * a));
             }
             tex.SetPixels32(px); tex.Apply();

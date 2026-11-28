@@ -4,6 +4,11 @@
 //   Reactions    what she does when you touch a part of her: a face (smile, frown, surprise or none) and whether she is told,
 //                so she can answer it in words in her next reply (Brenai's own touch notes, the same as in the app).
 //                Touches come from your hands in VR, or the webcam hands on a monitor; Test tries one without touching.
+//                A touch counts when a hand first reaches the part (not again while it stays there).
+//   Answering    like Brenai: with "Touch makes her answer" on (plugin settings), a touch on a part whose "Tell her" is on also
+//                sends her a plain action line as your message ("*gently pats your head*"), at most every 45 s per character.
+//                It goes through the relay's /story/say like anything you text her, so it shows in her texts and her reply is
+//                spoken. Between those, she is told quietly (/story/touch) as before.
 //                The parts are Brenai's own touch areas (head, face, hair, shoulder, arm, hand, belly, knee). Brenai keeps
 //                chest, hips and thighs off limits, so they are not offered here.
 // Part of BreneMain.
@@ -22,12 +27,33 @@ namespace Brene
         static readonly string[] FACES = { "none", "smile", "frown", "surprise" };
         JSONStorableString reactions;   // {"wizra":{"head":{"face":"smile","tell":true}, ...}, ...}
         readonly Dictionary<string, float> lastTouch = new Dictionary<string, float>();
+        readonly Dictionary<string, bool> touching = new Dictionary<string, bool>();   // who|zone: a hand is on it now
+        readonly Dictionary<string, float> lastSaid = new Dictionary<string, float>();  // who: when a touch last made her answer
+        JSONStorableBool touchTalk;
+        const float TOUCH_TALK_GAP = 45f;
+        // what you do, as the line she answers (one per part; plain, never more than these)
+        static string TouchLine(string zone)
+        {
+            switch (zone)
+            {
+                case "head": return "*gently pats your head*";
+                case "face": return "*pokes your cheek*";
+                case "hair": return "*brushes a hand over your hair*";
+                case "shoulder": return "*rests a hand on your shoulder*";
+                case "arm": return "*touches your arm*";
+                case "hand": return "*touches your hand*";
+                case "belly": return "*pokes your belly*";
+                case "knee": return "*taps your knee*";
+                default: return null;
+            }
+        }
         public int ReactionTests;
         readonly Dictionary<Atom, Dictionary<string, Transform>> parts = new Dictionary<Atom, Dictionary<string, Transform>>();
 
         void InitReactions()
         {
             reactions = new JSONStorableString("Cast reactions", "{}", (string v) => { }); RegisterString(reactions);
+            touchTalk = new JSONStorableBool("Touch makes her answer (every 45 s at most)", true, (bool v) => { }); RegisterBool(touchTalk); CreateToggle(touchTalk, true);
         }
         string CastOf(Atom a) { if (a == null) return null; foreach (var w in CAST) if (BodyUid(w) == a.uid) return w; return null; }
 
@@ -97,12 +123,21 @@ namespace Brene
             var body = BodyOf(who); var face = FaceFor(who, zone);
             if (body != null && face != "none") Express(who, body, "*" + (face == "smile" ? "smiles" : face == "frown" ? "frowns" : "gasps") + "*");
             if (body != null) LookAtMe(body);
-            if (TellFor(who, zone))
+            if (!TellFor(who, zone)) { if (test) chr.Note(Nice(who) + " reacted (not told)."); return; }
+            // out loud: your action as a message to her, so she answers it (at most every 45 s for each of them)
+            float now = Time.realtimeSinceStartup, said; var line = TouchLine(zone);
+            if (touchTalk != null && touchTalk.val && line != null && (!lastSaid.TryGetValue(who, out said) || now - said >= TOUCH_TALK_GAP))
+            {
+                lastSaid[who] = now;
+                SayTo(who, line, null);
+                if (test) chr.Note(Nice(who) + " felt it and will answer out loud (see her texts).");
+                return;
+            }
+            // quietly: Brenai's touch note, so she can answer it in her next reply
             {
                 var b = Obj("who", who, "zone", zone);
                 StartCoroutine(Json("POST", "/story/touch", b, (j, e) => { if (test) chr.Note(e != null ? e : j["note"] != null && j["note"].Value != "" ? j["note"].Value : Nice(who) + " felt it: she can answer in her next reply."); }));
             }
-            else if (test) chr.Note(Nice(who) + " reacted (not told).");
         }
 
         // where each part is on a body (from its physics parts, found by name; any VaM version)
@@ -138,7 +173,9 @@ namespace Brene
             return l;
         }
 
-        // every frame: your hands (VR controllers, or the webcam hands) against each cast member's parts
+        // every frame: your hands (VR controllers, or the webcam hands) against each cast member's parts. A touch is the moment a
+        // hand comes within 9 cm of a part; it ends once every hand is 12 cm away (so a hand resting on the edge does not repeat it),
+        // and the same part reacts at most every 1.5 s.
         void TickReactions()
         {
             var hands = new List<Vector3>();
@@ -149,17 +186,21 @@ namespace Brene
                 if (XrPose(XRNode.RightHand, out p, out r)) hands.Add(p);
             }
             else hands.AddRange(vit.HandPoints());
-            if (hands.Count == 0) return;
+            if (hands.Count == 0) { touching.Clear(); return; }
             float now = Time.realtimeSinceStartup;
             foreach (var who in CAST)
             {
                 var body = BodyOf(who); if (body == null) continue;
                 foreach (var zone in ZONES)
                 {
-                    var key = who + "|" + zone; float last; if (lastTouch.TryGetValue(key, out last) && now - last < 3f) continue;
-                    bool hit = false;
-                    foreach (var p in ZonePoints(body, zone)) foreach (var hp in hands) if (Vector3.Distance(p, hp) < 0.09f) hit = true;
-                    if (hit) { lastTouch[key] = now; Touch(who, zone, false); }
+                    var key = who + "|" + zone; bool was; touching.TryGetValue(key, out was);
+                    float nearest = 1f;
+                    foreach (var p in ZonePoints(body, zone)) foreach (var hp in hands) nearest = Mathf.Min(nearest, Vector3.Distance(p, hp));
+                    if (was) { if (nearest > 0.12f) touching[key] = false; continue; }   // still held: nothing new
+                    if (nearest >= 0.09f) continue;
+                    touching[key] = true;
+                    float last; if (lastTouch.TryGetValue(key, out last) && now - last < 1.5f) continue;
+                    lastTouch[key] = now; Touch(who, zone, false);
                 }
             }
         }

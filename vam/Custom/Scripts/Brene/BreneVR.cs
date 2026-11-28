@@ -5,14 +5,14 @@
 //                Buttons on the board are 4 cm tall, and the one under the pointer or a fingertip lights up in the accent colour.
 //   Hands        Brene draws its own glowing hands at the controllers: a bright ring, a dotted finger and a fingertip dot.
 //                The tip is "Poke tip distance" ahead of the controller (a plugin setting; controllers differ).
-//   Ring menu    hold both hands together in front of your chest for half a second, or Menu on the wrist dock.
-//   Wrist dock   raise your left hand and look at it: a small dock appears on the wrist (Board, Menu, Phone, Bring board here).
-//                It hides again a moment after the hand drops out of view.
+//   Ring menu    hold both hands together in front of your chest for half a second: the radial menu opens on the board.
+//   Wrist band   a thin band a little up your left forearm, always there while the controller is tracked. Touch its button
+//                with your right fingertip: a ring of choices opens above the wrist (BreneBand.cs).
 //   The board    appears at arm's length, a little below eye height, facing you, and stays put until you bring it back.
 //   Phone        quick lines to send without a keyboard (typing still works on a real keyboard).
 // Desktop-only parts switch off in VR: the glasses' camera control and webcam hands (the headset tracks you itself).
 // Not reachable from a plugin on VaM's Unity 2018: thumbsticks, buttons and haptics (no general XR input API), so poking, the
-// gesture and the wrist dock cover them. Finger curl on the trigger is not drawn (the trigger mapping could not be confirmed).
+// gesture and the wrist band cover them. Finger curl on the trigger is not drawn (the trigger mapping could not be confirmed).
 // The canvases are handed to VaM with SendMessage("AddCanvas"), the way VaM lets its pointers reach a plugin's world UI;
 // asked for by name so a VaM version without it cannot stop the plugin from loading.
 using System;
@@ -25,7 +25,7 @@ namespace Brene
 {
     public partial class BreneMain
     {
-        bool vr; float nextVrCheck, wristSeen = -1, wristLost = -1; GameObject wristGo; Canvas wristCanvas; GameObject quickRow;
+        bool vr; float nextVrCheck; GameObject wristGo; Canvas wristCanvas; GameObject quickRow;   // wristGo: the wrist band (BreneBand.cs)
         // the board in canvas units, and metres per unit: a 56-unit button is 4 cm tall, the board about 86 by 54 cm
         const float VR_UNIT = 0.04f / 56f, BOARD_UW = 1200f, BOARD_UH = 760f, BOARD_DIST = 0.55f;
         public int PokeCount;   // buttons pressed by poking (the tutorial waits on it)
@@ -41,7 +41,7 @@ namespace Brene
                 nextVrCheck = Time.realtimeSinceStartup + 1f; bool on = HeadsetOn();
                 if (on && !vr) EnterVR(); else if (!on && vr) LeaveVR();
             }
-            if (vr) { Wrist(); TickHands(); }
+            if (vr) { Band(); TickHands(); }
         }
 
         // ---- switching ----
@@ -51,17 +51,18 @@ namespace Brene
             RestoreVamMenu();   // the monitor's menu offset is not used in the headset
             foreach (var c in Canvases()) { ToWorld(c); Send("AddCanvas", c); }
             KeepOnScreen();   // panels laid out for the monitor come onto the board
-            BuildWrist(); BuildQuick(); PlaceBoard();
+            BuildBand(); BuildQuick(); PlaceBoard();
             if (coach != null) coach.WorldSize = BoardSize();
             radial.World = true; radial.WorldSize = BoardSize();
-            Line("<i>Headset on: the panels are on a board in front of you. Poke buttons with your fingertip. Raise your left wrist for the dock.</i>");
+            Line("<i>Headset on: the panels are on a board in front of you. Poke buttons with your fingertip. Touch the band on your left wrist for the ring.</i>");
         }
         void LeaveVR()
         {
             vr = false; vit.Head = headOn.val; vit.Stereo = stereoOn.val; vit.HandsOn = handsOn.val; BreneHover.Strong = false;
             foreach (var c in Canvases()) { Send("RemoveCanvas", c); ToScreen(c); }
+            CloseRing();
             if (wristCanvas != null) Send("RemoveCanvas", wristCanvas);
-            if (wristGo != null) Destroy(wristGo); wristGo = null;
+            if (wristGo != null) Destroy(wristGo); wristGo = null; wristCanvas = null;
             if (quickRow != null) Destroy(quickRow); quickRow = null;
             PhoneLayout(); PhoneShow(phScreen);
             DropHands();
@@ -139,43 +140,6 @@ namespace Brene
         }
         void ToggleBoard() { if (canvasGo == null) return; bool on = !canvasGo.activeSelf; canvasGo.SetActive(on); if (on) PlaceBoard(); }
 
-        // ---- the wrist dock ----
-        Button wristMr;
-        void BuildWrist()
-        {
-            wristGo = new GameObject("Brene wrist");
-            wristCanvas = wristGo.AddComponent<Canvas>(); wristCanvas.renderMode = RenderMode.WorldSpace; wristCanvas.worldCamera = Cam();
-            wristGo.AddComponent<GraphicRaycaster>();
-            var rt = (RectTransform)wristGo.transform; rt.sizeDelta = new Vector2(420, 450); rt.localScale = Vector3.one * 0.0006f;   // about 25 by 27 cm (three rows), buttons 8 cm tall
-            var bg = Ui.Rect("Bg", rt); Ui.Fill(bg, 0, 0, 0, 0); Ui.Box(bg, Role.Panel);
-            var g = Ui.Rect("Grid", rt); Ui.Fill(g, 12, 12, 12, 12);
-            var grid = g.gameObject.AddComponent<GridLayoutGroup>(); grid.cellSize = new Vector2(192, 132); grid.spacing = new Vector2(12, 12);
-            var bb = Ui.Button(g, "Board", ToggleBoard); Ui.SetOn(bb, true); Ui.WithIcon(bb, "layout");
-            Ui.WithIcon(Ui.Button(g, "Menu", () => { if (!canvasGo.activeSelf) ToggleBoard(); radial.OpenAtCentre(); }), "ring");
-            Ui.WithIcon(Ui.Button(g, "Phone", () => { if (!canvasGo.activeSelf) ToggleBoard(); OpenPhone(); }), "phone");
-            Ui.Button(g, "Bring board here", PlaceBoard);
-            var mrb = Ui.Button(g, "See my room", () => { mrOn.val = !mrOn.val; }); Ui.WithIcon(mrb, "glasses"); wristMr = mrb;   // mixed reality on/off, one tap away for safety
-            Theme.ApplyAll(rt);
-            Send("AddCanvas", wristCanvas);
-            wristGo.SetActive(false);
-        }
-
-        // shown while the left hand is up in front of your face; follows the hand, faces you
-        void Wrist()
-        {
-            if (wristGo == null) return; var h = HeadT(); if (h == null) return;
-            Vector3 hand; Quaternion hr; if (!XrPose(XRNode.LeftHand, out hand, out hr)) { if (wristGo.activeSelf) wristGo.SetActive(false); return; }
-            var to = hand - h.position; float d = to.magnitude;
-            bool inView = d > 0.15f && d < 0.65f && Vector3.Dot(h.forward, to / Mathf.Max(d, 0.001f)) > 0.8f;
-            float now = Time.realtimeSinceStartup;
-            if (inView) { wristLost = -1; if (wristSeen < 0) wristSeen = now; if (now - wristSeen > 0.35f && !wristGo.activeSelf) wristGo.SetActive(true); }
-            else { wristSeen = -1; if (wristLost < 0) wristLost = now; if (now - wristLost > 1.5f && wristGo.activeSelf) wristGo.SetActive(false); }
-            if (!wristGo.activeSelf) return;
-            // above the hand, turned to face you; the canvas's middle sits on that point
-            var rt = (RectTransform)wristGo.transform; var face = Quaternion.LookRotation(hand - h.position);
-            rt.rotation = face; rt.position = hand + Vector3.up * 0.14f;
-        }
-
         // ---- glowing hands, poking and the both-hands gesture ----
         readonly BreneHand[] handOutline = new BreneHand[2];
         readonly float[] pokeAt = new float[2]; readonly bool[] pokeArmed = { true, true }; readonly Button[] pokeHover = new Button[2];
@@ -192,6 +156,7 @@ namespace Brene
             Vector3 tL = pL + rL * new Vector3(0, -0.015f, tip), tR = pR + rR * new Vector3(0, -0.015f, tip);
             if (okL) Poke(0, tL); else pokeState[0] = 0;
             if (okR) Poke(1, tR); else pokeState[1] = 0;
+            RingPoke(okR, tR);   // the wrist ring takes the right fingertip too (it turns the hand warm while in a petal)
             DrawHand(0, okL, tL, rL); DrawHand(1, okR, tR, rR);
             Gesture(okL && okR, pL, pR, h);
         }
@@ -212,7 +177,7 @@ namespace Brene
             for (int i = 0; i < 2; i++) { if (pokeHover[i] != null) Hover(pokeHover[i], false); pokeHover[i] = null; pokeState[i] = 0; pokeArmed[i] = true; }
         }
 
-        // the canvases a fingertip can press, front first (the left hand does not press its own wrist dock)
+        // the canvases a fingertip can press, front first (the left hand does not press its own wrist band)
         List<Canvas> PokeCanvases(int hand)
         {
             var l = new List<Canvas>();

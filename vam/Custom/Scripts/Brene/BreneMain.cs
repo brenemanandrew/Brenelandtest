@@ -60,6 +60,7 @@ namespace Brene
                 CreateButton("Reset panel layout", true).button.onClick.AddListener(ResetLayout);
                 // in the headset: how far ahead of the controller the fingertip that presses buttons is (controllers differ)
                 pokeTip = new JSONStorableFloat("Poke tip distance (m)", 0.07f, (float v) => { }, 0.02f, 0.15f); RegisterFloat(pokeTip); CreateSlider(pokeTip, true);
+                InitBand();
 
                 InitWizra(); InitReactions(); InitMR();
                 Actions();

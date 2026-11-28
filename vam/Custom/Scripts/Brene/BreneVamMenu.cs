@@ -51,6 +51,7 @@ namespace Brene
             var mine = new HashSet<Transform>();
             foreach (var c in Canvases()) if (c != null) mine.Add(c.transform);
             if (wristGo != null) mine.Add(wristGo.transform);
+            if (ringGo != null) mine.Add(ringGo.transform);
             var keep = new List<MenuPart>();
             foreach (var c in UnityEngine.Object.FindObjectsOfType<Canvas>())
             {
