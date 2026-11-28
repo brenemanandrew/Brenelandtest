@@ -19,7 +19,7 @@ export function xrHands(THREE, scene) {
     fragmentShader: 'uniform vec3 rimC; uniform vec3 fillC; uniform vec3 wP; uniform vec3 wD; varying vec3 vN; varying vec3 vV; varying vec3 vW; void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.7); float fade = smoothstep(-0.075, 0.03, dot(vW - wP, wD)); gl_FragColor = vec4(mix(fillC, rimC, f) * (0.13 + 1.1 * f) * fade, 1.0); }' });
   const DEPTH = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
   const seg = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), ball = new THREE.SphereGeometry(1, 14, 10), up = new THREE.Vector3(0, 1, 0);
-  function makeHand() { const g = new THREE.Group(); g.parts = []; g.RIM = rim('#b8f4ff', '#2f9fd0'); g.HOT = rim('#ffe2a0', '#d08a2a'); scene.add(g); g.visible = false; return g; }
+  function makeHand() { const g = new THREE.Group(); g.parts = []; g.RIM = rim('#b8f4ff', '#2f9fd0'); g.HOT = rim('#ffe2a0', '#d08a2a'); g.userData.xr = 1; scene.add(g); g.visible = false; return g; }
   function piece(g, k, geo) { let p = g.parts[k]; if (!p) { const d = new THREE.Mesh(geo, DEPTH), m = new THREE.Mesh(geo, g.RIM); d.renderOrder = 995; m.renderOrder = 996; g.add(d, m); p = g.parts[k] = { d, m }; } if (p.d.geometry !== geo) { p.d.geometry = geo; p.m.geometry = geo; } p.d.visible = p.m.visible = true; return p; }
   // chains: one list of points per finger (thumb first), from the wrist end. kn = which point of a finger is its knuckle. The palm is one
   // flattened rounded shape from the wrist end to the four knuckles; the fingers start at the knuckles; the thumb is drawn whole.
