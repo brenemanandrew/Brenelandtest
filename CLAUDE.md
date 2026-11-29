@@ -37,7 +37,10 @@ The 28 live pieces are Meshy scans warped onto the bodies. From a distance they 
 
 Andrew's verdict: not good enough, and he will not regenerate every garment in Meshy for every iteration.
 
-## Proposed direction (waiting on Andrew to approve): shell clothes
+## Shell clothes (prototype built, not live)
+Status 29 Nov: `pipeline/scripts/shell_wear.py` exists and all pieces were built into `pipeline/out/shell/` on 21 Nov (comparison sheets in `out/shell/preview/`). Jeans come out clean; the sweater's neckline and hem were ragged in those sheets. Re-running `shell_wear.py top_f_sweater f` today takes about 50 s and now gives one flat colour. Not yet rendered again or wired into the builder. Rendering needs the `/home/claude/ptest` test page (with its `window.__dbg` hook), which is not in the repo.
+
+## Original proposal: shell clothes
 Stop warping scans. Build each garment FROM the body:
 1. Take the body triangles listed in the piece's `cover` (the region the garment occupies).
 2. Push them out along the body normal by the distance to the fitted scan at that point, clamped (about 4 to 50 mm) and smoothed.
