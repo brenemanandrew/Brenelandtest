@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breneland tours demo</title>
+<style>
+body{margin:0;background:#0d1020;color:#eee;font:15px system-ui;overflow:hidden}canvas#scene{display:block;width:100vw;height:100vh}
+#hud button,#hud .box{position:fixed;font:inherit;border:0;border-radius:12px;background:#2a3150;color:#fff;padding:8px 12px}
+#mm-block{position:fixed;top:10px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#mm-block>*{position:static!important}#minimap{width:120px;height:120px;border-radius:50%;background:#26402c}
+#quests{top:10px;left:10px}#currency{top:60px;left:10px}#chat{position:fixed;left:10px;bottom:10px}
+#chat-form{display:flex;gap:6px}#chat-input{font:inherit;padding:8px;border-radius:10px;border:0;width:220px}
+#btn-act{right:20px;bottom:90px}#tg-emotes{right:20px;bottom:150px}#tg-tools{right:90px;bottom:20px}
+#emote-wheel{position:fixed;right:20px;bottom:200px;background:#433;padding:20px;border-radius:12px}
+#help{position:fixed;inset:10% 20%;background:#1d2236;border-radius:14px;padding:16px;z-index:50}#help .set-page{display:flex;flex-direction:column;gap:8px}
+#help button{font:inherit;padding:8px;border-radius:8px;border:0;background:#2a3150;color:#fff}
+#cv2{position:fixed;inset:0;background:#f6efe2;color:#2b2340;z-index:60}.cv2-stage{position:absolute;left:5%;top:15%;width:40%;height:60%;background:#e4d6c0;border-radius:20px}
+.cv2-moves{position:absolute;left:8%;bottom:28%}.cv2-dots{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px}.cv2-dot{width:14px;height:14px;border-radius:50%;border:0}
+.cv2-panel{position:absolute;right:5%;top:15%;width:40%;height:60%;background:#fff;border-radius:20px;padding:12px}.cv2-check{position:absolute;right:20px;bottom:20px;width:64px;height:64px;border-radius:50%;border:0;background:#5b4bd6;color:#fff}
+.cv2-back,.cv2-x{position:absolute;top:10px;width:40px;height:40px}.cv2-back{left:10px}.cv2-x{right:10px}
+</style></head>
+<body>
+<canvas id="scene"></canvas>
+<!-- a stand-in HUD with the game's own ids (Breneland-Next public/index.html) -->
+<div id="hud" data-layout="pc">
+  <aside id="quests" class="box"><div class="qt-head">Quests: say hi to Kevin</div></aside>
+  <div id="mm-block"><div id="hud-time">9:40 am</div><div id="minimap" title="The map (N)"></div><button id="btn-help">?</button><div id="place">Front Porch</div><button id="online"><b>1</b></button><div id="who" hidden>Just you</div></div>
+  <div id="map" hidden>Big map</div>
+  <div id="chat"><form id="chat-form"><input id="chat-input" placeholder="Press Enter to chat"><button>Send</button></form></div>
+  <button id="tg-tools">Basket</button><button id="pad-slot-x" hidden>X</button>
+  <button id="btn-act"><b class="act-key">E</b> <span class="act-name">Say hi to Nala</span></button>
+  <button id="tg-emotes">:)</button><div id="emote-wheel" hidden>wave cheer dance</div>
+  <div id="currency" class="box"><span class="cur" data-id="fish">0 fish</span> <span class="cur" data-id="treat">0 bones</span></div>
+</div>
+<div id="help" hidden><section class="set-page" data-page="top">
+  <div class="set-row" data-section="sound"><button data-open="sound">Sound</button></div>
+  <div class="set-row" data-section="graphics"><div id="btn-quality"><button>Fast</button><button>High</button><button>Max</button></div></div>
+  <div class="set-row" data-section="controls"><button data-open="controls">Controls</button></div>
+  <div class="set-row" data-section="you"><button data-open="you">You</button></div>
+  <button id="help-close">Back outside</button></section>
+  <section class="set-page" data-page="you" hidden><button class="set-back">Back</button><button id="btn-edit">Change name and outfit</button><button id="btn-tutorial">Replay the tutorial</button></section>
+</div>
+<script type="module">
+// A fake Breneland: a flat yard on a canvas, a player (arrows / WASD to walk, Q and R to turn the camera), a mailbox and a pier,
+// and a stand-in for creator-v2's overlay (#cv2) with its real class names and its eight questions.
+import { Tutorial } from '../tutorial/tutorial.js';
+import { addBrenelandTours, CREATOR_QUESTIONS } from './breneland-tours.js';
+const cv = document.getElementById('scene'), g = cv.getContext('2d');
+const player = { pos: { x: 0, y: 0, z: 0 }, cam: { yaw: 0 } };
+const spots = { mailbox: { x: -3, y: 0, z: 0 }, pier: { x: 5, y: 0, z: 0 } };
+const project = (x, y, z) => ({ x: x / 8, y: (y - 1) / 4, z: 0.5 });
+function draw() {
+  cv.width = innerWidth; cv.height = innerHeight; g.fillStyle = '#16301c'; g.fillRect(0, 0, cv.width, cv.height);
+  const at = p => { const c = project(p.x, p.y, p.z); return [(c.x + 1) / 2 * cv.width, (1 - c.y) / 2 * cv.height]; };
+  for (const [k, s] of Object.entries(spots)) { const [x, y] = at(s); g.fillStyle = k === 'pier' ? '#9b7a4a' : '#c33'; g.fillRect(x - 15, y - 30, 30, 30); }
+  const [px, py] = at(player.pos); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(px, py - 15, 14, 0, 7); g.fill();
+  requestAnimationFrame(draw);
+}
+draw();
+addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') { if (e.key === 'Escape') document.activeElement.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright' || k === 'd') player.pos.x += 0.25; if (k === 'arrowleft' || k === 'a') player.pos.x -= 0.25;
+  if (k === 'q') player.cam.yaw += 0.2; if (k === 'r') player.cam.yaw -= 0.2;
+  if (k === 'g') document.getElementById('emote-wheel').hidden = !document.getElementById('emote-wheel').hidden;
+});
+document.getElementById('tg-emotes').onclick = () => { const w = document.getElementById('emote-wheel'); w.hidden = !w.hidden; };
+document.getElementById('chat-form').onsubmit = e => { e.preventDefault(); document.getElementById('chat-input').blur(); };
+// Settings, as main.js toggleHelp and settings.js pages do it
+const help = document.getElementById('help');
+document.getElementById('btn-help').onclick = () => { help.hidden = !help.hidden; };
+document.getElementById('help-close').onclick = () => { help.hidden = true; };
+help.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const p = help.querySelector(`[data-page="${b.dataset.open}"]`); if (!p) return; help.querySelector('[data-page="top"]').hidden = true; p.hidden = false; });
+help.querySelectorAll('.set-back').forEach(b => b.onclick = () => { b.closest('.set-page').hidden = true; help.querySelector('[data-page="top"]').hidden = false; });
+// the creator stand-in
+function openCreator() {
+  if (document.getElementById('cv2')) return;
+  let i = 0; const root = document.createElement('div'); root.id = 'cv2';
+  root.innerHTML = `<div class="cv2-stage"></div><div class="cv2-moves"><button class="cv2-move">Walk</button><button class="cv2-move">Wave</button></div>
+    <div class="cv2-top"><div class="cv2-dots">${'<button class="cv2-dot"></button>'.repeat(8)}</div></div>
+    <div class="cv2-panel"><h2 class="cv2-q" id="cv2-q"></h2><div class="cv2-body"><button class="cv2-card">A choice</button></div></div>
+    <button class="cv2-round cv2-back">&lt;</button><button class="cv2-round cv2-x">X</button><button class="cv2-check">OK</button>`;
+  document.body.appendChild(root);
+  const q = root.querySelector('#cv2-q'); q.textContent = CREATOR_QUESTIONS[0];
+  root.querySelector('.cv2-check').onclick = () => { i++; if (i >= CREATOR_QUESTIONS.length) root.remove(); else q.textContent = CREATOR_QUESTIONS[i]; };
+}
+document.getElementById('btn-edit').onclick = () => { help.hidden = true; openCreator(); };
+const done = [];
+const game = { player, spots, openCreator, onDone: id => done.push(id) };
+const tut = new Tutorial({ project, canvas: cv, storageKey: 'demo.tours', onFinish: (id, all) => { window.__finished = { id, all }; } });
+const api = addBrenelandTours(tut, game);
+window.__demo = { player, spots, tut, done, api };
+document.getElementById('btn-help').addEventListener('dblclick', () => tut.openHelp());
+tut.startAtStart();
+</script></body></html>

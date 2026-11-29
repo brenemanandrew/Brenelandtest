@@ -106,7 +106,7 @@ export class Tutorial {
   rect(t) {
     if (typeof t === 'function') { try { t = t(); } catch { t = null; } }
     if (!t) return null;
-    if (typeof t === 'string') t = document.querySelector(t);
+    if (typeof t === 'string') { t = document.querySelector(t); if (!t) return null; }   // (a selector that matches nothing: no spotlight)
     if (t instanceof Element) { const r = t.getBoundingClientRect(); return r.width || r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }
     if ('width' in t && 'height' in t && !('z' in t)) return { x: t.x, y: t.y, w: t.width, h: t.height };
     const pos = t.position || t, rad = t.radius || 0.35;   // a world point, or { position, radius }
