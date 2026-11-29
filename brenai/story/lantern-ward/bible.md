@@ -57,7 +57,9 @@ She is the only person in Hollowmere who can out-argue Corwin Vale, and she enjo
 
 Readers call them Mirevale. There are songs. Not good ones.
 
-She's allergic to being rescued. If you want to make Mirela angry, try to protect her. If you want to make her fall for you, and Corwin does this completely by accident, trust her with something you'd never trust anyone else with. In book 2, he gives her the crate of notebooks, all forty-one, and asks her to keep them safe. She knows exactly what that means. He doesn't.
+She has a memory for handwriting that the Vellum House treats as a kind of minor miracle. Show her two lines from any clerk in the building and she'll tell you who wrote them, what mood they were in, and whether they'd been drinking. She can copy any hand she's seen twice. She does it at parties, sometimes, as a trick. People laugh. It's a good trick.
+
+She's allergic to being rescued. If you want to make Mirela angry, try to protect her. If you want to make her fall for you, and Corwin does this completely by accident, trust her with something you'd never trust anyone else with. In book 2, he gives her the crate of notebooks, all forty-one, and asks her to keep them safe. She knows exactly what that means. He doesn't. She keeps them a long time. She reads every one.
 
 ## The others
 
@@ -89,7 +91,7 @@ She works at the Copper Rose on Weir Street. She's twenty-five, she's funny in a
 
 They talk in her room with the door shut, because it's the only safe place to talk, and there's a kind of closeness between them that isn't sex and isn't nothing. She teases him about his coat. He tells her about his father, which he's never told anyone. She falls asleep once, mid-sentence, on top of the covers, and he sits in the chair by the window until the bells ring four and lets her.
 
-She's the fourth body. Same ladder, same staging, on a street she had no reason to be on. Corwin knows it's because of him. The wardlight over her shows fear like the others, and something else under it that he can't read, and that he spends the rest of the book trying to.
+She's the fourth body. Same ladder, same staging, on a street she had no reason to be on. Corwin knows it's because of him. The wardlight over her shows fear like the others, and something else under it that he can't read, and that he spends the rest of the book trying to. It isn't the killer's. It's older than the killing, by a few days maybe, and it's pointed at Sabine the way a compass points north. Corwin never does name it. Readers who go back, later, usually do.
 
 ### Relief
 
@@ -109,11 +111,13 @@ Gil Ashby is found alive in a cellar and arrested for the dockhand, which is fai
 
 ### After
 
-Corwin pays for Sabine's stone himself, at the pauper's ground on the hill, with her real name on it, which he had to go to the Vellum House to find. He has to ask the senior archivist for it, and she gives it to him the first time he asks. She comes to the burial. She doesn't say why.
+Corwin pays for Sabine's stone himself, at the pauper's ground on the hill, with her real name on it, which he had to go to the Vellum House to find. He has to ask the senior archivist for it, and she gives it to him the first time he asks. She already has it written out on a card, in her own hand, before he's finished asking. He's too tired to wonder about that. She comes to the burial. She doesn't say why. She stands a little apart from him, under a black umbrella, and she doesn't look at the grave once. She looks at him.
 
 The last page is his notebook: *The light showed me fear and I believed it. It showed me what I was ready to see. I should have looked longer. I should have looked at her longer.*
 
 Underneath, in a different hand, a note left on his desk with the lamplighters' records that he never got: *Next time, ask nicely. M.S.*
+
+His desk is in the back room of the Watch house, behind two locked doors. Nobody at the front saw her come in. He finds that charming. Most readers do, too, the first time through.
 
 ## Book 2: Ash on Vellum
 
@@ -121,7 +125,7 @@ Underneath, in a different hand, a note left on his desk with the lamplighters' 
 
 Two years later. The book that made the series.
 
-It opens with fire. One wing of the Vellum House burns in the middle of the night, the eastern wing, deeds and debts, four hundred years of who owes what to whom. Mirela is the one who rings the alarm. She's still in her nightdress when the Watch arrives, holding a ledger she ran back in for, with her hair singed and her hands blistered, and she won't let anyone take the book from her until Corwin gets there. She hands it to him. She doesn't explain.
+It opens with fire. One wing of the Vellum House burns in the middle of the night, the eastern wing, deeds and debts, four hundred years of who owes what to whom. Mirela is the one who rings the alarm. She's still in her nightdress when the Watch arrives, holding a ledger she ran back in for, with her hair singed and her hands blistered, and she won't let anyone take the book from her until Corwin gets there. She hands it to him. She doesn't explain. Later, when he finally opens it, it's the ledger with Edmund Hale's account in it, the one that cracks the whole case. Of four hundred years of books, she ran back into a fire for exactly the right one.
 
 In the ashes the next morning they find pages that should not exist. People who were never born, owning houses. Debts owed by people dead a hundred years. Names that were there yesterday and aren't anywhere anymore.
 
@@ -129,7 +133,7 @@ In the ashes the next morning they find pages that should not exist. People who 
 
 Somebody has been changing Hollowmere with a pen, adding people, erasing others, moving property from one name to another like moving furniture. Mirela had a key to the eastern wing. Magistrate Crane needs an arrest by the end of the week. The order comes down to the Ward: bring her in.
 
-Corwin refuses. Crane takes him off the case. Corwin and Pell keep working it anyway, at night, from Corwin's rooms over the bakery. Mirela, who can't go home because there are Watchmen outside her door, ends up hiding there too.
+Corwin refuses. Crane takes him off the case. Corwin and Pell keep working it anyway, at night, from Corwin's rooms over the bakery. Mirela, who can't go home because there are Watchmen outside her door, ends up hiding there too. It's her idea, actually, though by the end of the night he thinks it was his.
 
 So now you've got the two of them in two rooms and a bakery, for a week, with Pell coming by every night with files and biscuits and pretending he doesn't notice anything. Corwin sleeps on the floor of his own sitting room and insists he likes it. She steals his shirts because hers smell like smoke. They argue about everything, the case, the archive, the right way to make tea, whether he drinks too much (yes, she says; he says nothing, which is also yes). Some nights they don't argue, and those are worse. Readers will tell you that week is the best thing in the series. Nothing happens in it, and everything does.
 
@@ -151,9 +155,13 @@ Pell never brings it up again. That's the worst part, for Corwin: Pell being kin
 
 Then Corwin's religion gets him. In his own black notebook, the one in his coat, the one that never leaves him, there's a page in his handwriting saying he watched Mirela take the key to the eastern wing the night of the fire. He doesn't remember writing it. It's his hand, every letter. And for one whole chapter, the reader doesn't know whether to believe him either.
 
+He shows it to Mirela that night, because who else would he show? She reads it for a long time. Then she says, very gently, "It's a good copy. Whoever did it loves your hand." And she closes the notebook and puts it back in his coat for him, and smooths the pocket flat.
+
 ### The turn
 
-The forger is Edmund Hale, Crane's chief clerk, a gentle, tidy man who brings his wife flowers every Friday. For twenty years he's been erasing debts for people who could pay and adding heirs for people who wanted them, and he used the same pen to keep a second family in Gallowsend under a name that didn't exist. A woman named Lise, and a daughter, nine years old, who on paper is nobody. The forged page in Corwin's notebook is Edmund's work, copied from a hundred of Corwin's reports, slipped into his coat at the Watch house.
+The forger is Edmund Hale, Crane's chief clerk, a gentle, tidy man who brings his wife flowers every Friday. For twenty years he's been erasing debts for people who could pay and adding heirs for people who wanted them, and he used the same pen to keep a second family in Gallowsend under a name that didn't exist. A woman named Lise, and a daughter, nine years old, who on paper is nobody. Edmund confesses to all of it, the debts, the heirs, Lise, the daughter, twenty years of it, and he weeps through most of it. There's only one thing he won't confess to. He swears, on his daughter, that he never touched Corwin's notebook. Nobody believes him. The court takes it as the last lie of a liar, and the page is put down to him with the rest.
+
+It's a small thing, a line and a half in the hearing. Most readers miss it the first time. Corwin doesn't, quite. He writes it down, and doesn't look at it again.
 
 The grief in the burned wing wasn't Edmund's. It was his wife's.
 
@@ -173,9 +181,11 @@ Mirela is cleared. A week later she's offered the head archivist's post in Calde
 
 The night before she sails, she comes up the stairs past the bakery and knocks on his door. Neither of them says anything clever for once. The chapter ends with her taking his coat off him, the old one, and dropping it on the floor, and him laughing for the first time in the book. Then the door closes.
 
-The next chapter is the morning. Bread smell. Bells. She's wearing his shirt again, and they talk for a long time about nothing, and about her father, and about his, and he tells her about the pipe in the drawer. She tells him to throw it away. He says he will. Readers still argue about whether he did.
+The next chapter is the morning. Bread smell. Bells. She's wearing his shirt again, and they talk for a long time about nothing, and about her father, and about his, and he tells her about the pipe in the drawer. He's never told anyone about the pipe. She doesn't seem surprised. She tells him to throw it away. He says he will. Readers still argue about whether he did.
 
-Then the dock, in the fog, with both of their wardlights lit side by side, and both of them showing the same color, and the boat. He almost asks her to stay. She almost waits for him to. Then the gangway comes up, and it's too late, and both of them know it was always going to be.
+Before she goes, she gives him back the crate of notebooks. All forty-one, in perfect order. And a forty-second, one he lost in a canal when he was a beat watchman, nineteen years ago, dried out and pressed flat, every page still readable. He asks where on earth she found it. She kisses him instead of answering, and he lets her, and he never asks again.
+
+Then the dock, in the fog, with both of their wardlights lit side by side, and both of them showing the same color, and the boat. If you go back and read it again, you'll notice his light shows longing, which is what everybody remembers. Hers shows it too. It also shows something calmer under it, the way a person feels when a thing they've planned for a long time has gone exactly to plan. He almost asks her to stay. She almost waits for him to. Then the gangway comes up, and it's too late, and both of them know it was always going to be.
 
 ### The letter
 
@@ -185,27 +195,34 @@ The last page: Corwin comes home, and there's a letter on his table. No stamp. N
 
 *A friend.*
 
+The hand is nobody's he knows. It's very neat. It's the kind of hand someone uses when they can write in any hand they like, and have decided, for this, to use none of them.
+
 ## Book 3: The Quiet Hour
 
 *This is the book the player is writing in Little Shepersville. Only the start is fixed. The rest comes out of the year.*
 
-It's winter in Hollowmere. Mirela's letters from Calder come every week and then every other week, and Corwin reads each one twice and answers half of them. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
+It's winter in Hollowmere. Mirela's letters from Calder come every week and then every other week, and Corwin reads each one twice and answers half of them. They're warm, funny letters. She seems to know a lot about what's going on in Hollowmere, for someone two days away by sea. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
 
 The Ward assigns Corwin an assistant, a young archivist from the Vellum House who is, honestly, perfect. She's brilliant and tireless and always one step ahead of what he needs. His tea is ready before he wants it. The file he was about to ask for is on his desk. She's read all his books (his reports, she means, but she calls them books), and she seems to remember all of them better than he does. Pell likes her right away, then a little less every week, without being able to say why.
 
 And Saint Orra's bells have started ringing in the Quiet Hour. The hour they're supposed to skip. Every time they ring, someone in Hollowmere is gone in the morning. Not dead: gone. Gone from the Vellum House records, gone from their neighbours' memories, gone from the photographs on their own mantelpieces. Corwin only knows they ever existed because they're in his notebook.
 
-And the letters from the friend keep coming. Kinder each time.
+And the letters from the friend keep coming. Kinder each time. They arrive on the same days as Mirela's, though never in the same post.
 
 Who's ringing the bells, who the friend is, and whether the assistant is anything other than what she seems are not decided in advance. The chapters the player writes, and the life he lives while he writes them, decide it. A careful reader will notice Hollowmere and Little Shepersville answering each other, chapter by chapter. Whether that's a coincidence is up to the reader.
+
+The author has never said who wrote the friend's letters. The clues in books 1 and 2 point one way, if you go back and look. A good mystery leaves room for the reader to be wrong, though, so book 3 can still prove them right, or prove them wrong.
 
 ## Ward Notes
 
 This is what the fans talk about, on Wizra's blog and in town.
 
+(Wizra's favourite character is Mirela. She has a coat like hers. She'll tell you that's a coincidence.)
+
 - **Mirevale.** Chapter 31 is the most quoted chapter in the series, for the door closing and for the morning after. The dock is the most cried-over.
 - **"Justice for Sabine."** Readers still fight about whether Corwin got her killed. (He did, sort of. He knows it.)
 - **"Nan did nothing wrong."** The fandom's battle cry, ironic and sincere at once.
 - **The pipe.** Did he throw it away? The author has never said.
-- **Who is the friend?** The biggest question after book 2. The popular guesses are Mirela, Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls.
+- **Who is the friend?** The biggest question after book 2. The popular guesses are Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls. A small, loud corner of the fandom says it was Mirela all along. Most fans hate that theory. They say she'd never.
+- **Ward Notes' most-read post** is about exactly that theory. Its author defends it, and not as a twist: as the most romantic thing in the series. *She didn't trap him,* the post says. *She kept him safe. She read every word because every word mattered. Anyone who has ever loved someone that much understands.* It has forty thousand readers and eleven hundred comments. The author answers every single one.
 - **Pell's four lines.** People get them tattooed. *So. That's what we are, then. Best get on with being better.*
