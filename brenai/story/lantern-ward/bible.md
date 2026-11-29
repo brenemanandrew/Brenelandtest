@@ -1,6 +1,6 @@
 # The Lantern Ward Mysteries
 
-This is the series the player wrote before he ever came to Little Shepersville: two books out, and one he can't finish. It's written the way the books themselves are written, close in on people, because that's what the series is really about. The fog and the murders are what bring readers in. It's the people they come back for.
+Two books out, and a third one that won't finish itself. This bible is written the way the books are written, close in on people, because that's what the series is really about. The fog and the murders are what bring readers in. It's the people they come back for.
 
 These are adult books. People die badly, and the books don't look away when they do. People drink, use, lie, cheat, love the wrong person and sleep with the right one. When two people end up in bed, the door closes at the first kiss and opens again on the morning after, and what matters is what they say to each other then.
 
@@ -229,31 +229,40 @@ The hand is nobody's he knows. It's very neat. It's the kind of hand someone use
 
 ## Book 3: The Quiet Hour
 
-*This is the book the player is writing in Little Shepersville. Only the start is fixed. The rest comes out of the year.*
+*Only the opening is settled. The rest is still being written.*
 
-It's winter in Sallowmouth. Mirela's letters from Calder come every week, polite and then less polite, and Corwin reads each one twice and answers every one, carefully, the way you'd answer a colleague. Now and then a letter mentions something he doesn't remember. A joke about tea. A shirt she still has. He copies those lines into his notebook as fact, because they're in her hand and she's never lied to him, as far as he knows. She seems to know a lot about what's going on in Sallowmouth, for someone two days away by sea. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
+### Winter
 
-The Ward assigns Corwin an assistant, a young archivist from the Vellum House who is, honestly, perfect. She's brilliant and tireless and always one step ahead of what he needs. His tea is ready before he wants it. The file he was about to ask for is on his desk. She's read all his books (his reports, she means, but she calls them books), and she seems to remember all of them better than he does. Pell likes her right away, then a little less every week, without being able to say why.
+It's winter in Sallowmouth, the long kind, where the Murk doesn't lift for a week at a time and the lamplighters work in pairs. Corwin has filled three notebooks since Calder. He's careful now in a way he wasn't before: he writes things down twice, once in the notebook and once on the inside of his left wrist, in pencil, where nobody else will see it.
 
-And Saint Orra's bells have started ringing in the Quiet Hour. The hour they're supposed to skip. Every time they ring, someone in Sallowmouth is gone in the morning. Not dead: gone. Gone from the Vellum House records, gone from their neighbours' memories, gone from the photographs on their own mantelpieces. Corwin only knows they ever existed because they're in his notebook.
+Mirela's letters come every week, polite at first and then less polite, and he answers every one, carefully, the way you'd answer a colleague you respect. Now and then a letter mentions something he doesn't remember. A joke about tea. A shirt she still has. He copies those lines into his notebook as fact, because they're in her hand, and as far as he knows she's never lied to him. She seems to know a great deal about what goes on in Sallowmouth, for someone two days away by sea.
 
-And the letters from the friend keep coming. Kinder each time. They arrive on the same days as Mirela's, though never in the same post.
+### Pell's last winter
 
-Who's ringing the bells, who the friend is, and whether the assistant is anything other than what she seems are not decided in advance. The chapters the player writes, and the life he lives while he writes them, decide it. A careful reader will notice Sallowmouth and Little Shepersville answering each other, chapter by chapter. Whether that's a coincidence is up to the reader.
+Pell's knee is worse. Hettie has told him that this is his last winter on the Watch, and Pell has told everyone else that he hasn't decided, which means he has. He's spending it training his replacement without saying so: his eldest daughter, **Wren Pell**, twenty-six, sharp as a tack and nothing like her father except around the eyes. She's just been sworn to the Lantern Ward. She took the wardlight. Pell found out after.
 
-The author has never said who wrote the friend's letters. The clues in books 1 and 2 point one way, if you go back and look. A good mystery leaves room for the reader to be wrong, though, so book 3 can still prove them right, or prove them wrong.
+That's the quiet fight running under the whole book: a father who refused the lantern, a daughter who didn't, and Corwin in the middle, the man who knows exactly what it costs and can't remember half of what it's cost him. Wren writes in her notebook constantly. Pell watches her do it and doesn't say a word.
 
-## Ward Notes
+### The bells
 
-This is what the fans talk about, on Wizra's blog and in town.
+And Saint Orra's bells have started ringing in the Quiet Hour. The hour they've skipped for two hundred years. Every time they ring, someone in Sallowmouth is gone by morning. Not dead: gone. Gone from the Vellum House records, gone from their neighbours' memories, gone from the portraits on their own walls. A baker on Tallow Lane. A lantern-house girl. A clerk. Nobody notices they're missing, because nobody remembers they were there.
 
-(Wizra's favourite character is Mirela. She has a coat like hers. She'll tell you that's a coincidence.)
+Corwin only knows because they're in his notebook. He wrote down the baker's name in book 1, buying bread. Now there's a stranger behind the counter who's always worked there, and a name on a page that nobody in the city has heard of.
+
+### The friend
+
+And the letters from the friend keep coming. Kinder each time. They arrive on the same days as Mirela's, though never in the same post. One of them, in the second week of the bells, says only: *Don't let them read you, Inspector. Not even her.*
+
+He doesn't know who "her" is. Pell thinks it means Wren. Wren thinks it means Mirela. Corwin writes all three possibilities down, and underlines none of them.
+
+Who's ringing the bells, who the friend is, and what Sallowmouth is about to forget are questions the book hasn't answered yet.
+
+## What readers argue about
 
 - **Mirevale.** Chapter 31 is the most quoted chapter in the series, for the basin, the door closing, and the morning after. The dock is the most cried-over, for one sentence: *warmth, a little regret, nothing more.*
-- **The burned week.** Would he do it again? Half the fandom says it's the most romantic thing he ever did. The other half says it's the cruelest, and not to him.
+- **The burned week.** Would he do it again? Half the readers say it's the most romantic thing he ever did. The other half say it's the cruelest, and not to him.
 - **"Justice for Sabine."** Readers still fight about whether Corwin got her killed. (He did, sort of. He knows it.)
-- **"Nan did nothing wrong."** The fandom's battle cry, ironic and sincere at once.
+- **"Nan did nothing wrong."** The readers' battle cry, ironic and sincere at once.
 - **The pipe.** Did he throw it away? The author has never said.
-- **Who is the friend?** The biggest question after book 2. The popular guesses are Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls. A small, loud corner of the fandom says it was Mirela all along. Most fans hate that theory. They say she'd never.
-- **Ward Notes' most-read post** is about exactly that theory. Its author defends it, and not as a twist: as the most romantic thing in the series. *He forgot,* the post says. *She didn't. She kept every word because every word mattered, and she's keeping them until he's ready. That isn't a twist. That's devotion. Anyone who has ever loved someone that much understands.* It has forty thousand readers and eleven hundred comments. The author answers every single one.
+- **Who is the friend?** The biggest question after book 2. The popular guesses are Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls. A small, loud corner of the readership says it was Mirela all along. Most readers hate that theory. They say she'd never.
 - **Pell's four lines.** People get them tattooed. *So. That's what we are, then. Best get on with being better.*
