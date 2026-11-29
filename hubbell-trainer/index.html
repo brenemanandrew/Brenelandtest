@@ -52,6 +52,11 @@ body>canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}
 #mbox th{background:#F2F2F2}
 #help{position:fixed;right:12px;bottom:12px;background:rgba(0,0,0,.75);color:#fff;font-size:13px;line-height:1.35;padding:8px 10px;border-radius:5px;z-index:3;max-width:300px}
 #help b{color:var(--y)}
+#banner{position:fixed;top:56px;left:50%;transform:translate(-50%,-20px);background:#000;color:var(--y);border:2px solid var(--y);border-radius:6px;padding:7px 16px;font-size:18px;font-weight:700;z-index:6;opacity:0;pointer-events:none;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#banner.show{animation:bannerIn 2.6s ease-out forwards}
+@keyframes bannerIn{0%{opacity:0;transform:translate(-50%,-20px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-10px)}}
+#hud.flip{animation:hudIn .45s cubic-bezier(.2,1.3,.4,1)}
+@keyframes hudIn{0%{transform:translateY(16px) scale(.97);opacity:.35;box-shadow:0 0 0 0 rgba(253,219,51,.9)}60%{box-shadow:0 0 0 8px rgba(253,219,51,.55)}100%{transform:none;opacity:1;box-shadow:0 4px 18px rgba(0,0,0,.35)}}
 #help.off{display:none}
 #hProg{height:5px;background:#e6e6e6;border-radius:3px;margin:2px 0 8px;overflow:hidden}#hProg i{display:block;height:100%;width:0;background:var(--y);transition:width .25s}
 #top #vrBtn{background:var(--y);color:#000;border-color:var(--y);font-weight:700}
@@ -81,7 +86,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 <div id="chip" title="Show the panel"></div>
 <div id="hud"><button id="hMin" title="Shrink the panel to a chip">-</button><div id="hTitle">Loading the warehouse...</div><div id="hSub"></div><div id="hProg"><i></i></div><div id="hText"></div><div id="hRF"></div><div id="hDev"></div><div id="hWhy"></div><div id="hBtns"></div><div id="hFoot"></div></div>
 <div id="joy"><i></i></div><div id="fk"><button data-k="up">Forks up</button><button data-k="tb">Tilt back</button><button data-k="horn">Horn</button><button data-k="dn">Forks down</button><button data-k="tf">Tilt fwd</button></div>
-<div id="cross"></div><div id="look"></div><div id="toast"></div>
+<div id="banner"></div><div id="cross"></div><div id="look"></div><div id="toast"></div>
 <div id="help"><b>PC:</b> click the view to look around, WASD to walk, click or E to use what the crosshair is on, 1-9 for the panel buttons, Tab or Esc to free the mouse.<br><b>Forklift:</b> W/S drive, A/D steer, R/F forks up/down, T/G tilt back/forward, H horn.<br><b>Quest 3:</b> Enter VR. Trigger uses things and presses panel buttons. Left stick walks, right stick turns. X brings the panel back. In the forklift: left stick drives and steers, right stick lifts and tilts, A is the horn.</div>
 <div id="modal" class="hidden"><div id="mbox"></div></div>
 <script>setTimeout(function () { if (!window.TR) document.getElementById("hText").textContent = "Still loading. This page needs an internet connection the first time (it loads the 3D library from cdn.jsdelivr.net). If this does not go away, that address may be blocked on this network."; }, 12000);</script>
@@ -373,6 +378,7 @@ const TOOL = {};
 { const gun = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, -.04, gun); box(.04, .1, .05, M(0x333333), 0, -.1, .02, gun); box(.046, .03, .02, M(0xc00000), 0, .01, -.125, gun); gun.visible = false; TOOL.gun = gun; }
 function gunProp(x, y, z, id, name, parent = scene) {
   const g = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, 0, g); box(.04, .1, .05, M(0x333333), 0, -.1, .05, g); box(.046, .03, .02, M(0xc00000), 0, .01, -.085, g);
+  box(.22, .24, .3, HIDDEN, 0, -.13, 0, g);   /* the scanner is small: a bigger, invisible area to point at */
   g.position.set(x, y, z); parent.add(g); reg(g, id, name); movable(g); return g;
 }
 const laserLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xff2020 }));
@@ -819,7 +825,7 @@ let panelRects = [];
 let toastMsg = null;
 let hoverBtn = -1, leaveArm = 0;
 function progress() { if (S.phase === 'tour') return (S.tourI + 1) / TOUR.length; return S.mod && S.mod.steps.length && S.phase === 'run' ? S.i / S.mod.steps.length : S.phase === 'done' ? 1 : S.phase === 'hunt' ? Object.keys(S.found).length / HUNT.length : 0; }
-function setPanel(p) { P = { title: '', sub: '', text: '', why: '', rf: null, btns: [], foot: '', ...p }; hoverBtn = -1; drawPanel(); drawHud(); mirrorDev(); drawWrist(); }
+function setPanel(p) { P = { title: '', sub: '', text: '', why: '', rf: null, btns: [], foot: '', ...p }; hoverBtn = -1; if (typeof announceStep === 'function') announceStep(P.title, P.sub); drawPanel(); drawHud(); mirrorDev(); drawWrist(); }
 function drawPanel() {
   panelCT.redraw((g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -898,6 +904,7 @@ const now = () => performance.now() / 1000;
    ============================================================ */
 const S = { tool: null, riding: null, mod: null, i: 0, k: 0, t0: 0, mistakes: [], viol: [], held: null, sub: null, inspected: {}, phase: 'menu', guide: LS.getItem(LS_GUIDE) !== '0', found: {} };
 const cur = () => S.mod && S.mod.steps[S.i];
+const stxt = st => typeof st.text === 'function' ? st.text() : st.text;
 function mistake(msg) { const st = cur(); S.mistakes.push({ step: S.i + 1, title: st ? st.title : S.phase === 'hunt' ? 'Naming the waste' : '', msg, area: st ? AREA[st.type] || 'Other' : 'Spotting waste', fix: stepFix(st), why: st ? st.why || '' : '' }); beep(160, .25, 'sawtooth', .07); buzz(.9, 160); toast(msg, 'bad', 3.4); }
 function violation(msg, key) {
   const t = now(); if (F.lastV[key] && t - F.lastV[key] < 4) return; F.lastV[key] = t;
@@ -907,8 +914,9 @@ function buzz(v, ms) { for (const gp of [XRIN.left, XRIN.right]) { try { const a
 function good(msg) { beep(1400, .06); beep(1800, .06); buzz(.4, 40); if (msg) toast(msg, 'good', 1.6); }
 
 const MODS = {};
-function startModule(id) {
-  if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting) return askName(() => startModule(id));   /* reports need a full name */
+function startModule(id, mode = 'practice') {
+  if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting && !MODS[id].practice) return askName(() => startModule(id, mode));
+  S.mode = MODS[id].practice ? 'practice' : mode; lastTitle = '';   /* reports need a full name */
   const m = MODS[id]; S.mod = m; S.lastMod = id; S.i = 0; S.k = 0; S.t0 = now(); S.stepT = []; S.stepAt = now(); S.mistakes = []; S.viol = []; S.held = null; S.sub = null; S.inspected = {}; S.found = {}; S.phase = 'run';
   clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id);
   m.setup && m.setup();
@@ -925,7 +933,7 @@ function enterStep() {
   if (chipSt.on && !renderer.xr.isPresenting) { toast(`Step ${S.i + 1}: ${st.title}`, 'info', 2.5); const c = $('#chip'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); }
   placePanelVR('soft');
 }
-function next() { const st = cur(); st && st.after && st.after(); S.stepT[S.i] = (S.stepT[S.i] || 0) + now() - S.stepAt; S.stepAt = now(); S.i++; enterStep(); }
+function next() { const st = cur(); if (st && S.phase === 'run' && guidesOn()) fxBurst(fxTargetPos(st) || FX.tgt); st && st.after && st.after(); S.stepT[S.i] = (S.stepT[S.i] || 0) + now() - S.stepAt; S.stepAt = now(); S.i++; enterStep(); }
 function showStep() {
   const st = cur(), m = S.mod; if (!st) return;
   if (S.sub) return setPanel(S.sub);
@@ -937,7 +945,7 @@ function showStep() {
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
   const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse() : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '',
     inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${INSP.length}. Still to check: ${INSP.filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
-  setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: st.text + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
+  setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: stxt(st) + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
   mirrorDev();
 }
 function howUse() { return renderer.xr.isPresenting ? 'Point your finger at it and pull the trigger, or touch it with your fingertip.' : TOUCH.on ? 'Tap it.' : 'Put the crosshair on it and click (or press E). If it says "move closer", walk up to it.'; }
@@ -1065,7 +1073,7 @@ function buildReport() {
   if (areas['Device and EWM entry'] && areas['Device and EWM entry'].mistakes) nextSteps.push('Practise the device screens: the right key matters as much as the right value (F4, F7, F8, Enter).');
   if (slow.length) nextSteps.push('Speed comes with repetition. The slowest steps were: ' + slow.map(s => s.title).join('; ') + '.');
   if (history.length) { const last = history[history.length - 1]; nextSteps.push(score > last.score ? `Better than your last run (${last.score} on ${last.date}).` : score < last.score ? `Lower than your last run (${last.score} on ${last.date}).` : `Same score as your last run (${last.date}).`); }
-  return { v: 1, name: trainee() || '(name not set)', module: m.name, date: stamp(), secs, score, pass: pass ? 'PASS' : 'RETRY', steps: hunt ? HUNT.length : steps.length, clean, found: hunt ? Object.keys(S.found).length : null,
+  return { v: 1, mode: S.mode === 'checkoff' ? 'Check-off' : 'Practice', name: trainee() || '(name not set)', module: m.name, date: stamp(), secs, score, pass: pass ? 'PASS' : 'RETRY', steps: hunt ? HUNT.length : steps.length, clean, found: hunt ? Object.keys(S.found).length : null,
     mistakes: S.mistakes.length, safety: S.viol.length, areas: areaList, strengths, improve: improve.map(({ step, title, area, severity, count, msgs, fix, why }) => ({ step, title, area, severity, count, msgs, fix, why })), slow, history, target: m.target || '', nextSteps };
 }
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
@@ -1074,7 +1082,7 @@ function reportHTML(r) {
   const bar = (a) => { const ok = Math.max(0, a.steps - a.mistakes); return a.area === 'Safety' ? `<td colspan="2">${a.safety} safety call${a.safety === 1 ? '' : 's'}</td>` : `<td>${a.steps ? Math.round(100 * Math.min(ok, a.steps) / a.steps) + '%' : ''}</td><td>${a.mistakes || '0'}</td>`; };
   return `<div class="rep">
   <div class="rh"><div><b>ARDEN DC TRAINER</b><div>Completion report</div></div><div class="rr ${r.pass === 'PASS' ? 'ok' : 'no'}">${r.pass}</div></div>
-  <table class="kv"><tr><th>Trainee</th><td>${esc(r.name)}</td><th>Module</th><td>${esc(r.module)}</td></tr>
+  <table class="kv"><tr><th>Trainee</th><td>${esc(r.name)}</td><th>Module</th><td>${esc(r.module)}${r.mode ? ' (' + esc(r.mode) + ')' : ''}</td></tr>
   <tr><th>Date</th><td>${esc(r.date)}</td><th>Time</th><td>${mmss(r.secs)}</td></tr>
   <tr><th>Score</th><td><b>${r.score}</b> of 100</td><th>${r.found != null ? 'Found' : 'Clean steps'}</th><td>${r.found != null ? r.found + ' of ' + r.steps : r.clean + ' of ' + r.steps}</td></tr>
   <tr><th>Mistakes</th><td>${r.mistakes}</td><th>Safety calls</th><td>${r.safety}</td></tr></table>
@@ -1105,13 +1113,15 @@ function reportOnBoard(r, page = 0) {   /* the short version for the headset */
 }
 function resultsPanel(r) {
   const top = r.improve.slice(0, 3).map(e => (e.severity !== 'mistake' ? 'SAFETY ' : '') + (e.step ? '#' + e.step + ' ' : '') + e.title);
-  setPanel({ title: `${r.module}: ${r.pass}`, sub: `${r.name} · ${mmss(r.secs)}`, text: `Score ${r.score} of 100. ${r.found != null ? `Found ${r.found} of ${r.steps}.` : `${r.clean} of ${r.steps} steps right first time.`} Mistakes ${r.mistakes}, safety ${r.safety}.` + (top.length ? '\n\nWork on: ' + top.join('; ') + '.' : '\n\nClean run.'),
+  setPanel({ title: `${r.module}: ${r.pass}`, sub: `${r.name} · ${r.mode || 'Practice'} · ${mmss(r.secs)}`, text: `Score ${r.score} of 100. ${r.found != null ? `Found ${r.found} of ${r.steps}.` : `${r.clean} of ${r.steps} steps right first time.`} Mistakes ${r.mistakes}, safety ${r.safety}.` + (top.length ? '\n\nWork on: ' + top.join('; ') + '.' : '\n\nClean run.'),
     btns: [{ icon: 'records', label: 'Full report', fn: () => renderer.xr.isPresenting ? reportOnBoard(r) : showReport(r), hot: true }, { icon: 'idea', label: 'Kaizen card', fn: kaizenCard }, ...(r.module !== 'Gemba waste hunt' ? [{ icon: 'again', label: 'Run it again', fn: () => startModule(S.lastMod) }] : []), { icon: 'menu', label: 'Menu', fn: menu }] });
   placePanelVR('soft');
 }
 function finish() {
+  if (S.mod.practice) { const secs = Math.round(now() - S.t0); S.phase = 'done'; LS.setItem(LS_CALIB, '1'); unequip(); CAL.button.visible = false;
+    setPanel({ title: 'Controls check complete', sub: mmss(secs), text: 'You used every control you need: looking, moving, turning, pointing, touching, carrying, scanning and keys.\n\nNext: pick a module. Start in practice; do the check-off when you are ready.', btns: [{ icon: 'ok', label: 'Go to the modules', hot: true, fn: menu }, { icon: 'again', label: 'Do the check again', fn: () => startModule('calib') }] }); placePanelVR('soft'); return; }
   const r = buildReport(), m = S.mod;
-  const rec = { name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
+  const rec = { mode: r.mode, name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
     improve: r.improve.map(e => (e.step ? '#' + e.step + ' ' : '') + e.title).join('; '), strengths: r.strengths.join('; '), report: r };
   const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs));
   S.phase = 'done'; S.lastRec = rec; resultsPanel(r);
@@ -1133,13 +1143,14 @@ function saveIdea(waste, note) {
 function menu() {
   S.phase = 'menu'; S.mod = null; S.held = null; S.sub = null; clearSpot(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene('menu'); huntMarkers(false);
   setPanel({ title: 'Arden DC Trainer', sub: fullName(trainee()) ? 'Trainee: ' + trainee() : 'Set your full name with Trainee (on the page)', text: 'Pick a module. Every step follows the current standard work, and each one tells you why.', btns: [
-    { icon: 'forklift', label: 'Forklift (PIT): inspect, drive, put away', fn: () => startModule('pit') },
-    { icon: 'induct', label: 'Induction: EWM computer + scanner', fn: () => startModule('induct') },
-    { icon: 'thor', label: 'Pick: Pallet Land on the THOR', fn: () => startModule('pick') },
-    { icon: 'handheld', label: 'Pick: Flow Rack with a handheld', fn: () => startModule('flow') },
-    { icon: 'box', label: 'Pack: parcel at the pack station', fn: () => startModule('pack') },
-    { icon: 'truck', label: 'Ship: truck pack, stage, dock', fn: () => startModule('ship') },
+    { icon: 'forklift', label: 'Forklift (PIT): inspect, drive, put away', fn: () => brief('pit') },
+    { icon: 'induct', label: 'Induction: EWM computer + scanner', fn: () => brief('induct') },
+    { icon: 'thor', label: 'Pick: Pallet Land on the THOR', fn: () => brief('pick') },
+    { icon: 'handheld', label: 'Pick: Flow Rack with a handheld', fn: () => brief('flow') },
+    { icon: 'box', label: 'Pack: parcel at the pack station', fn: () => brief('pack') },
+    { icon: 'truck', label: 'Ship: truck pack, stage, dock', fn: () => brief('ship') },
     { icon: 'search', label: 'Gemba waste hunt (TIMWOODS)', fn: startHunt },
+    { icon: 'vr', label: LS.getItem(LS_CALIB) === '1' ? 'Controls check' : 'Controls check (start here)', hot: LS.getItem(LS_CALIB) !== '1', fn: () => startModule('calib') },
     { icon: 'guide', label: 'Guide arrows: ' + (S.guide ? 'on' : 'off'), fn: () => { S.guide = !S.guide; LS.setItem(LS_GUIDE, S.guide ? '1' : '0'); menu(); } },
     { icon: 'person', label: 'Busy floor (people, trucks, sound): ' + (AMB.on ? 'on' : 'off'), fn: () => { setBusy(!AMB.on); menu(); } },
     { icon: 'tour', label: 'Show the tour', fn: () => tour(0) }] });
@@ -1167,7 +1178,8 @@ function tour(i = 0) {
   const c = TOUR[i], xr = renderer.xr.isPresenting, off = LS.getItem(LS_TOUR) === '1', last = i === TOUR.length - 1;
   clearSpot(); if (c.spot && !xr) $(c.spot).classList.add('spot');
   setPanel({ title: c.t, sub: `Tour · ${i + 1} of ${TOUR.length}`, text: xr ? c.vr || c.pc : TOUCH.on ? c.touch || c.pc : c.pc, btns: [
-    last ? { icon: 'ok', label: 'Start', hot: true, fn: menu } : { icon: 'next', label: 'Next', hot: true, fn: () => tour(i + 1) },
+    last ? (LS.getItem(LS_CALIB) === '1' ? { icon: 'ok', label: 'Start', hot: true, fn: menu } : { icon: 'vr', label: 'Start the controls check', hot: true, fn: () => startModule('calib') }) : { icon: 'next', label: 'Next', hot: true, fn: () => tour(i + 1) },
+    ...(last && LS.getItem(LS_CALIB) !== '1' ? [{ icon: 'skip', label: 'Skip to the modules', fn: menu }] : []),
     ...(i ? [{ icon: 'back', label: 'Back', fn: () => tour(i - 1) }] : []),
     { icon: off ? 'boxon' : 'boxoff', label: "Don't show this at start", fn: () => { LS.setItem(LS_TOUR, off ? '0' : '1'); tour(i); } },
     ...(last ? [] : [{ icon: 'skip', label: 'Skip the tour', fn: menu }])] });
@@ -1414,6 +1426,165 @@ function huntDone() {
 }
 
 /* ============================================================
+   DRAWING THE TRAINEE TO THE WORK (practice mode): a pulsing halo and light beam on the target, chevrons on the floor
+   pointing to it, an arrow at the edge of the view when it is off-screen, a soft ping from where it is, and a green burst
+   when a step is done. In a check-off none of this shows.
+   ============================================================ */
+const FX = { tgt: null, pingAt: 0, burst: [] };
+const fxMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false });
+const halo = new THREE.Mesh(new THREE.RingGeometry(.28, .36, 48), fxMat(0xfddb33)); halo.rotation.x = -Math.PI / 2; halo.visible = false; scene.add(halo);
+const halo2 = new THREE.Mesh(new THREE.RingGeometry(.28, .33, 48), fxMat(0xfddb33)); halo2.rotation.x = -Math.PI / 2; halo2.visible = false; scene.add(halo2);
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 10, 1, true), fxMat(0xfff27a)); beam.visible = false; scene.add(beam);
+const chevShape = new THREE.Shape([new THREE.Vector2(-.16, -.06), new THREE.Vector2(0, .1), new THREE.Vector2(.16, -.06), new THREE.Vector2(.16, -.14), new THREE.Vector2(0, .02), new THREE.Vector2(-.16, -.14)]);
+const chevs = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.ShapeGeometry(chevShape), fxMat(0xfddb33)); m.visible = false; scene.add(m); return m; });
+const edgeArrow = new THREE.Mesh(new THREE.ConeGeometry(.022, .06, 12), new THREE.MeshBasicMaterial({ color: 0xfddb33, depthTest: false })); edgeArrow.renderOrder = 12; edgeArrow.visible = false; camera.add(edgeArrow);
+function fxTargetPos(st) {   /* where the current step wants you: a world point, or null */
+  if (!st) return null;
+  let tgt = st.type === 'carry' && S.held ? st.dest : st.type === 'carry' ? st.item : st.target;
+  if (st.type === 'inspect') { const nx = INSP.find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; }
+  if (st.type === 'rf') { const d = DEV[st.dev], f = d.scr.fields[d.scr.focus]; tgt = f && !f.ok && f.via === 'scan' && typeof f.expect === 'string' ? 'bc:' + f.expect : (st.dev === 'mc' || (S.riding && st.dev.startsWith('thor'))) ? null : 'dev:' + st.dev; }
+  if (st.type === 'order') tgt = st.seq[S.k];
+  if (Array.isArray(tgt)) tgt = tgt[0];
+  if (!tgt) return null;
+  if (TARGET_POS[tgt]) return TARGET_POS[tgt]();
+  const o = OBJ[tgt]; if (!o || !isVisible(o)) return null;
+  const b = new THREE.Box3().setFromObject(o), p = b.getCenter(new THREE.Vector3()); p.y = b.max.y; p.base = b.min.y; return p;
+}
+function pingAt(p) {   /* a soft two-note ping from the target's position */
+  try {
+    if (!AC || AC.state !== 'running') return;
+    const t = AC.currentTime, pan = AC.createPanner(), g = AC.createGain(); pan.panningModel = 'HRTF'; pan.refDistance = 2; pan.rolloffFactor = .8;
+    pan.positionX.value = p.x; pan.positionY.value = p.y; pan.positionZ.value = p.z; g.connect(pan); pan.connect(AC.destination);
+    const L = AC.listener, c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3());
+    if (L.positionX) { L.positionX.value = c.x; L.positionY.value = c.y; L.positionZ.value = c.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; }
+    for (const [fr, at] of [[880, 0], [1320, .12]]) { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = fr; o.connect(g); o.start(t + at); o.stop(t + at + .18); }
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .4);
+    setTimeout(() => { try { pan.disconnect(); } catch (e) { } }, 800);
+  } catch (e) { }
+}
+function fxBurst(p) {   /* green ring that grows and fades where a step was finished */
+  if (!p) return; const m = new THREE.Mesh(new THREE.RingGeometry(.2, .27, 40), fxMat(0x38d430)); m.position.copy(p); m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); FX.burst.push({ m, t0: now() });
+}
+const guidesOn = () => S.guide && S.mode !== 'checkoff' && S.phase === 'run' && !S.sub;
+function updateFX(t) {
+  const st = cur(), p = guidesOn() ? fxTargetPos(st) : null; FX.tgt = p;
+  arrow.visible = halo.visible = halo2.visible = beam.visible = edgeArrow.visible = false; chevs.forEach(c => c.visible = false);
+  for (const b of FX.burst) { const k = (now() - b.t0) / .6; b.m.scale.setScalar(1 + k * 2.2); b.m.material.opacity = Math.max(0, 1 - k); if (k >= 1) { scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); } }
+  FX.burst = FX.burst.filter(b => now() - b.t0 < .6);
+  if (!p) return;
+  const head = camera.getWorldPosition(new THREE.Vector3()), dx = p.x - head.x, dz = p.z - head.z, dist = Math.hypot(dx, dz);
+  arrow.visible = true; arrow.position.set(p.x, p.y + .45 + Math.sin(t * 4) * .08, p.z);
+  const fy = p.base != null ? Math.max(.02, p.base + .02) : .02;   /* halo at the foot of the target, two rings pulsing out */
+  for (const [h, off] of [[halo, 0], [halo2, .5]]) { const k = ((t * .9) + off) % 1; h.visible = true; h.position.set(p.x, fy, p.z); h.scale.setScalar(.8 + k * 1.6); h.material.opacity = .85 * (1 - k); }
+  if (dist > 3) { beam.visible = true; const top = Math.max(p.y + 1.6, 3.2); beam.position.set(p.x, (fy + top) / 2, p.z); beam.scale.set(1, top - fy, 1); beam.material.opacity = .25 + .12 * Math.sin(t * 3); }
+  if (dist > 2.2 && !F.onboard) {   /* chevrons at your feet, flowing toward the target */
+    const ux = dx / dist, uz = dz / dist, ang = Math.atan2(ux, uz);
+    chevs.forEach((c, i) => { const d = .9 + i * .45 + ((t * .9) % 1) * .45; if (d > dist - .8) return; c.visible = true; c.position.set(head.x + ux * d, .03, head.z + uz * d); c.rotation.set(-Math.PI / 2, 0, ang + Math.PI); c.material.opacity = .75 * Math.min(1, (d - .9) / .4 + .3) * (1 - i * .15); });
+  }
+  const v = camera.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)), off = Math.acos(Math.max(-1, Math.min(1, -v.z / Math.max(1e-3, v.length()))));
+  if (off > .62) {   /* off-screen: an arrow near the bottom of the view points to it */
+    const a = Math.atan2(v.y, v.x); edgeArrow.visible = true; edgeArrow.position.set(Math.cos(a) * .14, Math.sin(a) * .1 - .08, -.6); edgeArrow.rotation.set(0, 0, a - Math.PI / 2);
+  }
+  if (dist > 3 && now() > FX.pingAt) { FX.pingAt = now() + 4.5; pingAt(p); }
+}
+/* a new step: the panel animates in, a chime plays, a banner shows the step (PC and phone), and the VR board pops and glows */
+const boardGlow = new THREE.Mesh(new THREE.PlaneGeometry(.88, .88), new THREE.MeshBasicMaterial({ color: 0xfddb33, transparent: true, opacity: 0, depthWrite: false })); boardGlow.position.z = -.002; panel.add(boardGlow);
+let popAt = -9, lastTitle = '';
+function announceStep(title, sub) {
+  if (title === lastTitle) return; lastTitle = title; popAt = now();
+  const h = $('#hud'); h.classList.remove('flip'); void h.offsetWidth; h.classList.add('flip');
+  if (S.phase === 'run' && sub) { const b = $('#banner'); const st = sub.replace(/^.* · /, ''); b.textContent = st.charAt(0).toUpperCase() + st.slice(1) + ' · ' + title; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+  beep(660, .07, 'sine', .05); setTimeout(() => beep(990, .09, 'sine', .05), 80); buzz(.25, 30);
+}
+function updateBoardPop() {
+  const k = (now() - popAt) / .5, base = F.onboard ? BOARD.scale : BOARD.scale;
+  if (panel.visible && k < 1) panel.scale.setScalar(base * (1 + .1 * Math.sin(Math.min(1, k) * Math.PI)));
+  boardGlow.material.opacity = Math.max(0, 1 - (now() - popAt) / 2) * (.55 + .45 * Math.sin(now() * 12));
+}
+/* comfort: the view's edges darken while you move with the stick or turn (on by default in a headset) */
+const vigCT = canvasTex(256, 256, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, w * .22, w / 2, h / 2, w * .5); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+const vignette = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: vigCT.tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); vignette.position.z = -.3; vignette.renderOrder = 998; camera.add(vignette);
+const COMFORT = { vig: LS.getItem('arden.trainer.vig') !== '0', seatY: +(LS.getItem('arden.trainer.seatY') || 0), lastP: new THREE.Vector3(), lastYaw: 0, v: 0 };
+function updateComfort(dt) {
+  const xr = renderer.xr.isPresenting, p = rig.position, sp = COMFORT.lastP.distanceTo(p) / Math.max(dt, 1e-3), turn = Math.abs(yaw - COMFORT.lastYaw);
+  COMFORT.lastP.copy(p); COMFORT.lastYaw = yaw;
+  const want = xr && COMFORT.vig && !F.onboard && (sp > .3 && sp < 20 || turn > .05) ? .85 : 0;
+  COMFORT.v += (want - COMFORT.v) * Math.min(1, dt * (want ? 8 : 3)); vignette.material.opacity = COMFORT.v; vignette.visible = COMFORT.v > .01;
+}
+function setSeated(on) { COMFORT.seatY = on ? .45 : 0; LS.setItem('arden.trainer.seatY', String(COMFORT.seatY)); if (!F.onboard) rig.position.y = COMFORT.seatY; }
+
+/* ============================================================
+   BEFORE A MODULE: a briefing card (what you will do, how it is scored) and the choice of practice or check-off.
+   ============================================================ */
+const BRIEF = {
+  pit: ['Inspect a sit-down forklift, drive it safely, put a pallet away at height and park it.', 'Who may drive, the 8-point pre-shift inspection, mounting, the drive to the inbound dock, picking up a pallet, the intersection, the put-away on P104 level B, parking and shut-down.'],
+  induct: ['Give orders their totes so the pickers can start.', 'Tote Induct in EWM, oldest order first, tote colours by wave, cones, the induction flow rack, moving completed totes, keeping the line stocked.'],
+  pick: ['Pick a Pallet Land order from the THOR.', 'THOR check, 415 log-in, the zone, the tote, location and product scans, the count, building the pallet, a short pick (Non Conf), staging, F1 F1 Save.'],
+  flow: ['Pick a hot order at the flow rack with a handheld.', 'The handheld, 415, zone D300, the red hot tote first, location and product scans, the poly bag, Order Pick Complete, the conveyor.'],
+  pack: ['Pack a parcel order at PK04, Kaizen 03 rev 0.6.', 'The station screen, the scale, Move HU and a missing tote, Unpack HU, Create HU, the right box, labels and stickers, the conveyor.'],
+  ship: ['Build, weigh and ship a truck order at PK10, then stage it and check the dock.', 'PALLET_SSCC, a safe heavy-first build, wrap and banding rules, system weight plus pallet, the BOL, labels, the staging lane, the dock lock.']
+};
+function brief(id) {
+  if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting) return askName(() => brief(id));
+  const m = MODS[id], [goal, what] = BRIEF[id] || ['', ''], n = m.steps.length;
+  S.phase = 'brief'; S.mod = null; lastTitle = '';
+  setPanel({ title: m.name, sub: 'Before you start', text: `Goal: ${goal}\n\nYou will: ${what} (${n} steps)\n\nScored on: right first time (minus 5 a mistake) and safety (minus 10 a call). Pass is 80 with no missed defect and no strike.` + (m.target ? `\nFloor target: ${m.target}` : ''),
+    why: 'Practice shows the way (yellow arrow, halo, floor chevrons, a soft ping). A check-off has no guides and is the run that counts.',
+    btns: [{ icon: 'guide', label: 'Practice (with guides)', hot: true, fn: () => startModule(id, 'practice') }, { icon: 'ok', label: 'Check-off (no guides)', fn: () => startModule(id, 'checkoff') }, { icon: 'back', label: 'Back to the menu', fn: menu }] });
+  placePanelVR('soft');
+}
+
+/* ============================================================
+   CONTROLS CHECK: a short hands-on calibration before the real work. Each step waits for the action. Not scored or recorded.
+   ============================================================ */
+const LS_CALIB = 'arden.trainer.calibDone';
+const CAL = {};
+{
+  const g = new THREE.Group(); scene.add(g);
+  const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+  CAL.beacon = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 14), glow(0xfddb33)); CAL.beacon.position.set(13.6, 2.1, 8.6); g.add(CAL.beacon); reg(CAL.beacon, 'cal_beacon', 'Yellow light');
+  CAL.ring = new THREE.Mesh(new THREE.TorusGeometry(.55, .05, 10, 40), glow(0x38d430)); CAL.ring.rotation.x = -Math.PI / 2; CAL.ring.position.set(16.2, .06, 10.6); g.add(CAL.ring);
+  const tgt = new THREE.Group(); tgt.position.set(12.6, 1.5, 10.6); tgt.rotation.y = Math.PI / 2; g.add(tgt);
+  for (const [r, c] of [[.32, 0xc00000], [.22, 0xffffff], [.12, 0xc00000]]) { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 32), glow(c)); d.position.z = (.32 - r) * .02; tgt.add(d); }
+  box(.06, 1.2, .06, M(C.gray), 12.6, 0, 10.6); reg(tgt, 'cal_target', 'Target'); CAL.target = tgt;
+  CAL.button = new THREE.Group(); const bb = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .03, 24), glow(0xfddb33)); bb.rotation.x = Math.PI / 2; CAL.button.add(bb);
+  const bl = label('PRESS', .1, .035, { bg: '#000', fg: '#FDDB33', border: false }); bl.position.set(0, .085, 0); CAL.button.add(bl);
+  CAL.button.visible = false; scene.add(CAL.button); reg(CAL.button, 'cal_button', 'Yellow button');
+  box(.9, .8, .6, M(0x8d6e4f), 15.3, 0, 11.75); solid(14.85, 15.75, 11.45, 12.05);
+  const bx = carton(.4, .3, .3, C.cardboard, 'PRACTICE'); bx.position.set(15.3, .8, 11.75); scene.add(bx); reg(bx, 'cal_box', 'Practice box'); movable(bx);
+  const pal = makePallet(0); pal.position.set(17.1, 0, 11.6); scene.add(pal); reg(pal, 'cal_pallet', 'Practice pallet'); solid(16.5, 17.7, 11.1, 12.1);
+  box(.9, .8, .6, M(0x8d6e4f), 14.4, 0, 9.15); solid(13.95, 14.85, 8.85, 9.45);
+  gunProp(14.2, .86, 9.15, 'cal_gun', 'Practice scanner');
+  box(.08, 1.15, .08, M(0x333333), 15.3, 0, 9.05); const d = makeDevice('cal', 'rf', .2, .3, 'Practice keypad'); d.mesh.position.set(15.3, 1.35, 9.1); scene.add(d.mesh); solid(15.1, 15.5, 8.85, 9.25);
+  const sign = barcode('CAL-001', .32, .16, 'CAL-001'); sign.position.set(18.4, 1.3, 9.06); scene.add(sign); box(.4, .25, .04, M(0x333333), 18.4, 1.17, 9.02);
+  place(label('CONTROLS CHECK', 1.6, .4, { bg: '#FDDB33' }), 16, 3.0, 8.5, 0);
+  bake(g);
+}
+const looked = { at: 0 };
+function lookingAt(p, deg) { const c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3()), to = p.clone().sub(c).normalize(); return f.dot(to) > Math.cos(deg * Math.PI / 180); }
+function heldFor(ok, secs) { if (!ok) { looked.at = 0; return false; } if (!looked.at) looked.at = now(); return now() - looked.at >= secs; }
+const how = (vr, pc, touch) => () => renderer.xr.isPresenting ? vr : TOUCH.on ? touch : pc;
+MODS.calib = {
+  id: 'calib', name: 'Controls check', practice: true, start: { x: 12.2, z: 10.6, yaw: -Math.PI / 2 },
+  steps: [
+    choice('Standing or seated?', 'Are you standing, or sitting in a chair? Seated raises your view to a standing height.', ['Standing', 'Seated'], [0, 1], 'You stand on a real floor; your view should match.', { skipIf: () => !renderer.xr.isPresenting, onDone(j) { setSeated(j === 1); } }),
+    drive('1. Look around', how('Turn your head and look at the yellow light up on your left.', 'Click the view, then move the mouse to look at the yellow light up on your left.', 'Drag on the view to look at the yellow light up on your left.'), () => heldFor(lookingAt(CAL.beacon.position, 9), .4), 'Looking is how you find labels, signs and people.', { target: 'cal_beacon' }),
+    drive('2. Move', how('Push the left stick to walk into the green ring ahead of you. (Pull to move is in the wrist menu.)', 'Use W A S D to walk into the green ring ahead of you. Shift walks faster.', 'Use the round pad at the bottom right to walk into the green ring ahead of you.'), () => { const c = camera.getWorldPosition(new THREE.Vector3()); return Math.hypot(c.x - 16.2, c.z - 10.6) < .7; }, 'You walk the floor in every module.', { target: 'calRing' }),
+    drive('3. Turn around', how('The target is behind you. Flick the right stick left or right to turn (30 degrees a flick), or just turn your body.', 'The target is behind you. Move the mouse to turn around and face it.', 'The target is behind you. Drag on the view to turn around and face it.'), () => heldFor(lookingAt(CAL.target.getWorldPosition(new THREE.Vector3()), 22), .3), 'Turning to check behind you matters around trucks.', { target: 'cal_target' }),
+    act('4. Point and select', how('Point your hand at the target and pull the trigger (index finger).', 'Put the crosshair on the target and click (or press E).', 'Tap the target.'), 'cal_target', 'This is how you use things out of reach: totes, labels, screens.'),
+    act('5. Touch a button', how('Reach out and press the yellow button with your fingertip.', 'Click the yellow button in front of you.', 'Tap the yellow button in front of you.'), 'cal_button', 'Up close you press buttons and keys by touch.', {
+      enter() { const c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3()); f.y = 0; f.normalize(); CAL.button.position.copy(c).addScaledVector(f, renderer.xr.isPresenting ? .45 : 1.0); CAL.button.position.y = c.y - .3; CAL.button.lookAt(c.x, CAL.button.position.y, c.z); CAL.button.visible = true; },
+      onHit() { CAL.button.visible = false; } }),
+    carry('6. Pick up and put down', how('Point at the box and pull the trigger to pick it up. Then point at the pallet and pull the trigger to set it down.', 'Click the box to pick it up, then click the pallet to set it down.', 'Tap the box, then tap the pallet.'), 'cal_box', 'cal_pallet', 'Cartons, totes and paperwork move this way.', { dropAt: () => OBJ.cal_pallet.position.clone().add(new THREE.Vector3(0, .14, 0)) }),
+    act('7. Take the scanner', how('Point at the scanner on the table and pull the trigger. It goes in your right hand.', 'Click the scanner on the table. It goes in your hand.', 'Tap the scanner on the table.'), 'cal_gun', 'With a scanner in hand, the red beam shows where it points.', { onHit() { OBJ.cal_gun.visible = false; equip('gun'); } }),
+    rf('cal', '8. Scan a barcode', how('Aim the red beam at the barcode on the sign and pull the trigger.', 'Put the crosshair on the barcode on the sign and click.', 'Tap the barcode on the sign.'), { head: 'Practice', lines: ['Scan the code', 'on the sign'], fields: [{ label: 'Code', expect: 'CAL-001', err: 'Scan the practice code CAL-001.' }] }, { why: 'Every pick, tote and lane is scanned like this.' }),
+    rf('cal', '9. Use the keys', how('On the practice keypad, press 1, 2, 3, then F8. Point and pull the trigger, or touch each key.', 'On the practice keypad press 1, 2, 3, then F8. Click the keys (copy below) or use the keyboard.', 'Tap 1, 2, 3, then F8 on the keypad (copy below).'), { head: 'Practice', lines: ['Type 123, then F8'], fields: [{ label: 'Code', via: 'type', expect: '123', err: 'Type 1, 2, 3.' }] }, { key: 'F8', why: 'The THOR, the handheld and the stations all work with keys like these.' }),
+    drive('10. Your wrist', 'Turn your left wrist toward you and look at it. It shows your step, and its Menu button opens the ring of options.', () => heldFor(wrist.visible, .3), 'Board here, Hide board, Busy floor, comfort and Leave are on the ring.', { skipIf: () => !renderer.xr.isPresenting }),
+    info('Ready', how('That is every control. The board stays about 4 ft away (X brings it back). In practice, follow the yellow arrow, halo and chevrons, and listen for the ping.', 'That is every control. Tab frees the mouse; the ? button shows the controls list. In practice, follow the yellow arrow, halo and chevrons, and listen for the ping.', 'That is every control. In practice, follow the yellow arrow, halo and chevrons, and listen for the ping.'), 'You can run this check again from the menu at any time.', { btn: 'Finish' })
+  ]
+};
+
+/* ============================================================
    A BUSY FLOOR: things are solid, people and trucks move, and the building sounds like a shift in progress.
    - Solid: racks, benches, conveyors and stations (static solids), and the THORs, the forklift, loose pallets, people and
      the other trucks (dynamic circles below). You can always step away from something you are already touching.
@@ -1563,7 +1734,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
    PLAYER: walking, mounting, driving
    ============================================================ */
 let yaw = 0, pitch = 0;
-function placePlayer(x, z, ry) { rig.position.set(x, 0, z); yaw = ry; rig.rotation.y = ry; pitch = 0; camera.rotation.set(0, 0, 0); if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0); }
+function placePlayer(x, z, ry) { rig.position.set(x, COMFORT.seatY, z); yaw = ry; rig.rotation.y = ry; pitch = 0; camera.rotation.set(0, 0, 0); if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0); }
 const headYaw = () => renderer.xr.isPresenting ? new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y : 0;
 const rotXZ = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 /* put the rig so the head (wherever it is in the play space) sits over world x,z */
@@ -1575,7 +1746,7 @@ function mountTruck() {
   if (!xr) camera.position.set(0, 1.0, 0);
 }
 function dismountTruck() {
-  F.onboard = false; const p = truck.localToWorld(new THREE.Vector3(1.3, 0, -.3)); rig.position.set(p.x, 0, p.z); yaw = F.heading + Math.PI; rig.rotation.y = yaw;
+  F.onboard = false; const p = truck.localToWorld(new THREE.Vector3(1.3, 0, -.3)); rig.position.set(p.x, COMFORT.seatY, p.z); yaw = F.heading + Math.PI; rig.rotation.y = yaw;
   if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0);
 }
 function rightCtrl() { return ctrls.find(c => c.userData.hand === 'right') || ctrls[1]; }
@@ -1588,7 +1759,7 @@ function attachTool() {
   if (S.tool === 'mc') { if (xr) { o.position.set(0, .06, .09); o.rotation.set(-.9, 0, 0); o.scale.setScalar(1.5); } else { o.position.set(.19, -.15, -.34); o.rotation.set(-.1, -.3, 0); o.scale.setScalar(1); } }   /* 1.5x in VR so the keys are pokeable */
   else { if (xr) { o.position.set(0, -.02, -.03); o.rotation.set(0, 0, 0); o.scale.setScalar(1); } else { o.position.set(.24, -.22, -.5); o.rotation.set(.1, .35, 0); o.scale.setScalar(.6); } }
 }
-function ride(t) { S.riding = t; S.rideOff = headYaw(); yaw = t.rotation.y - S.rideOff; rig.position.y = 0; headTo(t.position.x, t.position.z, yaw); rig.updateMatrixWorld(true); rig.attach(t); }
+function ride(t) { S.riding = t; S.rideOff = headYaw(); yaw = t.rotation.y - S.rideOff; rig.position.y = COMFORT.seatY; headTo(t.position.x, t.position.z, yaw); rig.updateMatrixWorld(true); rig.attach(t); }
 const keyDown = {};
 addEventListener('keydown', e => {
   const st = cur();
@@ -1953,21 +2124,11 @@ function updateHover() {
 /* guide arrow over the current target */
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 16), new THREE.MeshBasicMaterial({ color: 0xfddb33 })); arrow.rotation.x = Math.PI; scene.add(arrow);
 const TARGET_POS = {
+  calRing: () => new THREE.Vector3(16.2, .2, 10.6),
   recv: () => recvPallet.getWorldPosition(new THREE.Vector3()), aisleStop: () => new THREE.Vector3(-17.7, 0, 2.2),
   slot: () => { const s = SLOTS[SLOT_T]; return new THREE.Vector3(s.x + .6, s.y, s.z); }, charger: () => new THREE.Vector3(28, 0, 5.5)
 };
-function updateGuide(t) {
-  const st = cur(); arrow.visible = false;
-  if (!S.guide || !st || S.phase !== 'run' || S.sub) return;
-  let tgt = st.type === 'carry' && S.held ? st.dest : st.type === 'carry' ? st.item : st.target;
-  if (st.type === 'inspect') { const nx = INSP.find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; if (!tgt) return; }
-  if (st.type === 'rf') { const d = DEV[st.dev], f = d.scr.fields[d.scr.focus]; tgt = f && !f.ok && f.via === 'scan' && typeof f.expect === 'string' ? 'bc:' + f.expect : (st.dev === 'mc' || (S.riding && st.dev.startsWith('thor'))) ? null : 'dev:' + st.dev; if (!tgt) return; } if (Array.isArray(tgt)) tgt = st.type === 'order' ? st.seq[S.k] : tgt[0];
-  let p = null;
-  if (TARGET_POS[tgt]) p = TARGET_POS[tgt]();
-  else if (OBJ[tgt]) { const o = OBJ[tgt]; if (!isVisible(o)) return; p = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); p.y = new THREE.Box3().setFromObject(o).max.y; }
-  if (!p) return;
-  arrow.visible = true; arrow.position.set(p.x, p.y + .45 + Math.sin(t * 4) * .08, p.z);
-}
+function updateGuide(t) { updateFX(t); updateBoardPop(); }
 /* VR panel placement */
 const BOARD = { dist: 1.14, side: .5, drop: .1, scale: .375, goal: null };   /* Andrew: always about 3.75 ft (1.14 m) away and half the old size (0.3 m wide), 29 degrees left of where you look */
 function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it about 3.75 ft away and in view, gliding there when you move */
@@ -2000,7 +2161,7 @@ function drawWrist() {
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#FDDB33'; g.font = 'bold 30px Calibri, Arial';
     const st = cur(); g.fillText((S.phase === 'run' && st ? `${S.i + 1}/${S.mod.steps.length}  ${st.title}` : P.title).slice(0, 30), 14, 40);
     g.fillStyle = '#5a5a5a'; g.fillRect(0, 56, w, 8); g.fillStyle = '#FDDB33'; g.fillRect(0, 56, w * progress(), 8);
-    g.fillStyle = '#cfcfcf'; g.font = '26px Calibri, Arial'; const why = S.phase === 'run' && st ? wrapText(g, st.text.split('\n')[0], w - 28).slice(0, 2) : []; why.forEach((l, i) => g.fillText(l, 14, 100 + i * 30));
+    g.fillStyle = '#cfcfcf'; g.font = '26px Calibri, Arial'; const why = S.phase === 'run' && st ? wrapText(g, stxt(st).split('\n')[0], w - 28).slice(0, 2) : []; why.forEach((l, i) => g.fillText(l, 14, 100 + i * 30));
     const x = 12, y = 172, bw = w - 24, bh = 136;   /* one big button: 16 x 4.7 cm */
     g.fillStyle = '#FDDB33'; g.fillRect(x, y, bw, bh); drawIcon(g, 'menu', x + 70, y + 30, 76); g.fillStyle = '#000'; g.font = 'bold 44px Calibri, Arial'; g.fillText(RING.open ? 'Close menu' : 'Menu', x + 180, y + 84);
     wristRects = [{ x, y, w: bw, h: bh }];
@@ -2018,13 +2179,14 @@ const RING_ITEMS = [
   ['board', 'hide', () => S.boardOff ? 'Show board' : 'Hide board', () => { S.boardOff = !S.boardOff; placePanelVR(S.boardOff ? false : true); }],
   ['busy', 'person', () => 'Busy floor ' + (AMB.on ? 'on' : 'off'), () => setBusy(!AMB.on)],
   ['pull', 'guide', () => 'Pull to move ' + (PULL.on ? 'on' : 'off'), () => { PULL.on = !PULL.on; LS.setItem('arden.trainer.pull', PULL.on ? '1' : '0'); }],
+  ['comfort', 'hide', () => 'Comfort vignette ' + (COMFORT.vig ? 'on' : 'off'), () => { COMFORT.vig = !COMFORT.vig; LS.setItem('arden.trainer.vig', COMFORT.vig ? '1' : '0'); }],
   ['arrows', 'tour', () => 'Guide arrows ' + (S.guide ? 'on' : 'off'), () => { S.guide = !S.guide; LS.setItem(LS_GUIDE, S.guide ? '1' : '0'); }],
   ['leave', 'menu', () => S.phase === 'run' || S.phase === 'hunt' ? (now() < leaveArm ? 'Leave? Press again' : 'Leave module') : 'Main menu', () => { if (S.phase === 'run' || S.phase === 'hunt') { if (now() < leaveArm) { leaveArm = 0; leaveModule(); ringClose(); } else { leaveArm = now() + 3; setTimeout(drawRing, 3100); } } else { menu(); ringClose(); } }],
   ['close', 'skip', () => 'Close', () => ringClose()]
 ];
 RING_ITEMS.forEach(([k, icon, lab, fn], i) => {
   const ct = canvasTex(256, 256), m = new THREE.Mesh(new THREE.PlaneGeometry(.085, .085), new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, alphaTest: .5 }));
-  const a = i / 6 * Math.PI * 2 + Math.PI / 2; if (k === 'close') m.position.set(0, 0, 0); else m.position.set(Math.cos(a) * .125, Math.sin(a) * .125, 0);
+  const a = i / (RING_ITEMS.length - 1) * Math.PI * 2 + Math.PI / 2; if (k === 'close') m.position.set(0, 0, 0); else m.position.set(Math.cos(a) * .125, Math.sin(a) * .125, 0);
   RING.g.add(m); reg(m, 'ring:' + k, lab()); RING.btn.push({ k, icon, lab, fn, ct, m });
 });
 function drawRing() {
@@ -2059,10 +2221,10 @@ function updatePoke() {
   const surf = []; if (isVisible(panel)) surf.push([panel, 'panel']); if (isVisible(wrist)) surf.push([wrist, 'wrist']);
   if (RING.open) for (const b of RING.btn) surf.push([b.m, 'ring:' + b.k]);
   for (const d of Object.values(DEV)) if (isVisible(d.mesh)) surf.push([d.mesh, d.id]);
-  const dots = [...INSP.map(q => TR_[q.id]), ...HUNT.map(q => q.m)].filter(m => isVisible(m));
+  const dots = [...INSP.map(q => TR_[q.id]), ...HUNT.map(q => q.m), CAL.button].filter(m => isVisible(m));
   ctrls.forEach((c, ci) => {
     const H = HANDS[ci]; if (!H.live) return; const tip = H.tipW;
-    for (const m of dots) { const id = m.userData.iid, near = tip.distanceTo(m.getWorldPosition(new THREE.Vector3())) < (id.startsWith('w_') ? .2 : .1), key = ci + 'dot' + id; if (near && !POKE.st.get(key) && !S.sub) { buzz(.35, 25); onInteract(id, c); } POKE.st.set(key, near); }   /* touch a yellow dot */
+    for (const m of dots) { const id = m.userData.iid, near = tip.distanceTo(m.getWorldPosition(new THREE.Vector3())) < (id.startsWith('w_') ? .2 : id === 'cal_button' ? .07 : .1), key = ci + 'dot' + id; if (near && !POKE.st.get(key) && !S.sub) { buzz(.35, 25); onInteract(id, c); } POKE.st.set(key, near); }   /* touch a yellow dot */
     for (const [m, id] of surf) {
       if (m.parent === c || (m.parent && m.parent.parent === c)) continue;   /* not the thing this hand is holding */
       const l = m.worldToLocal(tip.clone()), gp = m.geometry.parameters, key = ci + id, st = POKE.st.get(key) || { z: 99, down: false }; POKE.st.set(key, st);
@@ -2105,6 +2267,7 @@ function tick(dt) {
   document.body.classList.toggle('driving', F.onboard);
   if (F.onboard) { driveTruck(dt); seatRig(); } else walk(dt);
   if (AMB.on) updateAmbience(dt);
+  updateComfort(dt);
   updateHover(); updateGuide(t);
   const st = cur();
   if (S.phase === 'run' && st && st.type === 'drive' && st.check()) { good(); st.onDone && st.onDone(); next(); }
@@ -2136,13 +2299,13 @@ function showRecords() {
   const recs = JSON.parse(LS.getItem(LS_REC) || '[]'), ideas = JSON.parse(LS.getItem(LS_IDEA) || '[]');
   modal(`<h2>Training records</h2><p>${recs.length} runs on this device.</p>
   <table><tr><th>Date</th><th>Trainee</th><th>Module</th><th>Time</th><th>Mistakes</th><th>Safety</th><th>Score</th><th>Result</th><th></th></tr>
-  ${recs.map((r, i) => [r, i]).slice(-30).reverse().map(([r, i]) => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}</td><td>${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')}</td><td>${r.mistakes}</td><td>${r.safety}</td><td>${r.score}</td><td>${r.pass}</td><td>${r.report ? `<button class="rpBtn" data-i="${i}">Report</button>` : ''}</td></tr>`).join('')}</table>
+  ${recs.map((r, i) => [r, i]).slice(-30).reverse().map(([r, i]) => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}${r.mode ? ' <small>(' + esc(r.mode) + ')</small>' : ''}</td><td>${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')}</td><td>${r.mistakes}</td><td>${r.safety}</td><td>${r.score}</td><td>${r.pass}</td><td>${r.report ? `<button class="rpBtn" data-i="${i}">Report</button>` : ''}</td></tr>`).join('')}</table>
   <button id="exR">Export records (CSV)</button>
   <h2 style="margin-top:14px">Kaizen ideas</h2><p>${ideas.length} ideas.</p>
   <table><tr><th>Date</th><th>Trainee</th><th>Module</th><th>Waste</th><th>Note</th></tr>${ideas.slice(-20).reverse().map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.module)}</td><td>${esc(r.waste)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>
   <button id="exI">Export ideas (CSV)</button><button id="clr" style="background:#C00000;color:#fff">Clear this device</button><button id="cls">Close</button>`);
   document.querySelectorAll('.rpBtn').forEach(b => b.onclick = () => { showReport(recs[+b.dataset.i].report); $('#rpClose').onclick = showRecords; });
-  $('#exR').onclick = () => download('arden-trainer-records.csv', csv(recs, ['date', 'name', 'module', 'secs', 'mistakes', 'safety', 'score', 'pass', 'improve', 'strengths', 'notes']));
+  $('#exR').onclick = () => download('arden-trainer-records.csv', csv(recs, ['date', 'name', 'module', 'mode', 'secs', 'mistakes', 'safety', 'score', 'pass', 'improve', 'strengths', 'notes']));
   $('#exI').onclick = () => download('arden-trainer-ideas.csv', csv(ideas, ['date', 'name', 'module', 'waste', 'note']));
   $('#clr').onclick = () => ask('Delete all records and ideas on this device?', 'Delete', () => { LS.removeItem(LS_REC); LS.removeItem(LS_IDEA); showRecords(); }, showRecords);
   $('#cls').onclick = closeModal;
@@ -2183,7 +2346,7 @@ if (!fullName(trainee()) && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

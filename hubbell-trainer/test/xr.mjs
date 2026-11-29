@@ -184,6 +184,17 @@ const r8 = await page.evaluate(async () => {
   return out;
 });
 console.log('board distance, inspection', JSON.stringify(r8, null, 1));
+const r9 = await page.evaluate(async () => {
+  const T = window.TR, d = window.__dev, wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+  T.startModule('calib'); await wait(300); out.firstInVR = T.panelState().title;
+  const y0 = T.rig.position.y; T.panelState().btns[1].fn(); await wait(200); out.seatedRaisesView = +(T.rig.position.y - y0).toFixed(2);
+  out.next = T.panelState().title;
+  T.rig.position.x += .05; await wait(60); T.rig.position.x += .05; await wait(60); T.rig.position.x += .05; await wait(120); out.vignetteWhileMoving = +T.vignette.material.opacity.toFixed(2);
+  await wait(1500); out.vignetteAtRest = +T.vignette.material.opacity.toFixed(2);
+  T.setBusy && T.COMFORT && (T.COMFORT.seatY = 0); localStorage.removeItem('arden.trainer.seatY'); T.menu();
+  return out;
+});
+console.log('VR start routine', JSON.stringify(r9));
 await page.evaluate(async () => { const T = window.TR, d = window.__dev, w = ms => new Promise(r => setTimeout(r, ms)); T.inspAnswer(T.INSP.find(q => q.id === 'insp_tires'), T.F.defect === 'insp_tires'); const dot = T.TR_.insp_forks.getWorldPosition(new T.THREE.Vector3()); T.placePlayer(dot.x - 1.2, dot.z + 2.2, -.5); d.position.set(0, 1.6, 0); d.quaternion.set(0, .2, 0, .98); d.controllers.right.position.set(.25, 1.1, -.3); d.controllers.left.position.set(-.25, .9, -.2); await w(300); T.placePanelVR(true); await w(600); });
 await page.screenshot({ path: 'xr7.png' });
 await page.evaluate(async () => { const T = window.TR, d = window.__dev; T.startModule('pick'); d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); d.controllers.left.position.set(-.12, 1.25, -.38); d.controllers.right.position.set(.22, 1.2, -.3); await new Promise(r => setTimeout(r, 400)); T.ringOpen(); await new Promise(r => setTimeout(r, 400)); });

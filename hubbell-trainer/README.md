@@ -147,6 +147,18 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 - Where it shows: "Full report" on the results panel (on PC and phone as a page with Print / save as PDF; in the headset as pages on the board). Every run in Records has a Report button. The records CSV has "improve" and "strengths" columns.
 - `test/report.mjs` runs a pack module with four deliberate mistakes and a clean induction run, checks the report, the Records copy and the full-name check, and prints the report to PDF.
 
+## Start routine, controls check and guides (2026-11-29)
+- **First run:** sign-in, full name, the tour, then the **controls check** (also on the menu any time, marked "start here" until done). It is a short hands-on calibration, not scored or recorded; each step waits for the real action, with wording for the headset, PC or touch: standing or seated (headset only; seated raises the view 45 cm), look at a light, walk into a ring, turn around, point and select a target, touch a button, pick up a box and set it on a pallet, take a scanner, scan a barcode, type 1 2 3 and F8 on a keypad, look at your wrist (headset only). It is in the open end of the main aisle, by the East Warehouse Storage.
+- **Before every module, a briefing card:** the goal, what you will do, the step count, how it is scored and the floor target, then **Practice** (with guides) or **Check-off** (no guides). Reports and Records show which it was; the CSV has a "mode" column.
+- **Guides in practice:** the yellow arrow, a pulsing halo at the foot of the target, a light beam over far targets, chevrons on the floor flowing toward it, an arrow at the edge of the view when it is off-screen, a soft two-note ping from where it is (every 4.5 s when it is more than 3 m away), and a green burst when a step is done. None of it shows in a check-off.
+- **Each new step is noticeable:** the panel slides in with a yellow pulse, a two-note chime plays, a banner ("Step 5 of 28 · Scan the tote") drops in at the top, and in the headset the board pops and its edge glows, with a light buzz.
+- **Comfort (headset):** the edges of the view darken while you move with the stick or turn (on by default; the ring menu turns it off), and the seated option.
+- Fix found while testing: the scanners were about 5 cm wide and hard to point at; each now has a larger invisible area to select.
+- `test/calib.mjs` walks the controls check with real mouse and keyboard input, then checks the briefing, practice and check-off guides, the banner and the off-screen arrow. `test/xr.mjs` checks the seated choice and the vignette.
+
+## AR on the Quest 3 (question, 2026-11-29; not built)
+See the answer in the chat: passthrough AR is possible in the Quest browser (WebXR immersive-ar, hit tests, the room's planes and mesh, anchors), so instructions can be laid over a real bench. Reading the real world through the cameras (real barcodes, real totes) is not generally available to web pages and needs checking on the headset; a native app has Meta's camera API. Headsets should not be worn where forklifts run.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
