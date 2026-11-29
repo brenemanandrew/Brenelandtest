@@ -40,7 +40,7 @@ namespace Brene
                 relayUrl = new JSONStorableString("Relay address", "http://127.0.0.1:8767", (string s) => link.Url = s.TrimEnd('/'));
                 RegisterString(relayUrl); CreateTextField(relayUrl).height = 60; link.Url = relayUrl.val;
                 showUi = Bool("Show Brene panels", true, v => { if (canvasGo != null) canvasGo.SetActive(v); });
-                uiSize = new JSONStorableFloat("Panel size", 1.25f, (float v) => { if (scaler != null) scaler.scaleFactor = v; if (radialScaler != null) radialScaler.scaleFactor = v; if (coach != null) coach.Scale(v); }, 0.6f, 3f);
+                uiSize = new JSONStorableFloat("Panel size", 0.875f, (float v) => { if (scaler != null) scaler.scaleFactor = v; if (radialScaler != null) radialScaler.scaleFactor = v; if (coach != null) coach.Scale(v); }, 0.4f, 3f);
                 RegisterFloat(uiSize); CreateSlider(uiSize);
                 menuKey = new JSONStorableStringChooser("Menu key", new List<string> { "BackQuote", "Tab", "Q", "F1", "Mouse4" }, "BackQuote", "Radial menu key (hold)");
                 RegisterStringChooser(menuKey); CreatePopup(menuKey);
@@ -109,8 +109,8 @@ namespace Brene
             Add("hands", "Hands", () => handsOn.val = !handsOn.val, () => handsOn.val);
             Add("edit", "Edit layout", () => SetEdit(!BreneEdit.On), () => BreneEdit.On);
             Add("theme", "Theme", NextTheme, null);
-            Add("bigger", "Bigger", () => uiSize.val = Mathf.Min(3f, uiSize.val + 0.15f), null);
-            Add("smaller", "Smaller", () => uiSize.val = Mathf.Max(0.6f, uiSize.val - 0.15f), null);
+            Add("bigger", "Bigger", () => uiSize.val = Mathf.Min(3f, uiSize.val + 0.1f), null);
+            Add("smaller", "Smaller", () => uiSize.val = Mathf.Max(0.4f, uiSize.val - 0.1f), null);
             Add("savelayout", "Save layout", SaveLayout, null);
             Add("panels", "Show all", ShowAll, null);
             Add("tools", "Tools", ToggleTools, () => AnyTool());
@@ -329,7 +329,7 @@ namespace Brene
         {
             try
             {
-                var j = new JSONClass(); j["v"].AsInt = 2; j["theme"] = Theme.Name; j["menuX"].AsFloat = menuMove.x; j["menuY"].AsFloat = menuMove.y; j["menuZ"].AsFloat = menuMove.z; j["menuSize"].AsFloat = menuSize; j["tourOff"].AsBool = tourOff; j["homeOff"].AsBool = homeOff; j["size"].AsFloat = uiSize.val;
+                var j = new JSONClass(); j["v"].AsInt = 3; j["theme"] = Theme.Name; j["menuX"].AsFloat = menuMove.x; j["menuY"].AsFloat = menuMove.y; j["menuZ"].AsFloat = menuMove.z; j["menuSize"].AsFloat = menuSize; j["tourOff"].AsBool = tourOff; j["homeOff"].AsBool = homeOff; j["size"].AsFloat = uiSize.val;
                 var ps = new JSONClass();
                 foreach (var p in Panel.All)
                 {
@@ -361,18 +361,19 @@ namespace Brene
                 var j = SuperController.singleton.LoadJSON(FILE);
                 if (j == null) return;
                 if (j["theme"] != null && Array.IndexOf(Theme.Names, j["theme"].Value) >= 0) { Theme.Name = j["theme"].Value; Theme.ApplyAll(canvasGo.transform); }
-                if (j["size"] != null) uiSize.val = Mathf.Clamp(j["size"].AsFloat, 0.6f, 3f);
+                if (j["size"] != null) uiSize.val = Mathf.Clamp(j["size"].AsFloat * (j["v"].AsInt < 3 ? 0.7f : 1f), 0.4f, 3f);   // v3 (29 Nov): everything 70% of its old size
                 tourOff = j["tourOff"].AsBool; homeOff = j["homeOff"].AsBool;   // (the old "tutorialSeen" is no longer read: Welcome opens at every start until ticked off)
                 if (j["menuSize"] != null) { menuMove = new Vector3(j["menuX"].AsFloat, j["menuY"].AsFloat, j["menuZ"].AsFloat); menuSize = Mathf.Clamp(j["menuSize"].AsFloat, 0.4f, 2.5f); }
                 var ps = j["panels"];
+                float k = j["v"].AsInt < 3 ? 1f / 0.7f : 1f;   // older layouts: panels keep their place on screen while they shrink
                 foreach (var p in Panel.All)
                 {
                     var o = ps[p.Id]; if (o == null || o["x"] == null) continue;
-                    p.Root.anchoredPosition = new Vector2(o["x"].AsFloat, o["y"].AsFloat);
+                    p.Root.anchoredPosition = new Vector2(o["x"].AsFloat * k, o["y"].AsFloat * k);
                     p.Root.sizeDelta = new Vector2(Mathf.Max(180, o["w"].AsFloat), Mathf.Max(110, o["h"].AsFloat));
                     if (j["v"].AsInt >= 2 && (p.Kind == "tool" || p.Kind == "chat")) p.Root.gameObject.SetActive(!o["hidden"].AsBool);   // older layouts: the calm defaults instead
                     // shrunk to a chip: the dock, tool panels and the Phone come back as chips (windows open only when asked: the calm start)
-                    if (o["shrunk"].AsBool && (p.Kind == "tool" || p.Kind == "chat" || p.Kind == "dock")) p.ShrinkAt(new Vector2(o["cx"].AsFloat, o["cy"].AsFloat));
+                    if (o["shrunk"].AsBool && (p.Kind == "tool" || p.Kind == "chat" || p.Kind == "dock")) p.ShrinkAt(new Vector2(o["cx"].AsFloat * k, o["cy"].AsFloat * k));
                 }
                 // buttons: put each where it was saved, in order (an action not in the file stays where it was built)
                 foreach (var p in Panel.All)
@@ -411,7 +412,7 @@ namespace Brene
         {
             if (vr) LeaveVR();   // rebuilt on the monitor; TickVR moves it back onto the board within a second
             if (FileManagerSecure.FileExists(FILE)) FileManagerSecure.DeleteFile(FILE);
-            Theme.Name = "Night"; uiSize.val = 1.25f;
+            Theme.Name = "Night"; uiSize.val = 0.875f;
             Panel.All.Clear(); foreach (var a in new List<Act>(acts.Values)) a.btn = null; if (radial != null) radial.Close();
             if (canvasGo != null) Destroy(canvasGo);
             BuildCanvas(); canvasGo.SetActive(showUi.val);
