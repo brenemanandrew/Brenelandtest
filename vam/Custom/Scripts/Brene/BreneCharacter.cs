@@ -326,9 +326,9 @@ namespace Brene
             host.StartCoroutine(link.Json("GET", "/lib/items?limit=60&kind=" + kind + "&q=" + UnityWebRequest.EscapeURL(q ?? ""), null, 10, (JSONNode j, string e) =>
             {
                 if (myBuild != build || grid == null) return;   // the list was redrawn while the relay was answering
-                if (j == null || e != null) { note.text = "Start the Brene relay (start-brene.bat) and set your VaM folder in the Library page."; return; }
+                if (j == null || e != null) { note.text = link.Connected ? "The relay could not list these: " + e : "Brene can't reach the relay. Check brenebase PC tab (Brene relay: on) and VaM's Allow Plugins Network Access."; return; }
                 var items = j["items"].AsArray; int total = j["total"].AsInt;
-                if (items == null || items.Count == 0) { note.text = j["vam"].Value == "" ? "Set your VaM folder in the Library page first (127.0.0.1:8767/library)." : q != "" ? "Nothing matches \"" + q + "\". Clear the search to see them all." : "None found"; return; }
+                if (items == null || items.Count == 0) { note.text = j["vam"].Value == "" ? "The relay is still finding your VaM folder. Wait a few seconds and tap this step again." : q != "" ? "Nothing matches \"" + q + "\". Clear the search to see them all." : "None found"; return; }
                 note.text = total + " found" + (total > items.Count ? " (first " + items.Count + "; search to narrow)" : "") + ". Tap one to put it on " + (person != null ? person.uid : "the person") + ".";
                 var tiles = new List<RawImage>(); var thumbs = new List<string>();
                 for (int i = 0; i < items.Count; i++)

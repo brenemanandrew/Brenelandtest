@@ -79,7 +79,7 @@ namespace Brene
             StartCoroutine(link.Json("GET", "/lib/items?limit=48&kind=" + kind, null, 10, (JSONNode j, string e) =>
             {
                 if (grid == null) return;   // the step was redrawn while the relay was answering
-                if (j == null || e != null) { note("Start the Brene relay and set your VaM folder in the Library page to see your saved ones here."); return; }
+                if (j == null || e != null) { note(link.Connected ? "The relay could not list them yet. Try again in a few seconds." : "Brene can't reach the relay. Check the brenebase PC tab (Brene relay: on)."); return; }
                 var items = j["items"].AsArray;
                 if (items == null || items.Count == 0) { note("None found in your VaM folder."); return; }
                 var tiles = new List<RawImage>(); var thumbs = new List<string>();

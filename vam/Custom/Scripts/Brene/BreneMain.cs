@@ -440,6 +440,7 @@ namespace Brene
             if (radial != null) radial.Tick(Typing() ? KeyCode.None : MenuKey());
             TickGuides();
             TickVR();
+            TickVamFolder();
             if (saveAt > 0 && Time.realtimeSinceStartup > saveAt) { saveAt = -1; SaveLayout(); }
             if (Time.realtimeSinceStartup > nextPeople) { nextPeople = Time.realtimeSinceStartup + 2f; RefreshPeople(); Refresh(); ForgetGoneBodies(); }
             // the window or the panel size changed: nothing may be left outside it
@@ -462,6 +463,24 @@ namespace Brene
                 status.text = s;
             }
         }
+        // the relay's library needs the VaM folder. Brene knows it (it runs inside VaM), so it tells the relay once the relay
+        // answers, unless a folder is already set there. Then Skin, Hair, Clothes and Looks fill without visiting the Library page.
+        bool folderChecked; float folderNext;
+        void TickVamFolder()
+        {
+            if (folderChecked || !link.Connected || Time.realtimeSinceStartup < folderNext) return;
+            folderNext = Time.realtimeSinceStartup + 10f;
+            StartCoroutine(link.Json("GET", "/lib/state", null, 5, (JSONNode j, string e) =>
+            {
+                if (j == null || e != null) return;
+                folderChecked = true;
+                if (j["folder"].Value != "") return;
+                var data = (Application.dataPath ?? "").Replace('\\', '/'); int cut = data.LastIndexOf('/'); if (cut <= 0) return;
+                var body = new JSONClass(); body["folder"] = data.Substring(0, cut);   // VaM_Data's parent: the VaM folder
+                StartCoroutine(link.Json("POST", "/lib/folder", body, 5, (JSONNode r, string e2) => { if (e2 != null) Report("Brene: could not tell the relay where VaM is: " + e2); }));
+            }));
+        }
+
         // the wider view for "Fit VaM menu": VaM's own field of view is the base; ours is added on top each frame
         void FitMenu()
         {

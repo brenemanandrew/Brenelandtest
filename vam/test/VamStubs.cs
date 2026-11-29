@@ -62,6 +62,7 @@ namespace UnityEngine
     public static class Debug { public static void Log(object o) { } public static void LogError(object o) { } }
     public static class Time { public static float realtimeSinceStartup, deltaTime; }
     public static class Input { public static bool GetKey(KeyCode k) { return false; } public static bool GetKeyDown(KeyCode k) { return false; } public static bool GetKeyUp(KeyCode k) { return false; } public static bool GetMouseButtonDown(int b) { return false; } public static Vector3 mousePosition; }
+    public static class Application { public static string dataPath; }
     public static class Resources { public static T GetBuiltinResource<T>(string n) where T : Object { return null; } }
     public class Font : Object { }
     public enum AudioType { WAV }
