@@ -44,7 +44,7 @@ namespace Brene
             homeMain = Ui.Rect("Main", col); Ui.Fill(homeMain, 60, 210, 60, 150);
             Pill(homeMain, 0, "Hub", "Download scenes, looks and more", OpenHub);
             Pill(homeMain, 1, "Scene Select", "Open a saved scene", OpenScenes);
-            Pill(homeMain, 2, "Creator", "Make or change a character", () => { CloseHome(false); chr.Open(null); });
+            Pill(homeMain, 2, "Creator", "Make or change a character", OpenCreator);
             homeSettings = Ui.Rect("Settings", col); Ui.Fill(homeSettings, 60, 210, 60, 150);
             Pill(homeSettings, 0, "VaM settings", "VaM's own preferences", OpenVamSettings);
             Pill(homeSettings, 1, "Look and layout", "Theme, size, move panels", () => { CloseHome(false); pLayout.Root.gameObject.SetActive(true); pLayout.Root.SetAsLastSibling(); });
@@ -52,13 +52,22 @@ namespace Brene
             homeSettings.gameObject.SetActive(false);
 
             // Settings as a link under the pills (Back when the settings page is showing)
-            var sr = Ui.Rect("SettingsLink", col); sr.anchorMin = sr.anchorMax = new Vector2(0.5f, 0); sr.pivot = new Vector2(0.5f, 0); sr.sizeDelta = new Vector2(260, 56); sr.anchoredPosition = new Vector2(0, 86);
+            var sr = Ui.Rect("SettingsLink", col); sr.anchorMin = sr.anchorMax = new Vector2(0.5f, 0); sr.pivot = new Vector2(0.5f, 0); sr.sizeDelta = new Vector2(240, 56); sr.anchoredPosition = new Vector2(130, 86);
             var sl = Ui.Label(sr, "Settings", 30, Role.Text, TextAnchor.MiddleCenter);
             var ur = Ui.Rect("Underline", sr); ur.anchorMin = new Vector2(0.18f, 0); ur.anchorMax = new Vector2(0.82f, 0); ur.pivot = new Vector2(0.5f, 0); ur.sizeDelta = new Vector2(0, 3); ur.anchoredPosition = new Vector2(0, 6);
             Ui.Box(ur, Role.Dim);
             var sh = sr.gameObject.AddComponent<Image>(); sh.color = new Color(0, 0, 0, 0);   // the whole link takes the click
             var sb = sr.gameObject.AddComponent<Button>(); sb.targetGraphic = sh; sr.gameObject.AddComponent<BreneHover>();
             sb.onClick.AddListener(() => { bool s = !homeSettings.gameObject.activeSelf; homeSettings.gameObject.SetActive(s); homeMain.gameObject.SetActive(!s); sl.text = s ? "Back" : "Settings"; homeNote.text = ""; });
+
+            // Tutorials, beside Settings: the Help list (Welcome, Build Wizra, Scene, Glasses, Headset, Library, Layout)
+            var tr2 = Ui.Rect("TutorialsLink", col); tr2.anchorMin = tr2.anchorMax = new Vector2(0.5f, 0); tr2.pivot = new Vector2(0.5f, 0); tr2.sizeDelta = new Vector2(240, 56); tr2.anchoredPosition = new Vector2(-130, 86);
+            Ui.Label(tr2, "Tutorials", 30, Role.Text, TextAnchor.MiddleCenter);
+            var tu = Ui.Rect("Underline", tr2); tu.anchorMin = new Vector2(0.18f, 0); tu.anchorMax = new Vector2(0.82f, 0); tu.pivot = new Vector2(0.5f, 0); tu.sizeDelta = new Vector2(0, 3); tu.anchoredPosition = new Vector2(0, 6);
+            Ui.Box(tu, Role.Dim);
+            var th = tr2.gameObject.AddComponent<Image>(); th.color = new Color(0, 0, 0, 0);
+            var tb = tr2.gameObject.AddComponent<Button>(); tb.targetGraphic = th; tr2.gameObject.AddComponent<BreneHover>();
+            tb.onClick.AddListener(() => { CloseHome(false); OpenHelp(); });
 
             // a note line (when VaM's own button could not be found) and the "Show at start" tick
             var nr = Ui.Rect("Note", col); nr.anchorMin = new Vector2(0, 0); nr.anchorMax = new Vector2(1, 0); nr.pivot = new Vector2(0.5f, 0); nr.sizeDelta = new Vector2(-40, 34); nr.anchoredPosition = new Vector2(0, 50);
@@ -96,6 +105,13 @@ namespace Brene
             if (col != null) { float k = Mathf.Min(1f, Mathf.Min((bs.y - 40f) / 780f, (bs.x - 40f) / 620f)); col.localScale = new Vector3(k, k, 1f); }
             homeRt.gameObject.SetActive(true); homeRt.SetAsLastSibling();
             Refresh();
+        }
+        // Creator: with the tours on, the Build Wizra tutorial walks through it; else straight into the Character flow
+        void OpenCreator()
+        {
+            CloseHome(false);
+            Lesson wiz = null; foreach (var l in lessons) if (l.Name == "Build Wizra") wiz = l;
+            if (!tourOff && wiz != null && coach != null && !coach.Running) coach.Start(wiz); else chr.Open(null);
         }
         // toScene: closed with x (straight to the scene). At start, that is when the Welcome tour gets its turn.
         void CloseHome(bool toScene)

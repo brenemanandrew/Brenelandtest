@@ -163,7 +163,25 @@ namespace Brene
                 var bt = Ui.Button(grid, atom.uid, () => { if (atom == null) { Show("Who"); return; } person = atom; if (atom.mainController != null) SuperController.singleton.SelectController(atom.mainController); Show("Start"); });
                 Ui.SetOn(bt, atom == person);
             }
-            note.text = n == 0 ? "There is no person in this scene. Add one in VaM (Add Atom > People)." : "Tap one to start.";
+            // a new person: VaM adds them, then the flow moves on to them by itself
+            Ui.SetOn(Ui.Button(grid, "+ New person", () => host.StartCoroutine(NewPerson())), true);
+            note.text = n == 0 ? "No one in the scene yet: tap + New person to make one." : "Tap someone to change them, or + New person.";
+        }
+        System.Collections.IEnumerator NewPerson()
+        {
+            var before = new List<Atom>(); foreach (var a in SuperController.singleton.GetAtoms()) if (a != null && a.type == "Person") before.Add(a);
+            note.text = "Adding a person...";
+            bool asked = true;
+            try { SuperController.singleton.StartCoroutine("AddAtomByType", "Person"); } catch (Exception) { asked = false; }
+            float until = Time.realtimeSinceStartup + 6f; Atom made = null;
+            while (asked && made == null && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                foreach (var a in SuperController.singleton.GetAtoms()) if (a != null && a.type == "Person" && !before.Contains(a)) { made = a; break; }
+            }
+            if (made == null) { Show("Who"); note.text = "VaM did not add a person. Use VaM's menu: Add Atom > People > Person, then come back here."; yield break; }
+            person = made; if (made.mainController != null) SuperController.singleton.SelectController(made.mainController);
+            Show("Start");
         }
 
         // step 9: save
