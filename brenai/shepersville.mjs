@@ -273,7 +273,7 @@ function end(S) {
   let e;
   if (S.book.missed >= 2 || !fin) e = E('dropped', 'Dropped', 'Margo drops you. The book stays in the drawer, and the cabin goes back on the rental site.');
   else if (f.always_yes) e = E('forever', 'Forever Reader', 'You said yes to "always". The book is a hit. You never do find out where your car keys went.');
-  else if (st >= 5 && f.always_no) e = E('fan', 'Number One Fan', 'Snowed in, in August. The door locks from the outside, "so you can focus". She brings soup and reads every page as you write it.');
+  else if (st >= 5 && f.always_no) e = E('season', 'Closed for the Season', 'Nobody locks a door. She just quietly takes over: your phone, Margo\'s emails, the lease on the cabin, a town that thinks the two of you are engaged. By the time you notice, there is nowhere left that expects you back.');
   else if (st >= 5) e = E('final', 'The Final Chapter', 'A fire at Casa Belinda. An accident on Zoe\'s delivery route. A storm, the cabin, and Wizra in the doorway with the last page.');
   else if (f.ghost && (f.sweet || f.pretended || st >= 3)) e = E('ghost', 'Ghostwriter', 'Book 3 is a hit, and she wrote most of it. In the last line you realise she has been writing you, too.');
   else if (f.burned) e = E('burned', 'Burned Bridges', 'Everyone knows. The book is finished, and you eat Peak Pizza alone. Zoe still burns it.');
