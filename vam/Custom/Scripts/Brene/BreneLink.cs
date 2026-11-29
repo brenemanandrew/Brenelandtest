@@ -94,7 +94,7 @@ namespace Brene
         // where the relay may be: this computer first, then Andrew's PC by its Tailscale name (VaM on another computer).
         // "Relay address" set to "auto" (or the old default) tries these in turn until one answers; any other address is used alone.
         public const string AUTO = "auto";
-        static readonly string[] AUTO_LIST = new string[] { "http://127.0.0.1:8767", "http://andrews-pc:8767", "http://100.64.228.99:8767" };   // the last: andrews-pc by its Tailscale address, in case the name does not resolve inside VaM
+        static readonly string[] AUTO_LIST = new string[] { "http://127.0.0.1:8767", "http://andrews-pc:8768", "http://100.64.228.99:8768", "http://andrews-pc:8767", "http://100.64.228.99:8767" };   // 8768: Tailscale serve on andrews-pc (no firewall change needed)   // the last: andrews-pc by its Tailscale address, in case the name does not resolve inside VaM
         readonly List<string> where = new List<string>(); int whereAt, fails;
         readonly Dictionary<string, string> whyNot = new Dictionary<string, string>();   // the last error from each address tried
         // every address tried and what each said, for the panels: "127.0.0.1:8767: refused  |  andrews-pc:8767: ..."
