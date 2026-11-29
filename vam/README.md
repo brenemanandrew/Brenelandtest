@@ -1,5 +1,7 @@
 # Brene for Virt-a-Mate
 
+> **VaM on another computer (Tailscale, 29 Nov):** the PC agent starts the relay with `--tailnet`, so Andrew's own Tailscale devices can reach it (no key; anything else is refused). Brene's "Relay address" defaults to `auto`: it tries `http://127.0.0.1:8767`, then the PC by its Tailscale name `http://andrews-pc:8767`. Put a different address in that field to use it alone. A relay on another computer cannot read this computer's VaM folder, so the Library tiles (skins, hair, clothes, looks) only fill when the relay runs beside VaM.
+
 > **The relay now lives in Brenebase** (repo brenemanandrew/Brenebase, folder `pc/brene-relay`, Margo's pictures in `pc/story`, tests in `pc/brene-relay/test`). Brenebase's PC agent downloads it, starts it at login, restarts it after updates and shows it on the PC tab ("Brene relay (VaM)"). This repo keeps the VaM plugin (`Custom/Scripts/Brene`), its compile check (`test/compile.sh`) and the specs. Paths below that start with `relay/` or `story/` refer to that Brenebase folder.
 
 

@@ -37,8 +37,8 @@ namespace Brene
             try
             {
                 link = new Link(); vit = new Viture(link);
-                relayUrl = new JSONStorableString("Relay address", "http://127.0.0.1:8767", (string s) => link.Url = s.TrimEnd('/'));
-                RegisterString(relayUrl); CreateTextField(relayUrl).height = 60; link.Url = relayUrl.val;
+                relayUrl = new JSONStorableString("Relay address", Link.AUTO, (string s) => link.SetAddress(s));   // auto: this computer, then the PC over Tailscale
+                RegisterString(relayUrl); CreateTextField(relayUrl).height = 60; link.SetAddress(relayUrl.val);
                 showUi = Bool("Show Brene panels", true, v => { if (canvasGo != null) canvasGo.SetActive(v); });
                 uiSize = new JSONStorableFloat("Panel size", 0.875f, (float v) => { if (scaler != null) scaler.scaleFactor = v; if (radialScaler != null) radialScaler.scaleFactor = v; if (coach != null) coach.Scale(v); }, 0.4f, 3f);
                 RegisterFloat(uiSize); CreateSlider(uiSize);
@@ -469,6 +469,7 @@ namespace Brene
         void TickVamFolder()
         {
             if (folderChecked || !link.Connected || Time.realtimeSinceStartup < folderNext) return;
+            if (!link.Url.Contains("127.0.0.1")) { folderChecked = true; return; }   // a relay on another computer cannot read this VaM folder
             folderNext = Time.realtimeSinceStartup + 10f;
             StartCoroutine(link.Json("GET", "/lib/state", null, 5, (JSONNode j, string e) =>
             {
@@ -477,7 +478,7 @@ namespace Brene
                 if (j["folder"].Value != "") return;
                 var data = (Application.dataPath ?? "").Replace('\\', '/'); int cut = data.LastIndexOf('/'); if (cut <= 0) return;
                 var body = new JSONClass(); body["folder"] = data.Substring(0, cut);   // VaM_Data's parent: the VaM folder
-                StartCoroutine(link.Json("POST", "/lib/folder", body, 5, (JSONNode r, string e2) => { if (e2 != null) Report("Brene: could not tell the relay where VaM is: " + e2); }));
+                StartCoroutine(link.Json("POST", "/lib/folder", body, 5, (JSONNode r, string e2) => { if (e2 != null) UnityEngine.Debug.Log("Brene: could not tell the relay where VaM is: " + e2); }));
             }));
         }
 

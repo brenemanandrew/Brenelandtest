@@ -91,6 +91,25 @@ namespace Brene
     public class Link
     {
         public string Url = "http://127.0.0.1:8767";
+        // where the relay may be: this computer first, then Andrew's PC by its Tailscale name (VaM on another computer).
+        // "Relay address" set to "auto" (or the old default) tries these in turn until one answers; any other address is used alone.
+        public const string AUTO = "auto";
+        static readonly string[] AUTO_LIST = new string[] { "http://127.0.0.1:8767", "http://andrews-pc:8767" };
+        readonly List<string> where = new List<string>(); int whereAt, fails;
+        public void SetAddress(string s)
+        {
+            s = (s ?? "").Trim(); where.Clear(); whereAt = 0; fails = 0;
+            if (s == "" || s == AUTO || s == "http://127.0.0.1:8767") where.AddRange(AUTO_LIST);
+            else foreach (var part in s.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)) where.Add(part.TrimEnd('/'));
+            Url = where[0];
+        }
+        // the poll failed: after two misses with no answer yet, try the next place
+        void Missed()
+        {
+            fails++; if (where.Count < 2 || fails < 2 || Time.realtimeSinceStartup - lastOk < 10f) return;
+            fails = 0; whereAt = (whereAt + 1) % where.Count; Url = where[whereAt];
+            UnityEngine.Debug.Log("Brene: trying the relay at " + Url);
+        }
         public bool Connected;          // the relay answered lately
         public bool Glasses;            // the relay has head pose from the glasses
         public float Yaw, Pitch, Roll;  // degrees: yaw + = head turned left, pitch + = up, roll + = tilted to the right
@@ -130,7 +149,8 @@ namespace Brene
                 if (req.isNetworkError || req.isHttpError)
                 {
                     Error = "The Brene relay is not answering on " + Url + " (" + req.error + ")";
-                    if (pollLogged++ < 3 || Connected) UnityEngine.Debug.Log("Brene: relay poll failed: " + Url + "/state: " + req.error + (req.isHttpError ? " (HTTP " + req.responseCode + ")" : ""));
+                    Missed();
+                    if (pollLogged++ < 6 || Connected) UnityEngine.Debug.Log("Brene: relay poll failed: " + Url + "/state: " + req.error + (req.isHttpError ? " (HTTP " + req.responseCode + ")" : ""));
                     if (Time.realtimeSinceStartup - lastOk > 2f) { Connected = false; Glasses = false; Hands.Clear(); }
                     req.Dispose(); until = Time.realtimeSinceStartup + 1f; while (Time.realtimeSinceStartup < until) yield return null; continue;
                 }
@@ -138,7 +158,7 @@ namespace Brene
                 {
                     var j = JSON.Parse(req.downloadHandler.text);
                     if (j == null) Error = "The relay sent an answer Brene could not read";
-                    else { if (!Connected) UnityEngine.Debug.Log("Brene: relay connected at " + Url); Read(j); lastOk = Time.realtimeSinceStartup; Connected = true; Error = ""; }
+                    else { if (!Connected) UnityEngine.Debug.Log("Brene: relay connected at " + Url); fails = 0; Read(j); lastOk = Time.realtimeSinceStartup; Connected = true; Error = ""; }
                 }
                 catch (Exception ex) { Error = "The relay sent an answer Brene could not read: " + ex.Message; }
                 req.Dispose();
