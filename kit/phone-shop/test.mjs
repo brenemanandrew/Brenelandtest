@@ -16,7 +16,7 @@ const { POSE_NAMES } = await import(pathToFileURL(path.join(KIT, 'personality', 
 // ---- the files
 for (const f of ['phone-model.js', 'vendor.js', 'demo.html', 'FINDINGS.md']) {
   const s = fs.readFileSync(path.join(HERE, f), 'utf8');
-  ok(!s.includes('—'), f + ': no em dashes');
+  ok(!s.includes('\u2014'), f + ': no em dashes');
   if (f.endsWith('.js')) ok(!/fetch\(|XMLHttpRequest|WebSocket|import\(/.test(s.replace(/\/\/.*$/gm, '')), f + ': no network calls');
 }
 

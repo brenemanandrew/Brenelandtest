@@ -30,8 +30,15 @@ try {
   ok(await until(() => [...document.querySelectorAll('#ava .bph .ln')].some(l => l.textContent === 'Hi from the porch!')), 'a line reaches the other phone');
   await p.fill(`${A} .bph input`, 'Hi Sam!'); await p.press(`${A} .bph input`, 'Enter');
   ok(await until(() => [...document.querySelectorAll('#sam .bph .ln:not(.me)')].some(l => l.textContent === 'Hi Sam!')), 'and back');
+  const ev = () => p.evaluate(() => window.__demo.events.map(e => [e.who, e.ev, e.peer || e.sid, e.colour || e.ph || ''].join(':')));
+  let E = await ev();
+  ok(E.includes('s1:start:Ava:blue'), 'calling: the caller\'s blue phone goes to the ear as it rings (onCallStart)');
+  ok(E.includes('s2:start:Sam:pink') && E.includes('s2:remote-on:s1:blue') && E.includes('s1:remote-on:s2:pink'), 'answered: Ava\'s pink phone up, and each sees the other\'s phone (call / call-ans carry ph)');
+  ok(await until(() => window.__demo.events.some(e => e.who === 's3' && e.ev === 'remote-on' && e.sid === 's1' && e.ph === 'blue') && window.__demo.events.some(e => e.who === 's3' && e.ev === 'remote-on' && e.sid === 's2')), 'a bystander (Nia) sees both on a call (call-state)');
+  ok(!E.some(x => x.startsWith('s3:start')), 'the bystander\'s own phone stays in her pocket');
   await p.click(`${A} .bph-hangup`);
   ok(await until(() => /hung up/.test(document.querySelector('#sam .bph')?.textContent || '')), 'hanging up tells the other side');
+  ok(await until(() => { const e = window.__demo.events.map(x => x.who + ':' + x.ev + ':' + (x.peer || x.sid)); return e.includes('s1:end:Ava') && e.includes('s2:end:Sam') && e.includes('s1:remote-off:s2') && e.includes('s3:remote-off:s1'); }), 'hung up: both phones back in the pocket (onCallEnd), the remote phones gone for everyone');
   // decline
   await p.click(`${S} .row[data-sid="s2"] .bph-call`); await until(() => document.querySelector('#ava .bph-decline'));
   await p.click(`${A} .bph-decline`);
@@ -50,6 +57,7 @@ try {
   await p.click('#kevin');
   ok(/Kevin/.test(await text(`${S} .bph .who`)) && /is calling you/.test(await text(`${S} .bph .sub`)), 'Kevin calls Sam');
   await p.click(`${S} .bph-answer`);
+  ok((await ev()).some(x => x === 's1:start:Kevin:blue'), 'a townsperson\'s call: the phone goes to the ear too');
   const lines = await p.$$eval(`${S} .bph .ln`, ls => ls.map(l => l.textContent));
   ok(lines.some(l => /Sam\? Kevin here/.test(l)) && lines.some(l => /tackle box/.test(l)), 'his scripted lines, with the player\'s name');
   ok(await p.$$eval(`${S} .bph-choice`, c => c.length) === 2, 'two choices');
@@ -63,6 +71,17 @@ try {
   await p.click(`${S} .bph-tab-missed`); ok(/Belinda/.test(await text(`${S} .bph .list`)), 'a declined townsperson call is in Missed');
   await p.click(`${S} .bph-callback`); ok(/Belinda/.test(await text(`${S} .bph .lines`)), 'Call back plays her call');
   await p.click(`${S} .bph-hangup`);
+  // no phone: where to buy one, no calls either way, no townsfolk calls
+  await p.click(`${S} .bph-close`); await p.click('#nophone'); await p.click(`${S} .bph-btn`);
+  ok(/do not have a phone/.test(await text(`${S} .bph`)) && /Dale/.test(await text(`${S} .bph-nophone`)) && /Breneland Rd and Summit Rd/.test(await text(`${S} .bph-nophone`)), 'no phone: the phone panel says where to buy one (Dale\'s stand)');
+  ok(await p.$$eval(`${S} .bph-call`, b => b.length) === 0 && await p.evaluate(() => window.__demo.sam.dial('s2') === false), 'no phone: no contacts to call, dial refuses');
+  await p.click('#kevin'); ok(await p.evaluate(() => !window.__demo.sam.call), 'no phone: Kevin does not call');
+  await p.evaluate(() => window.__demo.ava.render()); await p.click(`${A} .bph-tab-contacts`).catch(() => {});
+  ok(/No phone yet/.test(await text(`${A} .row[data-sid="s1"]`)) && await p.$eval(`${A} .row[data-sid="s1"] .bph-call`, b => b.disabled), 'others see "No phone yet" by his name');
+  await p.evaluate(() => window.__demo.ava.call && window.__demo.ava.hangup());
+  await p.evaluate(() => { window.__demo.carry.s1 = 'blue'; window.__demo.ava.render(); window.__demo.ava.dial('s1'); window.__demo.carry.s1 = null; });
+  ok(await until(() => /has no phone yet/.test(document.querySelector('#ava .bph').textContent)), 'calling someone who has no phone: "has no phone yet", nothing rings');
+  await p.click('#nophone');
   // the other player goes offline mid-call
   await p.click(`${S} .bph-tab-contacts`); await p.click(`${S} .row[data-sid="s2"] .bph-call`); await until(() => document.querySelector('#ava .bph-answer')); await p.click(`${A} .bph-answer`);
   await until(() => /On a call/.test(document.querySelector('#sam .bph header b').textContent));
