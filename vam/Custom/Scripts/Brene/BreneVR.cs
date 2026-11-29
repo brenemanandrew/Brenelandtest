@@ -164,6 +164,7 @@ namespace Brene
         // the owner's hand design: just the outline of a hand, pale cyan, warm gold while pressing a button (no dots)
         void DrawHand(int i, bool ok, Vector3 tip, Quaternion rot)
         {
+            if (handsJs != null && !handsJs.val) { if (handOutline[i] != null) handOutline[i].Hide(); return; }   // VaM's own hands are on: Brene draws none (pressing still works)
             if (handOutline[i] == null) { try { handOutline[i] = new BreneHand("Brene hand " + i, i == 0); UnityEngine.Debug.Log("Brene hands: built hand " + i); } catch (Exception e) { if (!handFailed) Report("Brene hands could not be built: " + e.Message); handFailed = true; return; } }
             if (!ok) { handOutline[i].Hide(); return; }
             var c = pokeState[i] == 2 ? new Color(1f, 0.886f, 0.627f, 0.95f)       // #ffe2a0, pressing

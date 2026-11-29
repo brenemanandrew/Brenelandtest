@@ -25,7 +25,7 @@ namespace Brene
         const float RING_UP = 0.20f;                          // how far above the wrist the ring opens
         const float RING_R = 140f, RING_PETAL = 104f, RING_CORE = 84f;   // petals 7 cm out, 5.2 cm across; the centre 4.2 cm
         const int RING_MAX = 8;                               // petals a page
-        JSONStorableFloat bandBack; JSONStorableBool laserJs; bool laserOn;
+        JSONStorableFloat bandBack; JSONStorableBool laserJs, handsJs; bool laserOn;
         Vector3 bandArmPos; Quaternion bandArmRot; bool bandFresh = true;
         GameObject ringGo; Canvas ringCanvas; RectTransform ringRoot; Button ringCore, ringNear; RItem ringMore;
         readonly List<Button> ringBtns = new List<Button>(); readonly List<RItem> ringShown = new List<RItem>();
@@ -41,6 +41,8 @@ namespace Brene
             // VaM's laser pointers on Brene's panels: off, so your fingertip presses them and VaM does not put a laser on them.
             // (VaM's own menus keep their lasers.) Takes effect the next time the headset starts or Brene reloads.
             laserJs = new JSONStorableBool("VaM lasers on Brene panels", false, (bool v) => laserOn = v); RegisterBool(laserJs); CreateToggle(laserJs, true); laserOn = laserJs.val;
+            // Brene's own 3D hands in the headset: off by default, since VaM's hands (Navigation / VR 2 tab) show where yours are
+            handsJs = new JSONStorableBool("Brene 3D hands (VR)", false, (bool v) => { }); RegisterBool(handsJs); CreateToggle(handsJs, true);
             bandBack = new JSONStorableFloat("Wrist band distance (m)", 0.14f, (float v) => { }, 0.03f, 0.2f); RegisterFloat(bandBack); CreateSlider(bandBack, true);
         }
 
