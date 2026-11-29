@@ -39,8 +39,7 @@ namespace Brene
                 var file = v.Replace('\\', '/'); var slash = file.LastIndexOf('/'); var uid = file.Substring(slash + 1);
                 if (uid.EndsWith(".var")) uid = uid.Substring(0, uid.Length - 4);
                 Packages++;
-                bool any = false;
-                for (int k = 0; k < KINDS.Length; k++) { try { if (Walk(uid + ":/" + DIRS[k], k, 0)) any = true; } catch (Exception) { PackageFails++; } }
+                for (int k = 0; k < KINDS.Length; k++) { try { Walk(uid + ":/" + DIRS[k], k, 0); } catch (Exception) { PackageFails++; } }
                 if (++step % 8 == 0) yield return null;
             }
             Items.Clear(); Items.AddRange(fresh); fresh = null;

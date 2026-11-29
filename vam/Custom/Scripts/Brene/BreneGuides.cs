@@ -11,7 +11,7 @@ namespace Brene
     public partial class BreneMain
     {
         Flow sceneFlow, glassFlow; Coach coach; Panel pHelp; readonly List<Lesson> lessons = new List<Lesson>();
-        bool tourOff; float welcomeAt = -1; int replyMark; string lightPick = "";   // tourOff: "Don't show this at start" ticked on the Welcome card (saved in the layout file)
+        bool tourOff; float welcomeAt = -1; int replyMark;   // tourOff: "Don't show this at start" ticked on the Welcome card (saved in the layout file)
 
         void BuildGuides(Transform root)
         {
