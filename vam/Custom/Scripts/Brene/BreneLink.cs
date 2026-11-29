@@ -96,9 +96,17 @@ namespace Brene
         public const string AUTO = "auto";
         static readonly string[] AUTO_LIST = new string[] { "http://127.0.0.1:8767", "http://andrews-pc:8767" };
         readonly List<string> where = new List<string>(); int whereAt, fails;
+        readonly Dictionary<string, string> whyNot = new Dictionary<string, string>();   // the last error from each address tried
+        // every address tried and what each said, for the panels: "127.0.0.1:8767: refused  |  andrews-pc:8767: ..."
+        public string Tried()
+        {
+            var parts = new List<string>();
+            foreach (var w in where) { string e; parts.Add(w.Replace("http://", "") + ": " + (whyNot.TryGetValue(w, out e) ? e : "not tried yet")); }
+            return "No relay found. " + string.Join("  |  ", parts.ToArray());
+        }
         public void SetAddress(string s)
         {
-            s = (s ?? "").Trim(); where.Clear(); whereAt = 0; fails = 0;
+            s = (s ?? "").Trim(); where.Clear(); whereAt = 0; fails = 0; whyNot.Clear();
             if (s == "" || s == AUTO || s == "http://127.0.0.1:8767") where.AddRange(AUTO_LIST);
             else foreach (var part in s.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)) where.Add(part.TrimEnd('/'));
             Url = where[0];
@@ -149,7 +157,7 @@ namespace Brene
                 if (req.isNetworkError || req.isHttpError)
                 {
                     Error = "The Brene relay is not answering on " + Url + " (" + req.error + ")";
-                    Missed();
+                    whyNot[Url] = req.error ?? "no answer"; Missed();
                     if (pollLogged++ < 6 || Connected) UnityEngine.Debug.Log("Brene: relay poll failed: " + Url + "/state: " + req.error + (req.isHttpError ? " (HTTP " + req.responseCode + ")" : ""));
                     if (Time.realtimeSinceStartup - lastOk > 2f) { Connected = false; Glasses = false; Hands.Clear(); }
                     req.Dispose(); until = Time.realtimeSinceStartup + 1f; while (Time.realtimeSinceStartup < until) yield return null; continue;
@@ -205,7 +213,7 @@ namespace Brene
             if (req.isNetworkError)
             {
                 bool late = req.error != null && req.error.ToLowerInvariant().Contains("timeout");
-                var why = req.error ?? ""; if (netLogged++ < 3) UnityEngine.Debug.Log("Brene: no relay at " + Url + path + ": " + why); req.Dispose(); done(null, late ? "No answer in time. Try again." : "No relay at " + Url + ": " + why); yield break;
+                var why = req.error ?? ""; whyNot[Url] = why; if (netLogged++ < 3) UnityEngine.Debug.Log("Brene: no relay at " + Url + path + ": " + why); req.Dispose(); done(null, late ? "No answer in time. Try again." : Tried()); yield break;
             }
             JSONNode j = null; try { j = JSON.Parse(req.downloadHandler.text); } catch (Exception) { }
             req.Dispose();
