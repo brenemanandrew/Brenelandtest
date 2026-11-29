@@ -172,14 +172,14 @@ namespace Brene
             var before = new List<Atom>(); foreach (var a in SuperController.singleton.GetAtoms()) if (a != null && a.type == "Person") before.Add(a);
             note.text = "Adding a person...";
             bool asked = true;
-            try { SuperController.singleton.StartCoroutine("AddAtomByType", "Person"); } catch (Exception) { asked = false; }
+            try { asked = Vam.AddAtom("Person") != null; } catch (Exception e) { asked = false; SuperController.LogError("Brene: adding a person failed: " + e.Message); }
             float until = Time.realtimeSinceStartup + 6f; Atom made = null;
             while (asked && made == null && Time.realtimeSinceStartup < until)
             {
                 yield return null;
                 foreach (var a in SuperController.singleton.GetAtoms()) if (a != null && a.type == "Person" && !before.Contains(a)) { made = a; break; }
             }
-            if (made == null) { Show("Who"); note.text = "VaM did not add a person. Use VaM's menu: Add Atom > People > Person, then come back here."; yield break; }
+            if (made == null) { Show("Who"); note.text = "VaM did not add a person. In VaM's own menu use Add Atom, pick People > Person, then tap Start over here."; yield break; }
             person = made; if (made.mainController != null) SuperController.singleton.SelectController(made.mainController);
             Show("Start");
         }

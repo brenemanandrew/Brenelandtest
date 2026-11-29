@@ -27,6 +27,15 @@ namespace Brene
             var c = o as Component; if (c != null) return c.transform;
             var g = o as GameObject; return g != null ? g.transform : null;
         }
+        // adds an atom the way VaM's own Add Atom does (a coroutine on SuperController), with a free name: Person, Person#2, ...
+        // Called directly: asking by name (StartCoroutine("AddAtomByType", type)) did nothing on VaM 1.22 because the method takes more than one argument.
+        public static string AddAtom(string type)
+        {
+            var sc = SuperController.singleton; if (sc == null) return null;
+            string uid = type; int n = 2; while (sc.GetAtomByUid(uid) != null) uid = type + "#" + (n++);
+            sc.StartCoroutine(sc.AddAtomByType(type, uid));
+            return uid;
+        }
         public static Camera MonitorCam()
         {
             var sc = SuperController.singleton; if (sc == null) return null;

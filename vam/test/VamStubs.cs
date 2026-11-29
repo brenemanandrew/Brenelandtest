@@ -147,7 +147,7 @@ public class SuperController : UnityEngine.MonoBehaviour
 {
     public enum GameMode { Edit, Play }
     public static SuperController singleton; public CameraTarget centerCameraTarget; public GameMode gameMode;  public UnityEngine.Camera MonitorCenterCamera;
-    public List<Atom> GetAtoms() { return null; } public Atom GetAtomByUid(string u) { return null; } public Atom GetSelectedAtom() { return null; } public void SelectController(FreeControllerV3 fc) { }
+    public List<Atom> GetAtoms() { return null; } public Atom GetAtomByUid(string u) { return null; } public Atom GetSelectedAtom() { return null; } public void SelectController(FreeControllerV3 fc) { } public System.Collections.IEnumerator AddAtomByType(string type, string uid) { yield break; }
     public void SaveJSON(SimpleJSON.JSONClass j, string p) { } public SimpleJSON.JSONClass LoadJSON(string p) { return null; }
     public static void LogError(string s) { } public static void LogMessage(string s) { }
 }

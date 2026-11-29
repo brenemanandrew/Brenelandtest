@@ -64,7 +64,7 @@ namespace Brene
         // VaM adds atoms with a coroutine; asked for by name so a different signature cannot stop the plugin from loading
         void AddAtom(string type, Flow f)
         {
-            try { SuperController.singleton.StartCoroutine("AddAtomByType", type); f.Note("Asked VaM to add a " + type + ". If none appears, use VaM's own Add Atom and tell the coding session."); }
+            try { Vam.AddAtom(type); f.Note("Asked VaM to add a " + type + ". If none appears, use VaM's own Add Atom and tell the coding session."); }
             catch (Exception e) { f.Note("VaM would not add it here (" + e.Message + "). Use VaM's own Add Atom."); }
             StartCoroutine(RedrawSoon(f));
         }
