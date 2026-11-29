@@ -141,7 +141,9 @@ Somebody has been changing Sallowmouth with a pen, adding people, erasing others
 
 Corwin refuses. Crane takes him off the case. Corwin and Pell keep working it anyway, at night, from Corwin's rooms over the bakery. Mirela, who can't go home because there are Watchmen outside her door, ends up hiding there too. It's her idea, actually, though by the end of the night he thinks it was his.
 
-So now you've got the two of them in two rooms and a bakery, for a week, with Pell coming by every night with files and biscuits and pretending he doesn't notice anything. Corwin sleeps on the floor of his own sitting room and insists he likes it. She steals his shirts because hers smell like smoke. They argue about everything, the case, the archive, the right way to make tea, whether he drinks too much (yes, she says; he says nothing, which is also yes). Some nights they don't argue, and those are worse. Readers will tell you that week is the best thing in the series. Nothing happens in it, and everything does.
+So now you've got the two of them in two rooms and a bakery, for a week, with Pell coming by every night with files and biscuits and pretending he doesn't notice anything. Corwin sleeps on the floor of his own sitting room and insists he likes it. She steals his shirts because hers smell like smoke. They argue about everything, the case, the archive, the right way to make tea, whether he drinks too much (yes, she says; he says nothing, which is also yes). Some nights they don't argue, and those are worse. Readers will tell you that week is the best thing in the series.
+
+He writes all of it down. Every night, at the table, while she pretends to sleep. She watches him do it.
 
 ### The Unwritten
 
@@ -151,15 +153,25 @@ They find the Unwritten: people who've been erased from the records and now don'
 
 ### The alley
 
-Somewhere in the middle of the book, Corwin does something he can't take back. A boy who runs messages for a forger won't give him a name, and Corwin's tired and scared for Mirela and three drinks past where he should be. He puts the boy against the wall of an alley and hits him, and keeps hitting him, until Pell gets his arms around him from behind and holds on.
+Corwin does something he can't take back. A boy who runs messages for a forger won't give him a name, and Corwin's tired and scared for Mirela and three drinks past where he should be. He puts the boy against the wall of an alley and hits him, and keeps hitting him, until Pell gets his arms around him from behind and holds on.
 
 The boy didn't know anything. He was fourteen, the same age Corwin was when he found his father.
 
 Corwin writes it down that night, all of it, every blow. Pell asks him why, and he says, "So I don't get to forget it." Pell never brings it up again. That's the worst part, for Corwin: Pell being kind about it. Later that night Pell tells him about the body in the Sallow, twenty-two years ago, and the christening. Four lines. Then he says, "So. That's what we are, then. Best get on with being better," and goes home to Hettie.
 
+### Chapter 31
+
+Corwin comes home from the alley with the boy's blood still on his cuffs, and Mirela is the one who washes it out, at the basin, without a word, the way you'd do it for somebody you'd already decided about. He tells her what he did. She doesn't forgive him. She doesn't leave, either. Those are different things, and he knows it, and that's what does it.
+
+The chapter ends with her taking his coat off him, the old one, and dropping it on the floor, and him laughing for the first time in the book. Then the door closes.
+
+The next chapter is the morning. Bread smell. Bells. She's wearing his shirt again, and they talk for a long time about nothing, and about her father, and about his, and he tells her about the pipe in the drawer. He's never told anyone about the pipe. She doesn't seem surprised. She tells him to throw it away. He says he will. Readers still argue about whether he did.
+
+He writes that night down too, before she's awake, every word of it. It's the happiest page in forty-one notebooks. It's three chapters from the end of the book.
+
 ### The page he didn't write
 
-Then Corwin's religion gets him. In his own black notebook, the one in his coat, the one that never leaves him, there's a page in his handwriting saying he watched Mirela take the key to the eastern wing the night of the fire. He doesn't remember writing it. It's his hand, every letter. And for one whole chapter, the reader doesn't know whether to believe him either.
+That same afternoon, Corwin's religion gets him. In his own black notebook, the one in his coat, the one that never leaves him, there's a page in his handwriting saying he watched Mirela take the key to the eastern wing the night of the fire. He doesn't remember writing it. It's his hand, every letter. And for one whole chapter, the reader doesn't know whether to believe him either.
 
 He shows it to Mirela that night, because who else would he show? She reads it for a long time. Then she says, very gently, "It's a good copy. Whoever did it loves your hand." And she closes the notebook and puts it back in his coat for him, and smooths the pocket flat.
 
@@ -175,49 +187,41 @@ Ilse Hale found out about the forgeries and the other family on the same night, 
 
 ### The hearing
 
-The end is a hearing in the Magistrate's court. Corwin's only real evidence is his own notebook, and the notebook has just been proven forgeable. So he stands up in front of the court and tears the false page out, and then the next one, and then the next. Pages he did write, true ones, his whole religion. "These can be forged," he says. "Ink can be forged. Them, you can't." And he asks the Unwritten in the gallery to stand up and say their names out loud.
+The end is a hearing in the Magistrate's court, and Edmund's counsel is good. He doesn't defend Edmund. He goes after the inspector. He asks the court to enter Corwin's notebook as evidence, the whole thing, and read it aloud. Because everyone in the room knows what's in the last week of it: a Ward inspector, taken off the case, hiding the chief suspect in his own rooms. Read that out, and Corwin is finished, and everything he found goes with him. Edmund walks. Mirela goes to prison for running, and Calder's offer, the job she's wanted her whole life, goes in the fire with the rest. The Unwritten stay unwritten.
 
-The court sees a man making a point. Pell, in the second row, sees something else, and his face goes gray. Because Corwin doesn't stop at one or two. He tears out the whole last week. The rooms above the bakery. The shirts. The tea. All of it, a fistful of pages, onto the courtroom floor. And then, to read Edmund Hale one last time, he lifts his wardlight and lights it.
+So Corwin stands up and does the only thing that ink can't be made to say afterwards. He tears out the false page first. "This can be forged," he says. "Ink can be forged." Then he keeps going. He tears out the whole last week. The rooms above the bakery. The shirts. The tea. The alley, and her hands at the basin. The morning, and the pipe. All of it, a fistful of pages. And he opens the little door of his wardlight and holds them to the blue flame, one at a time, until there's nothing in his hand but ash.
 
-He knows exactly what he's doing. That's the thing. Readers who missed it the first time read it again just for his hands, which are steady.
+The court sees a man destroying evidence that might have hurt him, and doesn't much like it, but can't do anything about it now. Pell, in the second row, knows exactly what he's watching, and his face goes gray.
 
-They do. It takes almost an hour. The newspaper woman goes last. Her name is Agnes Thorne.
+Then Corwin asks the Unwritten in the gallery to stand up and say their names out loud, and they do. It takes almost an hour. The newspaper woman goes last. Her name is Agnes Thorne. Crane, who has been sitting very still through all of it, chooses a side at last. Every name gets entered back into the records that night, by hand, and Crane writes the first one himself.
 
-Crane, who has been sitting very still through all of it, chooses a side at last. Every name gets entered back into the records that night, by hand, and Crane writes the first one himself.
+Corwin's hands, the whole time the pages burn, are steady. He knew what it would cost. He wrote it down, the night before, on the inside cover where nobody would think to look: *Whatever I lose tomorrow, I chose. Don't go looking for it.*
 
-### Chapter 31
+### Calder
 
-Mirela is cleared. A week later she's offered the head archivist's post in Calder, two days' sail up the coast, and she takes it, because it's the job she's wanted her whole life and because she won't stay anywhere to be rescued.
+Here's what Corwin knows, after the hearing. He cleared her. He knows she's clever, and that she was in danger, and that he was right to help. It's in his notes from before the week. What he doesn't have is the week. Not the shirts, not the basin, not the morning. He doesn't know there's anything missing, except for the note on the inside cover, which he reads, and believes, and obeys.
 
-Here's what Corwin knows, after the hearing: he cleared her. He knows she's clever, and that she was in danger, and that he was right to help. He has it in ink. What he doesn't have anymore is the week, or why it mattered. When she says goodbye at the Watch house, he shakes her hand. He's polite. He's a little formal, the way he is with strangers.
+When Mirela comes to the Watch house to say goodbye, he shakes her hand. He's polite. He's a little formal, the way he is with strangers. He tells her he hopes Calder treats her well.
 
 She doesn't cry, which Pell finds more frightening than if she had.
 
-The night before she sails, she comes up the stairs past the bakery and knocks on his door. She has something in her hands: a bundle of pages, creased and stepped on, picked up one by one off the courtroom floor after everyone had gone. His pages. His handwriting.
+The night before she sails, she comes up the stairs past the bakery one more time, and knocks. He opens the door in his shirtsleeves. "Miss Sand," he says, kindly. She stands there long enough that it gets strange. Then she asks him, "How do you take your tea, Inspector?"
 
-"You threw these away," she says. "I didn't."
+He tells her. He gets it wrong. Not wrong for him: wrong for the man she spent a week with, who'd changed his mind about it, arguing with her, on the fourth night.
 
-He reads them standing in the doorway. It's the strangest thing he's ever done. Every word is his, and every word is about her, and he remembers none of it. It's like reading about a man he'd have liked to be. He gets to the last page, written the night before the hearing, and it says, in his own plain hand, *I love her. I'm going to lose this. Somebody tell me, after, that it was true.*
+"Yes," she says. "That's right." And she goes back down the stairs.
 
-He looks up. "Is it?" he asks her. "True?"
+In the morning, a porter brings the crate of notebooks she'd been keeping safe for him. All forty-one, in perfect order. And a forty-second, one he lost in a canal when he was a beat watchman, nineteen years ago, dried out and pressed flat, every page still readable. There's no note. He never finds out where she got it. He doesn't think to wonder for a long time.
 
-"Yes," Mirela says.
+Then the dock, in the fog. He comes, because Pell makes him. Both of their wardlights are lit. His shows what you'd see over any man seeing off a colleague he respects: warmth, a little regret, nothing more. Readers cried about that sentence for a year. Hers shows grief so bright Pell has to look away. And under the grief, if you go back and read it again, something else. Something calm. The way a person feels when a thing has gone wrong, and they've already decided what to do about it.
 
-And he chooses to believe her. That's chapter 31. Not falling in love: deciding to, all over again, on the strength of a few pages and her word. The chapter ends with her taking his coat off him, the old one, and dropping it on the floor, and him laughing for the first time in the book. Then the door closes.
-
-The next chapter is the morning. Bread smell. Bells. She's wearing his shirt again, and they talk for a long time about nothing, and about her father, and about his, and he tells her about the pipe in the drawer. He's never told anyone about the pipe. She doesn't seem surprised. She tells him to throw it away. He says he will. Readers still argue about whether he did.
-
-Before she goes, she gives him back the crate of notebooks. All forty-one, in perfect order. And a forty-second, one he lost in a canal when he was a beat watchman, nineteen years ago, dried out and pressed flat, every page still readable. He asks where on earth she found it. She kisses him instead of answering, and he lets her, and he never asks again.
-
-He writes the night down, all of it, before she's even awake. He's never going to lose it again. And it's only on a second reading, much later, that a careful reader goes back to the bundle of pages from the courtroom floor and counts them. Corwin tore out eleven. She brought back fourteen.
-
-Then the dock, in the fog, with both of their wardlights lit side by side, and both of them showing the same color, and the boat. If you go back and read it again, you'll notice his light shows longing, which is what everybody remembers. Hers shows it too. It also shows something calmer under it, the way a person feels when a thing they've planned for a long time has gone exactly to plan. He almost asks her to stay. She almost waits for him to. Then the gangway comes up, and it's too late, and both of them know it was always going to be.
+The gangway comes up. He waves. She doesn't.
 
 ### The letter
 
 The last page: Corwin comes home, and there's a letter on his table. No stamp. Nobody saw it delivered. The bakery was open all morning.
 
-*I have read every word you ever wrote down, Inspector. Every page, every notebook. I would never let anyone forge a single line of you. Not ever.*
+*I have read every word you ever wrote down, Inspector. Every page, every notebook. I know what you burned. I would never let anyone forge a single line of you. And I will remember all of it for you, every word, until you're ready to have it back.*
 
 *A friend.*
 
@@ -227,7 +231,7 @@ The hand is nobody's he knows. It's very neat. It's the kind of hand someone use
 
 *This is the book the player is writing in Little Shepersville. Only the start is fixed. The rest comes out of the year.*
 
-It's winter in Sallowmouth. Mirela's letters from Calder come every week and then every other week, and Corwin reads each one twice and answers half of them. They're warm, funny letters. She seems to know a lot about what's going on in Sallowmouth, for someone two days away by sea. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
+It's winter in Sallowmouth. Mirela's letters from Calder come every week, polite and then less polite, and Corwin reads each one twice and answers every one, carefully, the way you'd answer a colleague. Now and then a letter mentions something he doesn't remember. A joke about tea. A shirt she still has. He copies those lines into his notebook as fact, because they're in her hand and she's never lied to him, as far as he knows. She seems to know a lot about what's going on in Sallowmouth, for someone two days away by sea. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
 
 The Ward assigns Corwin an assistant, a young archivist from the Vellum House who is, honestly, perfect. She's brilliant and tireless and always one step ahead of what he needs. His tea is ready before he wants it. The file he was about to ask for is on his desk. She's read all his books (his reports, she means, but she calls them books), and she seems to remember all of them better than he does. Pell likes her right away, then a little less every week, without being able to say why.
 
@@ -245,11 +249,11 @@ This is what the fans talk about, on Wizra's blog and in town.
 
 (Wizra's favourite character is Mirela. She has a coat like hers. She'll tell you that's a coincidence.)
 
-- **Mirevale.** Chapter 31 is the most quoted chapter in the series, for the door closing and for the morning after. The dock is the most cried-over.
+- **Mirevale.** Chapter 31 is the most quoted chapter in the series, for the basin, the door closing, and the morning after. The dock is the most cried-over, for one sentence: *warmth, a little regret, nothing more.*
+- **The burned week.** Would he do it again? Half the fandom says it's the most romantic thing he ever did. The other half says it's the cruelest, and not to him.
 - **"Justice for Sabine."** Readers still fight about whether Corwin got her killed. (He did, sort of. He knows it.)
 - **"Nan did nothing wrong."** The fandom's battle cry, ironic and sincere at once.
 - **The pipe.** Did he throw it away? The author has never said.
-- **The fourteen pages.** Corwin tore out eleven in court. Mirela brought back fourteen. Fans have spent years arguing about which three, and what they said, and whether he loves her or only believes he does. Ward Notes says it doesn't matter. *If you'd write someone back into love with you,* the post says, *that's the truest love there is.*
 - **Who is the friend?** The biggest question after book 2. The popular guesses are Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls. A small, loud corner of the fandom says it was Mirela all along. Most fans hate that theory. They say she'd never.
-- **Ward Notes' most-read post** is about exactly that theory. Its author defends it, and not as a twist: as the most romantic thing in the series. *She didn't trap him,* the post says. *She kept him safe. She read every word because every word mattered. Anyone who has ever loved someone that much understands.* It has forty thousand readers and eleven hundred comments. The author answers every single one.
+- **Ward Notes' most-read post** is about exactly that theory. Its author defends it, and not as a twist: as the most romantic thing in the series. *He forgot,* the post says. *She didn't. She kept every word because every word mattered, and she's keeping them until he's ready. That isn't a twist. That's devotion. Anyone who has ever loved someone that much understands.* It has forty thousand readers and eleven hundred comments. The author answers every single one.
 - **Pell's four lines.** People get them tattooed. *So. That's what we are, then. Best get on with being better.*
