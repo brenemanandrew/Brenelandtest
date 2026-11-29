@@ -174,6 +174,7 @@ namespace Brene
 
         // ---- one JSON request to the relay: every panel's questions and answers go through here ----
         // done(answer, error): error is null when all is well; the answer is still given when the relay sent one with its error
+        static int netLogged;
         public IEnumerator Json(string method, string path, JSONNode body, int timeout, Action<JSONNode, string> done)
         {
             var req = new UnityWebRequest(Url + path, method); req.downloadHandler = new DownloadHandlerBuffer(); req.timeout = timeout;
@@ -182,7 +183,7 @@ namespace Brene
             if (req.isNetworkError)
             {
                 bool late = req.error != null && req.error.ToLowerInvariant().Contains("timeout");
-                var why = req.error ?? ""; req.Dispose(); done(null, late ? "No answer in time. Try again." : "Brene can't reach the relay at " + Url + " (" + why + "). If the brenebase PC tab says it is on, turn on VaM's Allow Plugins Network Access and restart VaM."); yield break;
+                var why = req.error ?? ""; if (netLogged++ < 3) UnityEngine.Debug.Log("Brene: no relay at " + Url + path + ": " + why); req.Dispose(); done(null, late ? "No answer in time. Try again." : "No relay at " + Url + ": " + why); yield break;
             }
             JSONNode j = null; try { j = JSON.Parse(req.downloadHandler.text); } catch (Exception) { }
             req.Dispose();
