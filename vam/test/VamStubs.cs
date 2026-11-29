@@ -136,7 +136,7 @@ namespace SimpleJSON
     public class JSONClass : JSONNode, System.Collections.IEnumerable { public System.Collections.IEnumerator GetEnumerator() { yield break; } } public class JSONArray : JSONNode { }
     public static class JSON { public static JSONNode Parse(string s) { return null; } }
 }
-namespace MVR.FileManagementSecure { public static class FileManagerSecure { public static void CreateDirectory(string p) { } public static bool FileExists(string p) { return false; } public static void DeleteFile(string p) { } } }
+namespace MVR.FileManagementSecure { public static class FileManagerSecure { public static void CreateDirectory(string p) { } public static bool FileExists(string p) { return false; } public static void DeleteFile(string p) { } public static bool DirectoryExists(string p) { return false; } public static string[] GetFiles(string d, string pattern) { return null; } public static string[] GetDirectories(string d, string pattern) { return null; } public static byte[] ReadAllBytes(string p) { return null; } } }
 
 // ---- VaM ----
 public class JSONStorableUrl { public string val; }

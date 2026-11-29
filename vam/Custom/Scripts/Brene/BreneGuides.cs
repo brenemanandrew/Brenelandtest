@@ -76,21 +76,7 @@ namespace Brene
         void FlowTiles(Action<string> note, RectTransform parent, string kind, Action<string, string> pick)
         {
             var grid = Flow.Grid(parent, new Vector2(140, 164));
-            StartCoroutine(link.Json("GET", "/lib/items?limit=48&kind=" + kind, null, 10, (JSONNode j, string e) =>
-            {
-                if (grid == null) return;   // the step was redrawn while the relay was answering
-                if (j == null || e != null) { note(link.Connected ? "The relay could not list them yet. Try again in a few seconds." : "Brene can't reach the relay. Check the brenebase PC tab (Brene relay: on)."); return; }
-                var items = j["items"].AsArray;
-                if (items == null || items.Count == 0) { note("None found in your VaM folder."); return; }
-                var tiles = new List<RawImage>(); var thumbs = new List<string>();
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var path = items[i]["path"].Value; var name = items[i]["name"].Value;
-                    var raw = Pics.Tile(grid, name, () => pick(path, name));
-                    if (items[i]["thumb"].Value != "") { tiles.Add(raw); thumbs.Add(items[i]["thumb"].Value); }
-                }
-                StartCoroutine(link.Thumbs(tiles, thumbs));
-            }));
+            Lib.Fill(this, grid, kind, "", 48, note, it => pick(it.path, it.name));
         }
 
         // ---- Set up a scene ----

@@ -322,23 +322,9 @@ namespace Brene
                 Ui.Stretch(Ui.Button(kr, "Keep " + person.uid + " as they are  >", () => Show("Body")));
             }
             var grid = Grid(new Vector2(132, 158));
-            note.text = "Loading...";
-            host.StartCoroutine(link.Json("GET", "/lib/items?limit=60&kind=" + kind + "&q=" + UnityWebRequest.EscapeURL(q ?? ""), null, 10, (JSONNode j, string e) =>
-            {
-                if (myBuild != build || grid == null) return;   // the list was redrawn while the relay was answering
-                if (j == null || e != null) { note.text = e ?? "The relay sent nothing back"; return; }
-                var items = j["items"].AsArray; int total = j["total"].AsInt;
-                if (items == null || items.Count == 0) { note.text = j["vam"].Value == "" ? "The relay is still finding your VaM folder. Wait a few seconds and tap this step again." : q != "" ? "Nothing matches \"" + q + "\". Clear the search to see them all." : "None found"; return; }
-                note.text = total + " found" + (total > items.Count ? " (first " + items.Count + "; search to narrow)" : "") + ". Tap one to put it on " + (person != null ? person.uid : "the person") + ".";
-                var tiles = new List<RawImage>(); var thumbs = new List<string>();
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var it = items[i]; var path = it["path"].Value; var name = it["name"].Value;
-                    var raw = Pics.Tile(grid, name, () => { var err = apply(kind, path, person != null ? person.uid : ""); note.text = err ?? ("Applied " + name); if (err == null) LastApplied = kind; });
-                    if (it["thumb"].Value != "") { tiles.Add(raw); thumbs.Add(it["thumb"].Value); }
-                }
-                host.StartCoroutine(link.Thumbs(tiles, thumbs));
-            }));
+            var on = person != null ? person.uid : "the person";
+            Lib.Fill(host, grid, kind, q, 60, t => note.text = t + (t.EndsWith(".") && !t.StartsWith("Still") && !t.StartsWith("None") && !t.StartsWith("Nothing") ? " Tap one to put it on " + on + "." : ""),
+                it => { var err = apply(kind, it.path, person != null ? person.uid : ""); note.text = err ?? ("Applied " + it.name); if (err == null) LastApplied = kind; });
         }
     }
 }

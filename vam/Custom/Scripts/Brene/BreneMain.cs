@@ -227,7 +227,7 @@ namespace Brene
         string RunCmd(JSONNode c)
         {
             var kind = c["kind"].Value; var path = c["path"].Value;
-            if (kind == "rescan") { Send("RescanPackages"); return null; }
+            if (kind == "rescan") { Send("RescanPackages"); libAt = Time.realtimeSinceStartup + 3f; return null; }
             if (kind == "scene") { if (path == "") return "no scene"; Send("Load", path); return null; }
             if (PRESETS.ContainsKey(kind)) return ApplyPreset(kind, path, c["person"].Value);
             return "Unknown command " + kind;
@@ -441,6 +441,7 @@ namespace Brene
             TickGuides();
             TickVR();
             TickVamFolder();
+            if (libAt > 0 && Time.realtimeSinceStartup > libAt) { libAt = -1; StartCoroutine(Lib.Scan()); }
             if (saveAt > 0 && Time.realtimeSinceStartup > saveAt) { saveAt = -1; SaveLayout(); }
             if (Time.realtimeSinceStartup > nextPeople) { nextPeople = Time.realtimeSinceStartup + 2f; RefreshPeople(); Refresh(); ForgetGoneBodies(); }
             // the window or the panel size changed: nothing may be left outside it
@@ -465,7 +466,7 @@ namespace Brene
         }
         // the relay's library needs the VaM folder. Brene knows it (it runs inside VaM), so it tells the relay once the relay
         // answers, unless a folder is already set there. Then Skin, Hair, Clothes and Looks fill without visiting the Library page.
-        bool folderChecked; float folderNext;
+        bool folderChecked; float folderNext, libAt = 4f;   // libAt: when the in-VaM library is (re)read
         void TickVamFolder()
         {
             if (folderChecked || !link.Connected || Time.realtimeSinceStartup < folderNext) return;
