@@ -217,7 +217,7 @@ namespace Brene
         {
             this.left = left;
             go = new GameObject(name);
-            mat = new Material(Glow());
+            mat = MakeMat();
             float sx = left ? -1f : 1f;   // a left hand is the right one mirrored (by placing the pieces, not by scaling)
             // all in metres, index fingertip at the origin, x across the hand (toward the little finger), y up (the back), z along the fingers
             Piece(PrimitiveType.Sphere, new Vector3(0.021f * sx, -0.010f, -0.124f), new Vector3(0.064f, 0.026f, 0.100f), Quaternion.identity);   // palm
@@ -246,14 +246,22 @@ namespace Brene
         {
             var p = GameObject.CreatePrimitive(kind); p.name = "Piece";
             var col = p.GetComponent<Collider>(); if (col != null) { col.enabled = false; UnityEngine.Object.Destroy(col); }   // never bumps anything in the scene
-            var ren = p.GetComponent<Renderer>(); ren.sharedMaterial = mat; ren.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; ren.receiveShadows = false;
+            var ren = p.GetComponent<Renderer>(); if (mat != null) ren.sharedMaterial = mat; ren.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; ren.receiveShadows = false;
             p.transform.SetParent(go.transform, false); p.transform.localPosition = pos; p.transform.localRotation = rot; p.transform.localScale = size;
         }
-        // an unlit, see-through shader that every VaM build has (the UI's own first)
-        static Shader Glow()
+        // an unlit, see-through material: a shader found by name if this VaM build has it, else a copy of the UI's own material
+        // (always there: every panel uses it). Which one was used goes to output_log.txt once.
+        static bool told;
+        static Material MakeMat()
         {
-            foreach (var n in new string[] { "UI/Default", "Sprites/Default", "Unlit/Color", "Standard" }) { var sh = Shader.Find(n); if (sh != null) return sh; }
-            return null;
+            Material m = null; string used = "";
+            foreach (var n in new string[] { "Sprites/Default", "UI/Default", "Unlit/Color", "Legacy Shaders/Transparent/Diffuse", "Standard" })
+            {
+                var sh = Shader.Find(n); if (sh != null) { m = new Material(sh); used = n; break; }
+            }
+            if (m == null) { var ui = Canvas.GetDefaultCanvasMaterial(); if (ui != null) { m = new Material(ui); used = "canvas default"; } }
+            if (!told) { told = true; UnityEngine.Debug.Log("Brene hands: material " + (m == null ? "none found" : used)); }
+            return m;
         }
 
         // tip = the poke point (index fingertip); rot = the controller's rotation (forward = where it points, up = its top)
@@ -262,7 +270,7 @@ namespace Brene
             if (go == null) return;
             if (!go.activeSelf) go.SetActive(true);
             go.transform.position = tip; go.transform.rotation = rot;
-            mat.color = new Color(c.r, c.g, c.b, Mathf.Min(c.a, 0.8f));
+            if (mat != null) mat.color = new Color(c.r, c.g, c.b, Mathf.Min(c.a, 0.8f));
         }
         public void Hide() { if (go != null && go.activeSelf) go.SetActive(false); }
         public void Destroy() { if (go != null) UnityEngine.Object.Destroy(go); if (mat != null) UnityEngine.Object.Destroy(mat); }

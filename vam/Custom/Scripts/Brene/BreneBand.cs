@@ -25,7 +25,7 @@ namespace Brene
         const float RING_UP = 0.20f;                          // how far above the wrist the ring opens
         const float RING_R = 140f, RING_PETAL = 104f, RING_CORE = 84f;   // petals 7 cm out, 5.2 cm across; the centre 4.2 cm
         const int RING_MAX = 8;                               // petals a page
-        JSONStorableFloat bandBack;
+        JSONStorableFloat bandBack; JSONStorableBool laserJs; bool laserOn;
         Vector3 bandArmPos; Quaternion bandArmRot; bool bandFresh = true;
         GameObject ringGo; Canvas ringCanvas; RectTransform ringRoot; Button ringCore, ringNear; RItem ringMore;
         readonly List<Button> ringBtns = new List<Button>(); readonly List<RItem> ringShown = new List<RItem>();
@@ -38,7 +38,10 @@ namespace Brene
         void InitBand()
         {
             // how far up the forearm the band sits, behind the controller (controllers and arms differ)
-            bandBack = new JSONStorableFloat("Wrist band distance (m)", 0.07f, (float v) => { }, 0.03f, 0.2f); RegisterFloat(bandBack); CreateSlider(bandBack, true);
+            // VaM's laser pointers on Brene's panels: off, so your fingertip presses them and VaM does not put a laser on them.
+            // (VaM's own menus keep their lasers.) Takes effect the next time the headset starts or Brene reloads.
+            laserJs = new JSONStorableBool("VaM lasers on Brene panels", false, (bool v) => laserOn = v); RegisterBool(laserJs); CreateToggle(laserJs, true); laserOn = laserJs.val;
+            bandBack = new JSONStorableFloat("Wrist band distance (m)", 0.14f, (float v) => { }, 0.03f, 0.2f); RegisterFloat(bandBack); CreateSlider(bandBack, true);
         }
 
         // ---- the band ----
@@ -61,7 +64,7 @@ namespace Brene
             }
             var b = Ui.Button(rt, "Menu", ToggleRing); Ui.Fill((RectTransform)b.transform, 0, 0, 0, 0); Ui.WithIcon(b, "ring");
             Theme.ApplyAll(rt);
-            Send("AddCanvas", wristCanvas);
+            if (laserOn) Send("AddCanvas", wristCanvas);
             wristGo.SetActive(false); bandFresh = true;
         }
 
@@ -75,7 +78,7 @@ namespace Brene
             if (bandFresh) { bandArmPos = hand; bandArmRot = hr; bandFresh = false; }
             else { float k = Mathf.Clamp01(Time.deltaTime * 18f); bandArmPos = Vector3.Lerp(bandArmPos, hand, k); bandArmRot = Quaternion.Slerp(bandArmRot, hr, k); }
             var axis = bandArmRot * Vector3.forward;                                                  // along the forearm, toward the hand
-            float back = bandBack != null ? bandBack.val : 0.07f;
+            float back = bandBack != null ? bandBack.val : 0.14f;
             var centre = bandArmPos + bandArmRot * new Vector3(0, -0.01f, -back);                     // up the forearm, on its middle
             // the side of the forearm facing your head: the way to the head, square to the forearm
             var toHead = h.position - centre; var side = toHead - axis * Vector3.Dot(toHead, axis);
@@ -99,7 +102,7 @@ namespace Brene
             ringGo.AddComponent<GraphicRaycaster>();
             var rt = (RectTransform)ringGo.transform; rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = Vector2.one * (RING_R * 2 + RING_PETAL + 30); rt.localScale = Vector3.one * BAND_UNIT;
             rt.position = at; rt.rotation = Quaternion.LookRotation(at - h.position);   // where it opened, facing you; it stays there
-            Send("AddCanvas", ringCanvas);
+            if (laserOn) Send("AddCanvas", ringCanvas);
             ringLevels.Clear(); ringPages = new List<int>(); ringItems = RingTop(); ringFrom = 0; ringTitle = "Brene";
             RingOpens++;
             RingShow();

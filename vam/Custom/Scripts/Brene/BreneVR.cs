@@ -49,7 +49,7 @@ namespace Brene
         {
             vr = true; vit.Head = false; vit.Stereo = false; vit.HandsOn = false; BreneHover.Strong = true;
             RestoreVamMenu();   // the monitor's menu offset is not used in the headset
-            foreach (var c in Canvases()) { ToWorld(c); Send("AddCanvas", c); }
+            foreach (var c in Canvases()) { ToWorld(c); if (laserOn) Send("AddCanvas", c); }
             KeepOnScreen();   // panels laid out for the monitor come onto the board
             BuildBand(); BuildQuick(); PlaceBoard();
             if (coach != null) coach.WorldSize = BoardSize();
@@ -141,7 +141,7 @@ namespace Brene
         void ToggleBoard() { if (canvasGo == null) return; bool on = !canvasGo.activeSelf; canvasGo.SetActive(on); if (on) PlaceBoard(); }
 
         // ---- glowing hands, poking and the both-hands gesture ----
-        readonly BreneHand[] handOutline = new BreneHand[2];
+        readonly BreneHand[] handOutline = new BreneHand[2]; bool handFailed;
         readonly float[] pokeAt = new float[2]; readonly bool[] pokeArmed = { true, true }; readonly Button[] pokeHover = new Button[2];
         readonly int[] pokeState = new int[2];   // 0 away, 1 near a button, 2 touching
         float gestStart = -1; bool gestArmed = true;
@@ -164,7 +164,7 @@ namespace Brene
         // the owner's hand design: just the outline of a hand, pale cyan, warm gold while pressing a button (no dots)
         void DrawHand(int i, bool ok, Vector3 tip, Quaternion rot)
         {
-            if (handOutline[i] == null) handOutline[i] = new BreneHand("Brene hand " + i, i == 0);
+            if (handOutline[i] == null) { try { handOutline[i] = new BreneHand("Brene hand " + i, i == 0); UnityEngine.Debug.Log("Brene hands: built hand " + i); } catch (Exception e) { if (!handFailed) Report("Brene hands could not be built: " + e.Message); handFailed = true; return; } }
             if (!ok) { handOutline[i].Hide(); return; }
             var c = pokeState[i] == 2 ? new Color(1f, 0.886f, 0.627f, 0.95f)       // #ffe2a0, pressing
                   : pokeState[i] == 1 ? new Color(0.80f, 0.97f, 1f, 0.95f)          // near a button: a touch brighter

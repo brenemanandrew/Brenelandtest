@@ -71,14 +71,14 @@ namespace UnityEngine
     public class Texture : Object { }
     public class Texture2D : Texture { public TextureWrapMode wrapMode; public Texture2D(int w, int h) { } public Texture2D(int w, int h, TextureFormat f, bool m) { } public bool LoadImage(byte[] b) { return true; } public void SetPixels32(Color32[] p) { } public void Apply() { } }
     public class Sprite : Object { public static Sprite Create(Texture2D t, Rect r, Vector2 p, float ppu, uint ex, SpriteMeshType m, Vector4 b) { return null; } }
-    public class Material : Object { public Color color; public Material(Shader s) { } }
+    public class Material : Object { public Color color; public Material(Shader s) { } public Material(Material m) { } }
     public class Shader : Object { public static Shader Find(string n) { return null; } }
     public class Renderer : Component { public Material material, sharedMaterial; public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode; public bool receiveShadows; }
     public class Collider : Component { public bool enabled; }
     public class Rigidbody : Component { }
     public class Camera : Behaviour { public static Camera main; public CameraClearFlags clearFlags; public Color backgroundColor; public static Camera[] allCameras; public bool stereoEnabled; public float fieldOfView, nearClipPlane, farClipPlane, depth, aspect; public int cullingMask; public Rect rect; public void CopyFrom(Camera c) { } public void ResetAspect() { }
         public Ray ScreenPointToRay(Vector3 p) { return new Ray(); } public Vector3 WorldToScreenPoint(Vector3 p) { return p; } }
-    public class Canvas : Behaviour { public bool isRootCanvas; public RenderMode renderMode; public int sortingOrder; public float scaleFactor; public Camera worldCamera; public Canvas rootCanvas; public static void ForceUpdateCanvases() { } }
+    public class Canvas : Behaviour { public static Material GetDefaultCanvasMaterial() { return null; } public bool isRootCanvas; public RenderMode renderMode; public int sortingOrder; public float scaleFactor; public Camera worldCamera; public Canvas rootCanvas; public static void ForceUpdateCanvases() { } }
     public class CanvasGroup : Behaviour { public bool blocksRaycasts; public float alpha; }
 }
 namespace UnityEngine.Events { public class UnityEvent { public void AddListener(Action a) { } public void Invoke() { } } public class UnityEvent<T> { public void AddListener(Action<T> a) { } } }
