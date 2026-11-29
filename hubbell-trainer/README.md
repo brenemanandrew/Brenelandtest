@@ -156,8 +156,15 @@ From the Brenai session's second note (its `xrhands.js` at main de18455). Andrew
 - Fix found while testing: the scanners were about 5 cm wide and hard to point at; each now has a larger invisible area to select.
 - `test/calib.mjs` walks the controls check with real mouse and keyboard input, then checks the briefing, practice and check-off guides, the banner and the off-screen arrow. `test/xr.mjs` checks the seated choice and the vignette.
 
-## AR on the Quest 3 (question, 2026-11-29; not built)
-See the answer in the chat: passthrough AR is possible in the Quest browser (WebXR immersive-ar, hit tests, the room's planes and mesh, anchors), so instructions can be laid over a real bench. Reading the real world through the cameras (real barcodes, real totes) is not generally available to web pages and needs checking on the headset; a native app has Meta's camera API. Headsets should not be worn where forklifts run.
+## AR at a real pack station (2026-11-29)
+Menu: **AR: pack at a real station (Quest)**. On the Quest 3 it opens passthrough: you see the real room, and the trainer draws the step board, arrows, halo, markers and a Done button over it.
+- **Safety card first:** only at a training station, never in live aisles; clear the space; lift the headset if a vehicle or person comes near.
+- **Mark three real spots once:** the bench, where totes arrive, and the outfeed. Touch each with the controller tip or index fingertip and pull the trigger (or pinch). Green markers stay on them. The Quest saves them as anchors where the browser allows, so the next visit can skip marking (untested on a real headset).
+- **The parcel pack steps (Kaizen 03, rev 0.6):** knowledge checks stay as questions. Hands-on steps (EWM entries, cartons, scans, moving totes) say what to do, the right way and where, with the arrow on the real spot. You do it for real, then press Done (poke it or point and pull the trigger). The halo turns green when you are at the spot.
+- **No stick movement in AR:** you walk for real. The warehouse, the NPCs and the floor sound are hidden and muted, and all come back when AR ends.
+- **The report** is the same completion report, marked "AR, real station". Hands-on steps are confirmed by the trainee, because web pages cannot see the cameras, so a trainer should watch and sign off.
+- **Off the Quest** (PC, phone) the same module runs as an "AR preview" in the 3D warehouse: click surfaces to mark the spots.
+- Tested: `test/ar.mjs` runs the PC preview end to end (28 steps, PASS, report mode "AR preview") and starts an emulated Quest 3 AR session (passthrough blend mode, 213 warehouse objects hidden, rig fixed to the room, marking with the controller tip, everything restored on exit). **Not yet tried on a real Quest 3.**
 
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
