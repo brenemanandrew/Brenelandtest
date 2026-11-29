@@ -19,7 +19,7 @@ using SimpleJSON;
 
 namespace Brene
 {
-    public class Character
+    public partial class Character
     {
         static readonly string[][] BODY = {
             new[] { "Height", "Height" }, new[] { "Thin", "Thin", "Body Thin" }, new[] { "Heavy", "Heavy", "Body Weight", "Fat" },
@@ -318,6 +318,9 @@ namespace Brene
         {
             if (kind == "look")
             {
+                // From a picture (BreneLook.cs): the picture reader on the PC reads how they should look, Brene sets the rest
+                var pr = Ui.Rect("Picture", content); pr.gameObject.AddComponent<LayoutElement>().minHeight = 60;
+                var pb = Ui.Button(pr, "From a picture...", OpenPicture); Ui.Stretch(pb); Ui.SetOn(pb, true);
                 var kr = Ui.Rect("Keep", content); kr.gameObject.AddComponent<LayoutElement>().minHeight = 52;
                 Ui.Stretch(Ui.Button(kr, "Keep " + person.uid + " as they are  >", () => Show("Body")));
             }
