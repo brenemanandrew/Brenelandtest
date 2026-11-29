@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breneland lip sync demo</title>
+<style>body{margin:0;padding:10px;background:#0d1020;color:#eee;font:15px system-ui}button,input{font:inherit;border:0;border-radius:10px;padding:9px 12px;margin:3px;background:#2a3150;color:#fff;min-height:40px}
+input{width:min(420px,90vw);background:#1d2236}canvas{display:block;background:#151a2a;border-radius:14px;margin-top:8px;max-width:100%}#read{color:#9aa0b8}</style></head>
+<body>
+<div><input id="text" value="Hey Sam! Come in, come in. We have your colour this week."></div>
+<div><button id="say">Say it (text)</button><button id="say2">body.say(2) (the game's call)</button><button id="tone">Talk with sound (WebAudio)</button><button id="quiet">Stop</button></div>
+<div id="read"></div>
+<canvas id="c" width="420" height="260"></canvas>
+<script type="module">
+// Two fake skinned characters, no three.js needed: plain objects with the same fields three's SkinnedMesh and Bone have.
+//  left  "MPFB-like": morphs smile / open / o (like baked-character.js), a face layer that writes 'open' = 0.15 every frame
+//  right "jaw rig":   a jawOpen morph and a 'jaw' bone (Mixamo / ARKit naming)
+import { LipSync, adoptSay, textEnvelope } from './lipsync.js';
+const mesh = (names) => ({ isMesh: true, isSkinnedMesh: true, name: 'face', morphTargetDictionary: Object.fromEntries(names.map((n, i) => [n, i])), morphTargetInfluences: names.map(() => 0), children: [] });
+const quat = () => ({ x: 0, y: 0, z: 0, w: 1, set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; } });
+const baked = { name: 'belinda', children: [mesh(['smile', 'smirk', 'open', 'o', 'set', 'tongue'])], say(secs) { this.talkT = secs; } };
+const jawBone = { name: 'jaw', isBone: true, quaternion: quat(), children: [] };
+const rig = { name: 'rig', children: [{ name: 'head', isBone: true, quaternion: quat(), children: [jawBone] }, mesh(['jawOpen', 'eyeBlinkLeft'])] };
+const lipA = new LipSync(baked), lipB = new LipSync(rig);
+adoptSay(baked, lipA);
+const faceLayer = () => { baked.children[0].morphTargetInfluences[2] = 0.15; };   // what BakedCharacter.stepFace does each frame (an expression's mouth key)
+let audio = null;
+document.getElementById('say').onclick = () => { const t = document.getElementById('text').value; lipA.speakText(t); lipB.speakText(t); };
+document.getElementById('say2').onclick = () => { baked.say(2); lipB.speakSeconds(2); };
+document.getElementById('quiet').onclick = () => { lipA.stop(); lipB.stop(); if (audio) { audio.osc.stop(); audio = null; } };
+document.getElementById('tone').onclick = () => startTone(0.5);
+function startTone(vol) {
+  const ac = new AudioContext(), osc = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), an = ac.createAnalyser();
+  osc.frequency.value = 180; lfo.frequency.value = 4; lg.gain.value = vol * 0.5; g.gain.value = vol * 0.5;
+  lfo.connect(lg); lg.connect(g.gain); osc.connect(g); g.connect(an); an.connect(ac.destination); osc.start(); lfo.start();
+  lipA.listen(an); lipB.listen(an); audio = { ac, osc, g, an }; return audio;
+}
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let last = performance.now();
+function frame(now) {
+  const dt = (now - last) / 1000; last = now;
+  faceLayer();                  // the character's own animation first
+  lipA.update(dt); lipB.update(dt);
+  g.clearRect(0, 0, cv.width, cv.height);
+  const head = (x, open, label) => { g.fillStyle = '#e9b894'; g.beginPath(); g.arc(x, 120, 80, 0, 7); g.fill(); g.fillStyle = '#2b2340'; g.beginPath(); g.arc(x - 28, 100, 8, 0, 7); g.arc(x + 28, 100, 8, 0, 7); g.fill();
+    g.fillStyle = '#7a2230'; g.beginPath(); g.ellipse(x, 160, 26, 3 + open * 24, 0, 0, 7); g.fill(); g.fillStyle = '#ccc'; g.fillText(label, x - 60, 235); };
+  const A = baked.children[0].morphTargetInfluences, B = rig.children[1].morphTargetInfluences;
+  head(105, A[2], `MPFB-like: open ${A[2].toFixed(2)} o ${A[3].toFixed(2)}`);
+  head(315, Math.max(B[0], 2 * Math.asin(Math.abs(jawBone.quaternion.x)) / 0.3), `jaw rig: jawOpen ${B[0].toFixed(2)}`);
+  document.getElementById('read').textContent = `level ${lipA.level.toFixed(2)} / ${lipB.level.toFixed(2)}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__demo = { lipA, lipB, baked, rig, jawBone, startTone, textEnvelope, getAudio: () => audio };
+</script></body></html>

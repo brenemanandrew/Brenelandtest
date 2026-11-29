@@ -116,3 +116,20 @@ To add it to Breneland-Next:
 5. While typing in the call box, set `input.typing = true` (as the chat box does) so WASD does not walk.
 `node kit/phone/test.mjs` (27 checks: contacts, ring, answer, lines both ways, hang up, decline, missed and call back, a townsperson's
 task call, nobody calls at night, the other player leaving mid-call, phone-sized).
+
+## lipsync/ - mouths that move when skinned characters talk (ready, not in the game)
+Why: see `LIPSYNC-FINDINGS.md`. In short, the code-built people and the toy bodies still move their mouths; the MPFB characters
+(BakedCharacter: Belinda, Mina, Zoe, Asha) mostly do not, because an expression replaces their talk clip and they are given no lines.
+`lipsync.js`: `new LipSync(root, opts)` finds mouth morphs (`jawOpen`, `mouthOpen`, `viseme_aa`, `open`, `o`...) and/or a jaw bone and
+opens them on top of the character's own animation (max, never less; nothing piles up). Sources: `speakText(text)`, `speakSeconds(secs)`
+(a fixed syllable rhythm, no sound needed) or `listen(analyserNode)` (loudness of a real sound). `update(dt)` once a frame AFTER the
+character's own update. `adoptSay(body, lip)` makes the game's `body.say(secs)` calls drive it.
+
+To add it to Breneland-Next:
+1. Copy `lipsync.js` into `public/js/`.
+2. In `mpfb-characters.js` (MpfbStaffBody): one `LipSync(ch.root, { morphs: ['open', 'o'], jaw: false })` per outfit, and `say()` calls
+   `speakSeconds(secs)` as well as `this.h.say()` (the exact lines are in LIPSYNC-FINDINGS.md).
+3. In `mall-staff.js`, the baked body's `update` wrapper calls `body.lips[body.outfit].update(dt)` after `body.update(...)`, and the
+   greeting uses `say(0.8 + line.length * 0.05)` instead of `say(1.4)`.
+4. Optional: give the four some `lines` (kit/personality has Belinda's) so the town's chatter reaches them too.
+`node kit/lipsync/test.mjs` (23 checks on fake meshes with three's field names, a real WebAudio AnalyserNode in Chromium).
