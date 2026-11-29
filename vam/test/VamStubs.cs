@@ -164,3 +164,8 @@ public class MVRScript : UnityEngine.MonoBehaviour
     public UIDynamic CreateToggle(JSONStorableBool b, bool right = false) { return null; } public UIDynamic CreateSlider(JSONStorableFloat f, bool right = false) { return null; }
     public UIDynamic CreateTextField(JSONStorableString s, bool right = false) { return null; } public UIDynamicButton CreateButton(string l, bool right = false) { return null; }
 }
+
+// VaM's morphs (stand-ins): the person's "geometry" storable is a DAZCharacterSelector
+public class DAZMorph { public string displayName, morphName; public float morphValue, min, max; }
+public class GenerateDAZMorphsControlUI { public List<DAZMorph> GetMorphs() { return null; } }
+public class DAZCharacterSelector : JSONStorable { public GenerateDAZMorphsControlUI morphsControlUI; }

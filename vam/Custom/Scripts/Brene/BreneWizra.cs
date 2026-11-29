@@ -185,7 +185,7 @@ namespace Brene
                 if (v.exprParam != null && Time.realtimeSinceStartup > v.exprUntil)
                 {
                     v.exprAmt = Mathf.Max(0, v.exprAmt - Time.deltaTime * 1.2f);
-                    var f = Geo(body, v.exprParam); if (f != null) f.val = v.exprAmt;
+                    Morphs.Set(body, v.exprParam, v.exprAmt);
                     if (v.exprAmt <= 0) v.exprParam = null;
                 }
             }
@@ -209,11 +209,10 @@ namespace Brene
         {
             var kind = Feeling(reply); if (kind == null) return;
             var v = VoiceOf(who);
-            if (v.exprParam != null) { var old = Geo(body, v.exprParam); if (old != null) old.val = 0; }
-            var geo = body.GetStorableByID("geometry"); if (geo == null) return;
-            var names = geo.GetFloatParamNames(); if (names == null) return;
+            if (v.exprParam != null) Morphs.Set(body, v.exprParam, 0);
+            var names = Morphs.Names(body); if (names.Count == 0) return;
             v.exprParam = Character.Match(names, EXPR[kind]); if (v.exprParam == null) return;
-            v.exprAmt = 0.75f; var f = geo.GetFloatJSONParam(v.exprParam); if (f != null) f.val = v.exprAmt;
+            v.exprAmt = 0.75f; Morphs.Set(body, v.exprParam, v.exprAmt);
             v.exprUntil = Time.realtimeSinceStartup + 4f;
         }
 
@@ -229,13 +228,11 @@ namespace Brene
             foreach (var fc in body.freeControllers) if (fc != null && fc.name == "headControl") return Vam.Ctrl(fc);
             return null;
         }
-        JSONStorableFloat Geo(Atom body, string param) { var g = body.GetStorableByID("geometry"); return g != null ? g.GetFloatJSONParam(param) : null; }
         void SetMorph(Atom body, ref string cache, string[] candidates, float v)
         {
-            var geo = body.GetStorableByID("geometry"); if (geo == null) return;
-            if (cache == null) { var names = geo.GetFloatParamNames(); if (names == null) return; cache = Character.Match(names, candidates); if (cache == null) { cache = ""; return; } }
+            if (cache == null) { var names = Morphs.Names(body); if (names.Count == 0) return; cache = Character.Match(names, candidates); if (cache == null) { cache = ""; return; } }
             if (cache == "") return;
-            var f = geo.GetFloatJSONParam(cache); if (f != null) f.val = v;
+            Morphs.Set(body, cache, v);
         }
 
         // a WAV file (16-bit, 24-bit or 32-bit float PCM, any rate and channel count) as a Unity clip

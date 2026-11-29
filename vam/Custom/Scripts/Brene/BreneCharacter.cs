@@ -235,8 +235,15 @@ namespace Brene
         void Shapes(bool face, string q)
         {
             var list = face ? FACE : BODY;
-            var geo = Geometry(); if (geo == null) { note.text = "This person has no shape controls (geometry) that Brene can reach."; return; }
-            var names = geo.GetFloatParamNames(); if (names == null || names.Count == 0) { note.text = "No shapes found on " + person.uid + ". Tell the coding session."; return; }
+            var geo = person;
+            var names = Morphs.Names(person);
+            if (names.Count == 0)
+            {
+                // a person VaM has just added can take a moment to load its shapes
+                var tr = Ui.Rect("Again", content); tr.gameObject.AddComponent<LayoutElement>().minHeight = 52;
+                Ui.Stretch(Ui.Button(tr, "Try again", () => Show(section)));
+                note.text = "No shapes on " + person.uid + " yet. If the person is still loading, wait a moment and tap Try again."; return;
+            }
             if (q != "")
             {
                 // search every shape by its clean name
@@ -282,18 +289,18 @@ namespace Brene
             return best;
         }
 
-        void Row(JSONStorable geo, string param, string label)
+        void Row(Atom geo, string param, string label)
         {
-            var f = geo.GetFloatJSONParam(param); if (f == null) return;
+            float val, min, max; if (!Morphs.Get(geo, param, out val, out min, out max)) return; var who = geo;
             var row = Ui.Rect("Row " + label, content); row.gameObject.AddComponent<LayoutElement>().minHeight = 62;
             var lt = Ui.Rect("L", row); lt.anchorMin = new Vector2(0, 0.45f); lt.anchorMax = new Vector2(0.4f, 1); lt.offsetMin = lt.offsetMax = Vector2.zero;
             Ui.Label(lt, label, 21, Role.Text, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
             var lr = Ui.Rect("Real", row); lr.anchorMin = new Vector2(0, 0); lr.anchorMax = new Vector2(0.4f, 0.45f); lr.offsetMin = lr.offsetMax = Vector2.zero;
             Ui.Label(lr, Clean(param) == label ? "" : Clean(param), 13, Role.Dim, TextAnchor.UpperLeft);
             var sr = Ui.Rect("S", row); sr.anchorMin = new Vector2(0.4f, 0); sr.anchorMax = new Vector2(1, 1); sr.offsetMin = new Vector2(6, 8); sr.offsetMax = new Vector2(-6, -8);
-            float lo = Mathf.Min(f.min, -1f), hi = Mathf.Max(f.max, 1f);
+            float lo = Mathf.Min(min, -1f), hi = Mathf.Max(max, 1f);
             var key = person.uid + "|" + param;
-            Ui.Slider(sr, lo, hi, f.val, v => { if (!original.ContainsKey(key)) original[key] = f.val; f.val = v; });
+            Ui.Slider(sr, lo, hi, val, v => { if (!original.ContainsKey(key)) { float o, a1, b1; Morphs.Get(who, param, out o, out a1, out b1); original[key] = o; } Morphs.Set(who, param, v); });
         }
 
         void Reset()
@@ -301,7 +308,7 @@ namespace Brene
             foreach (var kv in new List<KeyValuePair<string, float>>(original))
             {
                 var parts = kv.Key.Split(new[] { '|' }, 2); var a = SuperController.singleton.GetAtomByUid(parts[0]); if (a == null) continue;
-                var geo = a.GetStorableByID("geometry"); if (geo == null) continue; var f = geo.GetFloatJSONParam(parts[1]); if (f != null) f.val = kv.Value;
+                Morphs.Set(a, parts[1], kv.Value);
             }
             int n = original.Count; original.Clear(); Show(section); note.text = n + " shape(s) put back";
         }

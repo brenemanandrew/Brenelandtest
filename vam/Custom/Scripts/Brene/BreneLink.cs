@@ -20,6 +20,46 @@ namespace Brene
 {
     // VaM fields whose exact type differs between versions (or from what we expected): each is read as a plain Unity object, so any
     // of Camera, Transform, a MonoBehaviour or a GameObject works. (VaM 1.22's centerCameraTarget turned out to be a CameraTarget.)
+    // a person's shapes (morphs). VaM 1.22 keeps them on the person's DAZCharacterSelector ("geometry") as DAZMorphs; they are
+    // not float params there (Andrew's test, 29 Nov: "No shapes found"). Float params are still read when no morphs are found.
+    public static class Morphs
+    {
+        static List<DAZMorph> All(Atom a)
+        {
+            if (a == null) return null;
+            var sel = a.GetStorableByID("geometry") as DAZCharacterSelector; if (sel == null || sel.morphsControlUI == null) return null;
+            return sel.morphsControlUI.GetMorphs();
+        }
+        public static List<string> Names(Atom a)
+        {
+            var l = new List<string>(); var seen = new HashSet<string>();
+            var ms = All(a);
+            if (ms != null) foreach (var m in ms) if (m != null && !string.IsNullOrEmpty(m.displayName) && seen.Add(m.displayName)) l.Add(m.displayName);
+            if (l.Count == 0 && a != null) { var g = a.GetStorableByID("geometry"); if (g != null) { var n = g.GetFloatParamNames(); if (n != null) l.AddRange(n); } }
+            return l;
+        }
+        static DAZMorph Find(Atom a, string name)
+        {
+            var ms = All(a); if (ms == null) return null;
+            foreach (var m in ms) if (m != null && m.displayName == name) return m;
+            return null;
+        }
+        public static bool Get(Atom a, string name, out float val, out float min, out float max)
+        {
+            val = 0; min = -1; max = 1;
+            var m = Find(a, name); if (m != null) { val = m.morphValue; min = m.min; max = m.max; return true; }
+            var g = a != null ? a.GetStorableByID("geometry") : null; var f = g != null ? g.GetFloatJSONParam(name) : null;
+            if (f != null) { val = f.val; min = f.min; max = f.max; return true; }
+            return false;
+        }
+        public static void Set(Atom a, string name, float v)
+        {
+            var m = Find(a, name); if (m != null) { m.morphValue = v; return; }
+            var g = a != null ? a.GetStorableByID("geometry") : null; var f = g != null ? g.GetFloatJSONParam(name) : null;
+            if (f != null) f.val = v;
+        }
+    }
+
     public static class Vam
     {
         public static Transform T(UnityEngine.Object o)
