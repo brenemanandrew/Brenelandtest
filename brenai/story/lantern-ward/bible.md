@@ -1,104 +1,211 @@
-# The Lantern Ward Mysteries: series bible
+# The Lantern Ward Mysteries
 
-Books 1 and 2, and the setup for book 3. These are adult novels: murder shown with its weight, addiction, corruption, betrayal, desire and its consequences. Sex happens on the page where the story needs it, written with heat but closing the door before anything explicit, the same line as the game itself. In Little Shepersville, these are the player's own novels. The game can quote from this file, Wizra's fan blog *Ward Notes* talks about it, and book 3's chapters are written on top of it.
+This is the series the player wrote before he ever came to Little Shepersville: two books out, and one he can't finish. It's written the way the books themselves are written, close in on people, because that's what the series is really about. The fog and the murders are what bring readers in. It's the people they come back for.
 
-## The world
+These are adult books. People die badly, and the books don't look away when they do. People drink, use, lie, cheat, love the wrong person and sleep with the right one. When two people end up in bed, the door closes at the first kiss and opens again on the morning after, and what matters is what they say to each other then.
 
-**Hollowmere** is an old river city at the mouth of the Sallow estuary, under fog nine nights in ten. The locals call the fog **the Murk**. It is not quite ordinary: strong feeling leaves a mark in it. Fear, grief and love hang in the air where they happened, for hours or sometimes for years.
+## Hollowmere
 
-**The Lantern Ward** is the city watch's smallest division: six inspectors who carry **wardlights**. A wardlight is a brass lantern with a blue flame that shows those marks as a faint shimmer. *Ward-reading* is the skill of reading them.
+Hollowmere sits at the mouth of the Sallow, where the river gives up and turns into the sea. Nine nights out of ten it's under fog. Not pretty fog, either, not the postcard kind. The locals call it the Murk, and they say it like you'd talk about a relative nobody likes but everybody has to feed at the holidays.
 
-**The one rule that makes the mysteries work:** a wardlight shows *what someone felt*, never *what happened*. A murderer's calm reads the same as an innocent's, and a grieving widow can glow like a killer. The Ward's whole craft is not trusting your own light. Every book hangs on one feeling read the wrong way.
+Here's the thing about the Murk, and it's the thing the whole series hangs on: it remembers. Not words. Feelings. If somebody was terrified on a corner in Gallowsend at two in the morning, that terror hangs there in the fog like the smell of a cigarette in a closed car, sometimes for an hour, sometimes for ten years. Most people can't see it. Most people walk through other people's worst nights every day on the way to work and just feel a little cold, a little sad, and think they need more coffee.
 
-Other places:
-- **The Vellum House:** the city's hall of records, where every birth, debt, deed and death is written by hand. Whoever controls the ink controls who exists.
-- **Gallowsend:** the dock quarter. Smugglers, chandlers, the Drowned Lamb tavern, and the lantern houses, where the city's pleasure trade works behind red glass. Half of Hollowmere's secrets are kept there, and the Ward knows it.
-- **Murk-glass:** fog distilled and smoked from a glass pipe. It lets you feel what the fog remembers, which is why it is so addictive and why so many of its users end in the river.
-- **The Lamplighters' Guild:** they keep the gas lamps lit through the fog. A street that goes dark is a street anyone can own.
-- **Saint Orra's Bells:** they ring the hours. The hour the bells skip, between three and four in the morning, is called **the Quiet Hour**.
+The Lantern Ward can see it. Six inspectors, the smallest division of the City Watch, and the least liked. They carry wardlights, brass lanterns with a blue flame, and when you hold one up in the Murk the old feelings show as a shimmer, like heat coming off summer asphalt. Fear goes one way, grief goes another, and love goes a way that's hard to describe and that most inspectors stop trying to.
 
-## The people
+And here's the catch, the one every new inspector learns the hard way: the light shows you what somebody felt, never what happened. A murderer who's done it before reads calm. A wife who just found her husband reads like she wanted him dead, because grief and rage burn almost the same color. The whole craft of the Ward, really, is learning not to trust your own lantern. Every book turns on one feeling somebody read wrong.
 
-**Inspector Corwin Vale** (38): a lamplighter's son who became the youngest man on the Ward. He is patient, dry and kind in ways he tries to hide. He notices the small wrong thing in a room before the big one. He writes everything down in a black notebook and never throws a page away. He lives alone above a bakery and is better at reading other people's feelings than his own. His father, a lamplighter, smoked murk-glass until it killed him; Corwin found him. He has never touched it, and he drinks a little more than he admits.
-*His flaw:* he trusts what is written. His records and notes and the Vellum House are his religion, and every book tests that.
+A few places you'll hear about:
 
-**Sergeant Dorrit Pell** (50s): Corwin's partner. A big, unhurried family man with five daughters and a bad knee. Twenty years ago he took a bribe to look away from a death in Gallowsend, and has spent every year since paying for it. He carries no wardlight and doesn't want one; he reads people the old way. He is the reader's anchor and the series' heart: "Light's lovely, Vale. Doesn't tell you who's lying."
+- **Gallowsend** is the docks. Chandlers, smugglers, and the Drowned Lamb, a tavern with one good chair (the owner's) and a piano nobody has tuned since the old king died. Down Weir Street are the lantern houses, where the pleasure trade works behind red glass. Half the city's secrets are kept in those rooms, and the Ward knows it and mostly lets it be, because that's where the secrets come out.
+- **Murk-glass** is the fog, boiled down and smoked from a little glass pipe. It lets you feel what the fog remembers, all of it, all at once. People say the first time is like being hugged by the whole city. People who say that usually end up in the river.
+- **The Vellum House** is the hall of records. Every birth, death, debt and deed in Hollowmere is written by hand, in ink, in books bound in calfskin. The joke in the city is that you don't exist until the Vellum House says so. It isn't really a joke.
+- **Saint Orra's** has the bells. They ring every hour except one, between three and four in the morning, because a long time ago a bell-ringer's daughter died in that hour and he couldn't bring himself to ring it. They still skip it. People call it the Quiet Hour, and it's the hour when Hollowmere does the things it doesn't want to hear about.
 
-**Mirela Sand** (34): senior archivist at the Vellum House. Sharp-tongued, ink-stained, and the only person who can out-argue Corwin. Divorced, unapologetic about the men she takes home, and allergic to being rescued. She and Corwin are the slow burn readers love; fans call the pairing "Mirevale".
+## Corwin Vale
 
-**Magistrate Ansel Crane** (60s): Corwin's superior and a careful politician. He is not a villain, but always one compromise away from being one.
+Corwin Vale is thirty-eight and the youngest man ever sworn to the Lantern Ward, which sounds like a compliment until you meet the other five.
 
-**Old Nan Gallow**: a fog-witch of Gallowsend who sells murk-glass and charms, and once ran the best lantern house on the docks. Everyone suspects her first, and so far she has never been guilty of what she's accused of. She is the series' running red herring and is in on the joke.
+He's tall and too thin, and he has a coat he's had since he was twenty-six that his landlady has offered to burn twice. He lives above a bakery on Tallow Lane, which means he wakes up at four every morning to the smell of bread and goes to sleep most nights to the smell of whiskey, his own. He doesn't think he drinks too much. He thinks about how much he drinks fairly often, though, which, as Pell would tell him, is kind of its own answer.
+
+His father was a lamplighter. Good one, too. Twenty years on the Gallowsend route without a dark lamp. Then he found murk-glass, or it found him, and the last five years he mostly lit the lamps so he'd have money for the pipe. Corwin found him one morning when he was fourteen, sitting in his chair by the window, smiling, with the pipe in his lap and the fog coming in. Corwin has never touched the stuff. He keeps the pipe in a drawer, though. He's never been able to tell anyone why, and he's never really asked himself.
+
+What makes him good at the job isn't the lantern. It's that he notices things. He'll walk into a room where a man's been murdered, and before he looks at the body he'll notice the teacup on the mantel has been turned so the chip faces the wall, and he'll think, somebody in this house cares what people think of them. Sometimes that's the case right there. Most of the time it's nothing, and he writes it down anyway.
+
+He writes everything down. He has a black notebook (it's always the same kind, from a stationer on Quill Street who orders them for him), and he's kept every one since he was a beat watchman. Forty-one of them, in a crate under his bed. He's never torn out a page. That's his whole religion, really, if you want to know: if it's written down, it's true. Every book in the series takes a swing at that.
+
+He's better at reading other people than he is at reading himself, and he knows it, and he's made a sort of peace with it the way you make peace with a bad knee. He's kind, but he hides it, because in his experience people take kindness as an invitation. He's funny, but quietly, and mostly to Pell. When he likes someone, he gets more formal, not less. Mirela figured that out in about a week.
+
+## Dorrit Pell
+
+Sergeant Dorrit Pell is somewhere in his fifties and won't say where. He's big the way old dockworkers get big, wide in the shoulders and soft in the middle, and he walks like his left knee is a separate person he's been arguing with for years. He has five daughters, a wife named Hettie who is smarter than him and lets him know it, and a dog named Captain who has never once obeyed an order.
+
+He doesn't carry a wardlight. He was offered one and turned it down. "Light's lovely, Vale," he says, about once a book. "Doesn't tell you who's lying." He reads people the old way, by sitting with them a long time and letting them talk. He's the best interviewer in the Watch, and nobody knows it, because he never seems to be interviewing anybody. He just seems to be a big tired man who'd like a biscuit.
+
+He's the heart of the books. Readers love Corwin, but they trust Pell. When Pell gets worried, they get worried.
+
+He's got a thing in his past, too, and it's not a small one. Twenty-two years ago, when his first daughter was born and money was the kind of tight that keeps you up, a man paid him to look the other way while a body went into the Sallow. Pell took the money. He paid for the christening with it. He's spent every year since quietly paying it back to the city, one way and another, and the only person he's ever told is Hettie. In book 2, he tells Corwin. It's maybe four lines long. People write to the author about those four lines.
+
+He talks like this, a little roundabout, circling the thing before he lands on it: "I'm not saying she did it. I'm saying, if I was a woman with a key to the room that burned, and the Magistrate's people came round asking, I'd be a bit more scared than she is. You know? She's not scared. That's all. Anyway. Might be nothing. Probably nothing."
+
+It's never nothing.
+
+## Mirela Sand
+
+Mirela Sand is thirty-four, senior archivist at the Vellum House, and has ink on the side of her right hand that hasn't fully washed off since she was nineteen. She's small, quick, and fierce in a way she's stopped apologizing for. She was married once, to a nice man who wanted her to be quieter, and she left him after two years with no regrets except the furniture. Since then she's gone home with who she wanted, when she wanted, and if the Vellum House gossip doesn't like it, the Vellum House gossip can file a complaint in triplicate.
+
+She is the only person in Hollowmere who can out-argue Corwin Vale, and she enjoys it more than she lets on. The first time they meet (book 1, she won't give him the lamplighters' records without a magistrate's seal), she turns him down three times, and the third time she's smiling while she does it, and he doesn't notice, and she notices him not noticing, and that's pretty much the whole relationship for two books.
+
+Readers call them Mirevale. There are songs. Not good ones.
+
+She's allergic to being rescued. If you want to make Mirela angry, try to protect her. If you want to make her fall for you, and Corwin does this completely by accident, trust her with something you'd never trust anyone else with. In book 2, he gives her the crate of notebooks, all forty-one, and asks her to keep them safe. She knows exactly what that means. He doesn't.
+
+## The others
+
+**Magistrate Ansel Crane** runs the Watch, and he's been in charge long enough to stop being sure which of his compromises were necessary. He isn't a villain. He's what happens to a decent man after thirty years of rooms where everybody wants something. He likes Corwin, and he'd sell him out if he had to, and he'd feel bad about it.
+
+**Old Nan Gallow** lives above a chandler's in Gallowsend and sells charms, murk-glass, and advice, in roughly that order of quality. Forty years ago she ran the best lantern house on Weir Street, and she still has the posture for it. Everybody in Hollowmere suspects her first, every time something strange happens. She's never once been guilty of what she's been accused of. She's been guilty of plenty else. She thinks Corwin is a sweet, sad boy and tells him so, usually while he's trying to question her.
 
 ## Book 1: The Lantern Ward
 
-*Corwin's first case on the Ward.*
+### The first one
 
-**The hook:** lamplighters are found dead at the foot of their ladders, their lamps still burning, their throats cut so neatly that the first doctor calls it a fall. Street by street, Gallowsend goes dark.
+The book opens on a lamplighter named Gil Ashby at the bottom of his ladder on Cork Street, in the fog, with his lamp still burning above him. The first doctor on the scene, who's had a long night and a few drinks to get through it, calls it a fall. Corwin, three days on the Ward and wearing the lantern like it might bite him, crouches down and notices that Gil's hands are clean. Lamplighters' hands are never clean. Somebody washed them.
 
-**Act one:** Corwin, newly sworn in, reads the first body with his wardlight and sees terror. The city blames Old Nan; witnesses saw her charms on the ladders. Pell thinks it's simpler: someone wants the streets dark.
+Then he lifts the wardlight, and the fog over the body lights up with fear, so much of it, so bright, that he has to look away. He writes in his notebook that Gil Ashby died terrified. He's right about that. He's wrong about nearly everything he thinks it means.
 
-**Act two:**
-- Smuggling runs through the unlit streets: murk-glass, and people, girls brought in by boat for the lantern houses. The Guild's master, **Halloran Speck**, is losing money and frightened.
-- A lantern-house worker named **Sabine** trades Corwin information for protection, and pays for it: she is the fourth body. Corwin's guilt over her drives the rest of the book.
-- Corwin meets Mirela when he needs the lamplighters' service records, and she refuses him three times.
-- A second wardlight reading, at the third death, shows not terror but *relief*.
+### Street by street
 
-**The turn:** the first victim, a lamplighter named **Tam Ferrow**, faked his death to escape smuggling debts, using a drowned stranger's body. The other deaths are real. They are the smugglers hunting the one man who knows their routes, killing lamplighters until they find the one who should be dead.
+More lamplighters die, at the foot of their ladders, lamps still lit, and street by street Gallowsend goes dark. The papers want a monster. The neighbourhood wants Old Nan, because her little murk-glass charms were found hanging on two of the ladders, and that's about all the evidence anybody in Gallowsend has ever needed.
 
-**Climax:** in the fog on the Sallow docks, Corwin lights the street lamps himself, one by one, so the smugglers can't hide. Tam is saved. Speck, who sold the dark streets, is arrested. Nan's charms were only ever luck charms that the lamplighters bought from her.
+Pell thinks it's simpler. "Somebody wants these streets dark, Vale. Dead men don't light lamps. Ask who does business in the dark."
 
-**Ending:** Corwin goes to Sabine's pauper burial alone and pays for a stone with her name on it. He writes in his notebook that the light showed him fear, and he believed it. Mirela sends the service records after all, with a note: "Next time, ask nicely."
+The answer is smugglers: murk-glass coming in off the river, and worse, girls brought in on night boats for the lantern houses, sold before they've learned the name of the city. The Guild's master, a soft, frightened man named Halloran Speck, has been taking money to slow-walk the relighting. He's not a killer. He's a man who can't say no to anyone with more nerve than him, which is everybody.
 
-**What it is about:** seeing what you expect to see.
+### Sabine
+
+The best thing in the book, readers say, and the worst thing that happens in it, is Sabine.
+
+She works at the Copper Rose on Weir Street. She's twenty-five, she's funny in a hard, quick way, and she's been there long enough to know what everybody who walks in the door wants and how much they'll pay to keep it quiet. She has a regular who's on the night boats, and she starts telling Corwin what he tells her. In return Corwin promises to get her out. He means it. He even writes it down.
+
+They talk in her room with the door shut, because it's the only safe place to talk, and there's a kind of closeness between them that isn't sex and isn't nothing. She teases him about his coat. He tells her about his father, which he's never told anyone. She falls asleep once, mid-sentence, on top of the covers, and he sits in the chair by the window until the bells ring four and lets her.
+
+She's the fourth body. Same ladder, same staging, on a street she had no reason to be on. Corwin knows it's because of him. The wardlight over her shows fear like the others, and something else under it that he can't read, and that he spends the rest of the book trying to.
+
+### Relief
+
+At the third body, Pell's the one who says it: the light's wrong. Corwin looks again, longer this time, and under the terror there's something else entirely. It's relief. Somebody at this scene was so relieved they nearly fell down.
+
+### The turn
+
+The first victim, Gil Ashby, isn't dead. Gil owed the smugglers more than he'd make in ten lifetimes, so he faked his own death with the body of a drowned dockhand nobody missed. He washed the hands because the dockhand's hands were wrong, too soft. The fear Corwin saw was the dockhand's, dying in the river, carried up in the fog. The relief was Gil's, standing in the fog watching himself be buried.
+
+The other deaths are real. They're the smugglers, who never believed Gil was dead, killing lamplighters one by one until somebody tells them where he is. Sabine found out. That's why she's dead.
+
+### The docks
+
+The end of the book is the night the smugglers bring in a boat they can't afford to lose, and every lamp in Gallowsend is dark. Corwin climbs the ladders himself, his father's route, one street after another, and lights them, one, two, ten, thirty, with Pell below him limping from ladder to ladder holding the bottom and swearing at his knee. By the time the boat touches the dock, the whole quarter is lit up like a wedding. There's nowhere to hide. The girls in the hold walk off the boat into the light.
+
+Gil Ashby is found alive in a cellar and arrested for the dockhand, which is fair. Speck is arrested for the streets, which is also fair. Nan's charms turn out to be luck charms the lamplighters bought from her themselves, because they were scared. "And a fat lot of good they did," Nan says. "Should've bought the expensive ones."
+
+### After
+
+Corwin pays for Sabine's stone himself, at the pauper's ground on the hill, with her real name on it, which he had to go to the Vellum House to find. He has to ask the senior archivist for it, and she gives it to him the first time he asks. She comes to the burial. She doesn't say why.
+
+The last page is his notebook: *The light showed me fear and I believed it. It showed me what I was ready to see. I should have looked longer. I should have looked at her longer.*
+
+Underneath, in a different hand, a note left on his desk with the lamplighters' records that he never got: *Next time, ask nicely. M.S.*
 
 ## Book 2: Ash on Vellum
 
-*Two years later. The book that made the series a hit.*
+### The fire
 
-**The hook:** a fire in the Vellum House burns one wing of the records overnight. In the ashes the Ward finds pages that should not exist: records of people who were never born, and debts owed by the dead.
+Two years later. The book that made the series.
 
-**Act one:** someone has been rewriting Hollowmere, adding people, erasing others and moving property between names. Mirela had the keys to the burned wing. The Ward is told to arrest her.
+It opens with fire. One wing of the Vellum House burns in the middle of the night, the eastern wing, deeds and debts, four hundred years of who owes what to whom. Mirela is the one who rings the alarm. She's still in her nightdress when the Watch arrives, holding a ledger she ran back in for, with her hair singed and her hands blistered, and she won't let anyone take the book from her until Corwin gets there. She hands it to him. She doesn't explain.
 
-**Act two:**
-- Corwin refuses to arrest her and is taken off the case. He and Pell work it at night anyway. Mirela, hiding in Corwin's rooms, and Corwin, sleeping on his own floor, spend a week pretending nothing is happening between them.
-- The wardlight in the burned wing shows grief, deep and old, not malice.
-- They find the **Unwritten**: people who were erased from the records and now cannot own a home, marry or be buried with a name. Some of them are Corwin's own neighbours.
-- Pressed for a name, Corwin beats a forger's runner in an alley until Pell pulls him off. The boy turns out to know nothing. Corwin never forgives himself, and Pell never mentions it again.
-- Corwin's flaw catches up with him. His black notebook, his one trusted record, contains a page in his own handwriting that he does not remember writing.
+In the ashes the next morning they find pages that should not exist. People who were never born, owning houses. Debts owed by people dead a hundred years. Names that were there yesterday and aren't anywhere anymore.
 
-**The turn:** the forger is **Edmund Hale**, Crane's chief clerk. For twenty years he has erased debts for paying clients and added false heirs for others, and he used the same craft to keep a second family in Gallowsend under a forged name: a lover and a daughter who were, on paper, nobody. The grief in the burned wing was not his. It belonged to **Ilse Hale**, his wife. She found out about the forgeries and the other family on the same night, could not bring herself to turn him in, and set the fire to destroy the proof and save the man she still loved. The page in Corwin's notebook was Edmund's work, written to frame Mirela, in a hand he had copied from Corwin's own reports.
+### Somebody's been rewriting the city
 
-**Climax:** a hearing in the Magistrate's court. Corwin's only evidence is his own notebook, which has been proven forgeable. He tears out the false page in front of the court and asks the Unwritten to stand up and say their names. Crane, choosing his side at last, has every name entered back into the records that night.
+Somebody has been changing Hollowmere with a pen, adding people, erasing others, moving property from one name to another like moving furniture. Mirela had a key to the eastern wing. Magistrate Crane needs an arrest by the end of the week. The order comes down to the Ward: bring her in.
 
-**Ending:** Mirela is cleared. The night before she leaves, she comes to his rooms above the bakery and they finally sleep together: chapter 31, the most quoted chapter in the series, which closes the door at the first kiss and opens it again on the morning after. She has been offered a post in another city's archive, and she takes it anyway. On the dock, in the fog, Corwin almost asks her to stay. Their wardlights, held side by side, show the same colour. She leaves.
-The last page: an unsigned letter arrives at Corwin's rooms above the bakery. *"I have read every word you ever wrote down, Inspector. I would never let anyone forge a single line of you. A friend."*
+Corwin refuses. Crane takes him off the case. Corwin and Pell keep working it anyway, at night, from Corwin's rooms over the bakery. Mirela, who can't go home because there are Watchmen outside her door, ends up hiding there too.
 
-**What it is about:** whoever writes your story owns you. It's also why the series sells: the slow burn that finally burns, the letters, and an ending that gives readers the night and then takes her away.
+So now you've got the two of them in two rooms and a bakery, for a week, with Pell coming by every night with files and biscuits and pretending he doesn't notice anything. Corwin sleeps on the floor of his own sitting room and insists he likes it. She steals his shirts because hers smell like smoke. They argue about everything, the case, the archive, the right way to make tea, whether he drinks too much (yes, she says; he says nothing, which is also yes). Some nights they don't argue, and those are worse. Readers will tell you that week is the best thing in the series. Nothing happens in it, and everything does.
 
-## Book 3: The Quiet Hour (unwritten)
+### The Unwritten
 
-*The book the player is writing in Little Shepersville. Only the setup is fixed; the rest comes from how the year goes.*
+The wardlight in the burned wing doesn't show malice. It shows grief. Deep and old and steady, like a stain in the floorboards.
 
-**The setup:**
-- With Mirela gone, the Ward assigns Corwin an assistant, a young archivist who seems made for the job. She is brilliant, tireless and always one step ahead of what he needs.
-- Saint Orra's bells have started ringing during the Quiet Hour, the one hour they are supposed to skip. Every time they do, someone in Hollowmere disappears. They are not dead, just gone from the records and from the memory of the people who knew them.
-- The "friend" is still writing letters.
+They find the Unwritten: people who've been erased from the records and now don't legally exist. They can't rent a room, can't marry, can't be buried with a name. Some of them sleep under the Saint Orra's bridge. Some are working off debts in the lantern houses that they never owed. One of them is the old woman who has sold Corwin his newspaper every morning for nine years. He never knew her name. Now nobody does.
 
-**The mirror:** what happens in Corwin's Hollowmere rhymes with what happens in the player's Little Shepersville. The game does not decide in advance who rings the bells, who the friend is, or whether the assistant is what she seems. The chapters the player writes, and the inspiration spent on them, settle it. A careful reader of Ward Notes will notice the book and the town answering each other.
+### The alley
 
-**Endings for the book itself,** by which inspiration led:
-- **Mystery:** the tightest plot of the series.
-- **Heart:** a love story at last, for Corwin.
-- **Wit:** Pell steals the book.
-- **Drama:** a glamorous villain with a real case.
-- **Dread:** the darkest, best-reviewed ending, and the one the town will remember.
+Somewhere in the middle of the book, Corwin does something he can't take back. A boy who runs messages for a forger won't give him a name, and Corwin's tired and scared for Mirela and three drinks past where he should be. He puts the boy against the wall of an alley and hits him, and keeps hitting him, until Pell gets his arms around him from behind and holds on.
 
-## Fan culture (for Ward Notes and town talk)
+The boy didn't know anything. He was fourteen, the same age Corwin was when he found his father.
 
-- **"Mirevale":** the Corwin and Mirela pairing. Chapter 31 is the fandom's favourite chapter, and the dock scene its favourite heartbreak.
-- **"Justice for Sabine":** readers still argue whether Corwin got her killed.
-- **The notebook theory:** a popular theory that Corwin's notebook is magic. The author has never confirmed it.
-- **"Nan did nothing wrong":** a running joke, and the fans' battle cry.
-- **"Who is the friend?":** the biggest open question after book 2. The leading guesses are Mirela, Ilse Hale, Pell's eldest daughter, and "someone we haven't met yet".
-- **Fan art:** Pell's knee, Corwin's coat, and the blue wardlight on the fog.
+Pell never brings it up again. That's the worst part, for Corwin: Pell being kind about it. Later that night Pell tells him about the body in the Sallow, twenty-two years ago, and the christening. Four lines. Then he says, "So. That's what we are, then. Best get on with being better," and goes home to Hettie.
+
+### The page he didn't write
+
+Then Corwin's religion gets him. In his own black notebook, the one in his coat, the one that never leaves him, there's a page in his handwriting saying he watched Mirela take the key to the eastern wing the night of the fire. He doesn't remember writing it. It's his hand, every letter. And for one whole chapter, the reader doesn't know whether to believe him either.
+
+### The turn
+
+The forger is Edmund Hale, Crane's chief clerk, a gentle, tidy man who brings his wife flowers every Friday. For twenty years he's been erasing debts for people who could pay and adding heirs for people who wanted them, and he used the same pen to keep a second family in Gallowsend under a name that didn't exist. A woman named Lise, and a daughter, nine years old, who on paper is nobody. The forged page in Corwin's notebook is Edmund's work, copied from a hundred of Corwin's reports, slipped into his coat at the Watch house.
+
+The grief in the burned wing wasn't Edmund's. It was his wife's.
+
+Ilse Hale found out about the forgeries and the other family on the same night, from the same ledger. She sat in the eastern wing until two in the morning with that ledger in her lap. She couldn't turn him in, and she couldn't stop loving him, and she couldn't stand to know any of it. So she lit a match. Then she went home and got into bed next to him, and in the morning she made him eggs.
+
+### The hearing
+
+The end is a hearing in the Magistrate's court. Corwin's only real evidence is his own notebook, and the notebook has just been proven forgeable. So he stands up in front of the court and tears the false page out, and then the next one, and then the next. Pages he did write, true ones, his whole religion. "These can be forged," he says. "Ink can be forged. Them, you can't." And he asks the Unwritten in the gallery to stand up and say their names out loud.
+
+They do. It takes almost an hour. The newspaper woman goes last. Her name is Agnes Thorne.
+
+Crane, who has been sitting very still through all of it, chooses a side at last. Every name gets entered back into the records that night, by hand, and Crane writes the first one himself.
+
+### Chapter 31
+
+Mirela is cleared. A week later she's offered the head archivist's post in Calder, two days' sail up the coast, and she takes it, because it's the job she's wanted her whole life and because she won't stay anywhere to be rescued.
+
+The night before she sails, she comes up the stairs past the bakery and knocks on his door. Neither of them says anything clever for once. The chapter ends with her taking his coat off him, the old one, and dropping it on the floor, and him laughing for the first time in the book. Then the door closes.
+
+The next chapter is the morning. Bread smell. Bells. She's wearing his shirt again, and they talk for a long time about nothing, and about her father, and about his, and he tells her about the pipe in the drawer. She tells him to throw it away. He says he will. Readers still argue about whether he did.
+
+Then the dock, in the fog, with both of their wardlights lit side by side, and both of them showing the same color, and the boat. He almost asks her to stay. She almost waits for him to. Then the gangway comes up, and it's too late, and both of them know it was always going to be.
+
+### The letter
+
+The last page: Corwin comes home, and there's a letter on his table. No stamp. Nobody saw it delivered. The bakery was open all morning.
+
+*I have read every word you ever wrote down, Inspector. Every page, every notebook. I would never let anyone forge a single line of you. Not ever.*
+
+*A friend.*
+
+## Book 3: The Quiet Hour
+
+*This is the book the player is writing in Little Shepersville. Only the start is fixed. The rest comes out of the year.*
+
+It's winter in Hollowmere. Mirela's letters from Calder come every week and then every other week, and Corwin reads each one twice and answers half of them. Pell's knee is worse. Hettie wants him to retire. He won't talk about it.
+
+The Ward assigns Corwin an assistant, a young archivist from the Vellum House who is, honestly, perfect. She's brilliant and tireless and always one step ahead of what he needs. His tea is ready before he wants it. The file he was about to ask for is on his desk. She's read all his books (his reports, she means, but she calls them books), and she seems to remember all of them better than he does. Pell likes her right away, then a little less every week, without being able to say why.
+
+And Saint Orra's bells have started ringing in the Quiet Hour. The hour they're supposed to skip. Every time they ring, someone in Hollowmere is gone in the morning. Not dead: gone. Gone from the Vellum House records, gone from their neighbours' memories, gone from the photographs on their own mantelpieces. Corwin only knows they ever existed because they're in his notebook.
+
+And the letters from the friend keep coming. Kinder each time.
+
+Who's ringing the bells, who the friend is, and whether the assistant is anything other than what she seems are not decided in advance. The chapters the player writes, and the life he lives while he writes them, decide it. A careful reader will notice Hollowmere and Little Shepersville answering each other, chapter by chapter. Whether that's a coincidence is up to the reader.
+
+## Ward Notes
+
+This is what the fans talk about, on Wizra's blog and in town.
+
+- **Mirevale.** Chapter 31 is the most quoted chapter in the series, for the door closing and for the morning after. The dock is the most cried-over.
+- **"Justice for Sabine."** Readers still fight about whether Corwin got her killed. (He did, sort of. He knows it.)
+- **"Nan did nothing wrong."** The fandom's battle cry, ironic and sincere at once.
+- **The pipe.** Did he throw it away? The author has never said.
+- **Who is the friend?** The biggest question after book 2. The popular guesses are Mirela, Ilse Hale, Pell's eldest daughter, Agnes Thorne, and "somebody we haven't met yet", which is the one that wins the polls.
+- **Pell's four lines.** People get them tattooed. *So. That's what we are, then. Best get on with being better.*
