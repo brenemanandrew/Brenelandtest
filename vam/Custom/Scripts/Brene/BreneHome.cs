@@ -136,7 +136,7 @@ namespace Brene
         IEnumerator PressVam(string[] labels, string what, Action fallback)
         {
             Button hit = FindVam(labels);
-            if (hit == null) { Send("ShowMainHUD"); float until = Time.realtimeSinceStartup + 0.4f; while (Time.realtimeSinceStartup < until) yield return null; hit = FindVam(labels); }
+            if (hit == null) { Send("ToggleMainHUD"); float until = Time.realtimeSinceStartup + 0.4f; while (Time.realtimeSinceStartup < until) yield return null; hit = FindVam(labels); }
             if (hit != null)
             {
                 CloseHome(false);
@@ -145,7 +145,7 @@ namespace Brene
             }
             LogVamButtons();
             if (fallback != null) { CloseHome(false); fallback(); yield break; }
-            CloseHome(false); Send("ShowMainHUD");
+            CloseHome(false);
             homeLogged = true;
             Report("Brene home: could not find VaM's " + what + " button. VaM's menu is open instead; pick " + what + " there. (Labels seen are in output_log.txt.)");
         }
@@ -172,9 +172,11 @@ namespace Brene
         {
             if (homeLogged) return; homeLogged = true;
             var names = new List<string>();
+            var mine = new HashSet<Transform>(); foreach (var c in Canvases()) if (c != null) mine.Add(c.transform);
             foreach (var b in UnityEngine.Object.FindObjectsOfType<Button>())
             {
                 if (b == null || b.GetComponentInParent<Atom>() != null) continue;
+                var cv = b.GetComponentInParent<Canvas>(); if (cv != null && mine.Contains(cv.rootCanvas.transform)) continue;
                 var t = b.GetComponentInChildren<Text>(); if (t == null) continue;
                 var s = t.text.Trim(); if (s != "" && s.Length < 40 && !names.Contains(s)) names.Add(s);
             }

@@ -118,7 +118,8 @@ namespace Brene
                 if (Report != null && (doneId != 0 || Time.realtimeSinceStartup > nextReport))
                 {
                     nextReport = Time.realtimeSinceStartup + 1f;
-                    var rep = Report(); if (doneId != 0) { rep["done"].AsInt = doneId; if (doneErr != null) rep["error"] = doneErr; doneId = 0; doneErr = null; }
+                    JSONClass rep = null; try { rep = Report(); } catch (Exception ex) { rep = new JSONClass(); if (pollLogged++ < 3) UnityEngine.Debug.Log("Brene: scene report failed: " + ex.Message); }
+                    if (doneId != 0) { rep["done"].AsInt = doneId; if (doneErr != null) rep["error"] = doneErr; doneId = 0; doneErr = null; }
                     var pr = new UnityWebRequest(Url + "/vam", "POST");
                     pr.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(rep.ToString())); pr.downloadHandler = new DownloadHandlerBuffer();
                     pr.SetRequestHeader("Content-Type", "application/json"); pr.timeout = 2;
@@ -129,6 +130,7 @@ namespace Brene
                 if (req.isNetworkError || req.isHttpError)
                 {
                     Error = "The Brene relay is not answering on " + Url + " (" + req.error + ")";
+                    if (pollLogged++ < 3 || Connected) UnityEngine.Debug.Log("Brene: relay poll failed: " + Url + "/state: " + req.error + (req.isHttpError ? " (HTTP " + req.responseCode + ")" : ""));
                     if (Time.realtimeSinceStartup - lastOk > 2f) { Connected = false; Glasses = false; Hands.Clear(); }
                     req.Dispose(); until = Time.realtimeSinceStartup + 1f; while (Time.realtimeSinceStartup < until) yield return null; continue;
                 }
@@ -136,7 +138,7 @@ namespace Brene
                 {
                     var j = JSON.Parse(req.downloadHandler.text);
                     if (j == null) Error = "The relay sent an answer Brene could not read";
-                    else { Read(j); lastOk = Time.realtimeSinceStartup; Connected = true; Error = ""; }
+                    else { if (!Connected) UnityEngine.Debug.Log("Brene: relay connected at " + Url); Read(j); lastOk = Time.realtimeSinceStartup; Connected = true; Error = ""; }
                 }
                 catch (Exception ex) { Error = "The relay sent an answer Brene could not read: " + ex.Message; }
                 req.Dispose();
@@ -174,7 +176,7 @@ namespace Brene
 
         // ---- one JSON request to the relay: every panel's questions and answers go through here ----
         // done(answer, error): error is null when all is well; the answer is still given when the relay sent one with its error
-        static int netLogged;
+        static int netLogged, pollLogged;
         public IEnumerator Json(string method, string path, JSONNode body, int timeout, Action<JSONNode, string> done)
         {
             var req = new UnityWebRequest(Url + path, method); req.downloadHandler = new DownloadHandlerBuffer(); req.timeout = timeout;

@@ -78,7 +78,7 @@ namespace Brene
             try
             {
                 var d = pDock != null ? pDock.Root : null;
-                UnityEngine.Debug.Log("Brene started: panels " + Panel.All.Count + ", dock " + (d == null ? "missing" : (d.gameObject.activeInHierarchy ? "shown" : "hidden") + " at " + d.anchoredPosition + " size " + d.sizeDelta) + ", panel size " + uiSize.val + ", screen " + Screen.width + "x" + Screen.height + ", canvas " + (canvasGo != null && canvasGo.activeSelf ? "on" : "off"));
+                UnityEngine.Debug.Log("Brene started: panels " + Panel.All.Count + ", dock " + (d == null ? "missing" : (d.gameObject.activeInHierarchy ? "shown" : "hidden") + " at " + d.anchoredPosition + " size " + d.sizeDelta) + ", panel size " + uiSize.val + ", screen " + Screen.width + "x" + Screen.height + ", canvas " + (canvasGo != null && canvasGo.activeSelf ? "on" : "off") + ", relay " + link.Url);
             }
             catch (Exception e) { Report("Brene start note failed: " + e.Message); }
         }
