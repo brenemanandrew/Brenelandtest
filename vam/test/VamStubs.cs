@@ -32,7 +32,7 @@ namespace UnityEngine
         public T AddComponent<T>() where T : Component { return default(T); } public T GetComponent<T>() { return default(T); }
         public T GetComponentInParent<T>() { return default(T); }
         public void SetActive(bool v) { } public void SendMessage(string m, SendMessageOptions o) { } public void SendMessage(string m, object a, SendMessageOptions o) { }
-        public static GameObject CreatePrimitive(PrimitiveType t) { return null; }
+        public static GameObject CreatePrimitive(PrimitiveType t) { return null; } public static GameObject Find(string n) { return null; }
     }
     public class Transform : Component, IEnumerable
     {
@@ -57,7 +57,7 @@ namespace UnityEngine
     public struct Rect { public float x, y, width, height; public Vector2 size; public bool Contains(Vector2 p) { return false; } public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; size = new Vector2(w, h); } }
     public class RectOffset { public RectOffset(int l, int r, int t, int b) { } }
     public struct Ray { public Vector3 origin, direction; }
-    public static class Mathf { public const float PI = 3.14159f; public static float Abs(float v) { return v; } public static float Exp(float v) { return v; } public static float Clamp(float v, float a, float b) { return v; } public static int Clamp(int v, int a, int b) { return v; } public static float Clamp01(float v) { return v; } public static float Sqrt(float v) { return v; } public static float Max(float a, float b) { return a; } public static int Max(int a, int b) { return a; } public static float Min(float a, float b) { return a; } public static int FloorToInt(float v) { return 0; } public static int RoundToInt(float v) { return 0; } public static float Floor(float v) { return v; } public static float Atan2(float y, float x) { return 0; } public static float Cos(float a) { return 0; } public static float Sin(float a) { return 0; } }
+    public static class Mathf { public const float PI = 3.14159f; public static float Lerp(float a, float b, float t) { return a; } public static float Abs(float v) { return v; } public static float Exp(float v) { return v; } public static float Clamp(float v, float a, float b) { return v; } public static int Clamp(int v, int a, int b) { return v; } public static float Clamp01(float v) { return v; } public static float Sqrt(float v) { return v; } public static float Max(float a, float b) { return a; } public static int Max(int a, int b) { return a; } public static float Min(float a, float b) { return a; } public static int FloorToInt(float v) { return 0; } public static int RoundToInt(float v) { return 0; } public static float Floor(float v) { return v; } public static float Atan2(float y, float x) { return 0; } public static float Cos(float a) { return 0; } public static float Sin(float a) { return 0; } }
     public static class Screen { public static int width, height; }
     public static class Debug { public static void Log(object o) { } public static void LogError(object o) { } }
     public static class Time { public static float realtimeSinceStartup, deltaTime; }

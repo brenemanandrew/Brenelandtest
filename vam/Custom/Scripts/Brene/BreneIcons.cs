@@ -220,34 +220,45 @@ namespace Brene
             mat = MakeMat();
             float sx = left ? -1f : 1f;   // a left hand is the right one mirrored (by placing the pieces, not by scaling)
             // all in metres, index fingertip at the origin, x across the hand (toward the little finger), y up (the back), z along the fingers
-            Piece(PrimitiveType.Sphere, new Vector3(0.021f * sx, -0.010f, -0.124f), new Vector3(0.064f, 0.026f, 0.100f), Quaternion.identity);   // palm
-            Finger(sx, 0.000f, -0.076f, 0.000f, 0.0080f);    // index
-            Finger(sx, 0.0175f, -0.076f, 0.006f, 0.0085f);   // middle
-            Finger(sx, 0.0345f, -0.078f, -0.003f, 0.0080f);  // ring
-            Finger(sx, 0.0495f, -0.083f, -0.026f, 0.0070f);  // little
-            Bone(new Vector3(-0.004f * sx, -0.016f, -0.160f), new Vector3(-0.030f * sx, -0.012f, -0.120f), 0.0105f);   // thumb, base
-            Bone(new Vector3(-0.030f * sx, -0.012f, -0.120f), new Vector3(-0.042f * sx, -0.010f, -0.088f), 0.0090f);   // thumb, tip
-            Bone(new Vector3(0.021f * sx, -0.010f, -0.172f), new Vector3(0.021f * sx, -0.012f, -0.215f), 0.024f);      // wrist
+            Piece(go.transform, PrimitiveType.Sphere, new Vector3(0.021f * sx, -0.010f, -0.124f), new Vector3(0.064f, 0.026f, 0.100f), Quaternion.identity);   // palm
+            Bone(go.transform, new Vector3(0.021f * sx, -0.010f, -0.172f), new Vector3(0.021f * sx, -0.012f, -0.215f), 0.024f);                            // wrist
+            // fingers 1-4 (index to little) and the thumb (0): each a pivot at its base and one at its middle, named so a finger
+            // tracker (the BreneFingers plugin) can bend them: "Finger<n>" and "Finger<n>/Mid", turned about their x axis
+            Finger(1, sx, 0.000f, -0.076f, 0.000f, 0.0080f);
+            Finger(2, sx, 0.0175f, -0.076f, 0.006f, 0.0085f);
+            Finger(3, sx, 0.0345f, -0.078f, -0.003f, 0.0080f);
+            Finger(4, sx, 0.0495f, -0.083f, -0.026f, 0.0070f);
+            var th = Pivot(go.transform, "Finger0", new Vector3(-0.004f * sx, -0.016f, -0.160f), Quaternion.Euler(0, -35f * sx, 0));
+            Bone(th, Vector3.zero, new Vector3(0, 0, 0.040f), 0.0105f);
+            var tm = Pivot(th, "Mid", new Vector3(0, 0, 0.040f), Quaternion.identity);
+            Bone(tm, Vector3.zero, new Vector3(0, 0, 0.030f), 0.0090f);
             go.SetActive(false);
         }
-        // a finger: knuckle at z0, tip at z1, in two bends so it is not a stiff rod
-        void Finger(float sx, float x, float z0, float z1, float r)
+        // a finger straight along z from its knuckle (z0) to its tip (z1), in two parts with a pivot at the knuckle and the middle
+        void Finger(int n, float sx, float x, float z0, float z1, float r)
         {
-            var a = new Vector3(x * sx, -0.004f, z0); var m = new Vector3(x * sx, -0.002f, z0 + (z1 - z0) * 0.55f); var b = new Vector3(x * sx, -0.006f, z1 - r);
-            Bone(a, m, r * 1.1f); Bone(m, b, r);
+            float len = z1 - r - z0, a = len * 0.55f;
+            var k = Pivot(go.transform, "Finger" + n, new Vector3(x * sx, -0.004f, z0), Quaternion.identity);
+            Bone(k, Vector3.zero, new Vector3(0, 0, a), r * 1.1f);
+            var m = Pivot(k, "Mid", new Vector3(0, 0, a), Quaternion.identity);
+            Bone(m, Vector3.zero, new Vector3(0, 0, len - a), r);
         }
-        // a rounded rod from a to b, radius r
-        void Bone(Vector3 a, Vector3 b, float r)
+        static Transform Pivot(Transform parent, string name, Vector3 pos, Quaternion rot)
+        {
+            var g = new GameObject(name); g.transform.SetParent(parent, false); g.transform.localPosition = pos; g.transform.localRotation = rot; return g.transform;
+        }
+        // a rounded rod from a to b (in parent's space), radius r
+        void Bone(Transform parent, Vector3 a, Vector3 b, float r)
         {
             var d = b - a; float len = d.magnitude;
-            Piece(PrimitiveType.Capsule, (a + b) * 0.5f, new Vector3(2 * r, (len + 2 * r) * 0.5f, 2 * r), Quaternion.FromToRotation(Vector3.up, d));
+            Piece(parent, PrimitiveType.Capsule, (a + b) * 0.5f, new Vector3(2 * r, (len + 2 * r) * 0.5f, 2 * r), Quaternion.FromToRotation(Vector3.up, d));
         }
-        void Piece(PrimitiveType kind, Vector3 pos, Vector3 size, Quaternion rot)
+        void Piece(Transform parent, PrimitiveType kind, Vector3 pos, Vector3 size, Quaternion rot)
         {
             var p = GameObject.CreatePrimitive(kind); p.name = "Piece";
             var col = p.GetComponent<Collider>(); if (col != null) { col.enabled = false; UnityEngine.Object.Destroy(col); }   // never bumps anything in the scene
             var ren = p.GetComponent<Renderer>(); if (mat != null) ren.sharedMaterial = mat; ren.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; ren.receiveShadows = false;
-            p.transform.SetParent(go.transform, false); p.transform.localPosition = pos; p.transform.localRotation = rot; p.transform.localScale = size;
+            p.transform.SetParent(parent, false); p.transform.localPosition = pos; p.transform.localRotation = rot; p.transform.localScale = size;
         }
         // an unlit, see-through material: a shader found by name if this VaM build has it, else a copy of the UI's own material
         // (always there: every panel uses it). Which one was used goes to output_log.txt once.
