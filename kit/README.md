@@ -43,3 +43,29 @@ To add it to Breneland-Next:
    `#btn-tutorial` and `/tutorial` at `tut.openHelp()`.
 5. In `handleKeys()`, skip game keys while `tut.running` only for Enter and Escape (the kit engine reads those itself); walking stays free.
 `node kit/tours/test.mjs` runs all four against a fake game with the same ids (52 checks).
+
+## personality/ - scripted townsfolk personalities (ready, not in the game)
+`personality.js`: traits, a daily routine by game hour and weekday, and reaction tables, for any townsperson. No AI, no network.
+- Data per character: `traits` (friendly, chatty, grumpy, shy, energetic...), `likes` / `dislikes` (for gifts), `routine` (stints
+  `{ h, days?, place, activity, anim, hidden? }`, hours may run past 24), `reactions` (event -> weighted lines
+  `{ w, line, emote, mood, when: { night, mood, repeat, friend, stranger, rain, activity, place } }`), `cooldowns`, `phone` (small talk and
+  tasks for kit/phone). Emotes are the game's pose names (bodies-poses.js POSES, listed in `POSE_NAMES`).
+- Engine: `new Personality(def, { seed })`, `.routineAt(hour, day)` (pure, like npcs-day.js), `.react(event, ctx)` -> `{ line, emote,
+  mood, moodDelta, affinity }` or null (cooldowns, repeat bumps sting more, mood drifts back, memory per player, `save()` / `load()`),
+  `.callScript('task' | 'smalltalk', ctx)`, `Personality.roll(id, beat)` for rolls every screen must agree on.
+- Events: greeted, farewell, bumped, ignored, gift (becomes gift-liked / gift-disliked), rain, night, player-wave, player-runs-past,
+  player-dance, player-cheer, helped.
+- Characters: Kevin (hours from kevin-day.js), Belinda (mall-staff.js / mall-staff-day.js, her real greetings), Pat (PAT_HOURS),
+  Lou (LOU_HOURS), Joyce (hours inferred: joyce-day.js was not read), and `townsfolk({ id, name, ... })` for anyone else.
+
+To add it to Breneland-Next:
+1. Copy `personality.js` into `public/js/`.
+2. Make one `Personality` per townsperson you want to react (e.g. `npcs.npcs.filter(d => d.kind === 'human')`, with
+   `KEY_CHARACTERS[d.npc] || townsfolk({ id: d.id, name: d.name })`).
+3. In main.js `interact()` (target.kind === 'npc'), call `const r = pers.react('greeted', { now: performance.now() / 1000, hour, who: profile.id, name: profile.name })`
+   and, when `r`, show it like Belinda's greeting in mall-staff.js: `ui.say(npc.body.root, r.line, 3.6, 2.3); audio.speak(...); npc.body.say?.(1 + r.line.length * 0.05);`
+   and `npcs.local.set(npc.id, { anim: r.emote, until: now + 2.6 })`. The hour is `hourAt(net.serverNow() / 1000)` from npcs-day.js.
+4. Bumps: `player.dynamic` (main.js) already lists the bodies you touch; call `react('bumped')` when one is hit. Runs past: player speed
+   over the run threshold within 2 m of an NPC. Waves and dances: in `doEmote(e)`, react for the nearest NPC (`npcs.nearest`).
+5. Keep the shared plans (where people are) in npcs.js / npcs-day.js; use `routineAt` to write new ones or to check them.
+`node kit/personality/test.mjs` (49 checks: routines, determinism, cooldowns, gifts, mood memory, phone scripts, the demo page).
