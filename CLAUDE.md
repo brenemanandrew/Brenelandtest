@@ -15,6 +15,7 @@ Andrew's modular character creator for his Three.js game Breneland. This repo is
 - `Dockerfile`, `nginx.conf`, `fly.toml`, `.github/workflows/fly-deploy.yml` - Fly deploy on push to `main`. Both runs so far FAILED at `flyctl deploy`. Likely missing repo secret `FLY_API_TOKEN` or an app-name mismatch. Unresolved.
 - `brenai/` - separate app: Wizra, a chat persona for brenai.fly.dev running on the PC model via a bridge like the townsfolk (Node, own Dockerfile/fly.toml, deploy workflow `brenai-deploy.yml`). See `brenai/README.md`. Not part of Breneland.
 - `vam/` - Brene for Virt-a-Mate: the VaM plugin (`vam/Custom/Scripts/Brene`) and its specs. Its relay lives in the Brenebase repo (`pc/brene-relay`), run on the PC by Brenebase's agent. See `vam/README.md`. Not part of Breneland.
+- `kit/` - drop-in pieces for the Breneland game (Breneland-Next, not in any repo here), built and tested here first. `kit/tutorial/` is the tutorial engine. See `kit/README.md`. Breneland never talks to Brenai or VaM: techniques may be shared, code and data do not cross over.
 - `pipeline/` - everything that builds `site/`:
   - `poser/index.html` - the builder source (one file, Three.js r181 from CDN). `<!--MODELS-->` is filled by the build.
   - `scripts/build.py` - builds `poser/index_embedded.html` and the data files, and a test copy in `/home/claude/ptest`.

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breneland tutorial demo</title>
+<style>body{margin:0;background:#0d1020;color:#eee;font:15px system-ui}#bar{position:fixed;top:10px;left:10px;display:flex;gap:8px}
+#bar button{font:inherit;padding:10px 14px;border-radius:10px;border:0;background:#2a3150;color:#fff}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body>
+<div id="bar"><button id="outfitTab">Outfit</button><button id="hairTab">Hair</button><button id="helpBtn">Help</button></div>
+<canvas id="view"></canvas>
+<script type="module">
+// A stand-in "game": a flat world drawn on a canvas, a mirror at (2, 1, 0) and a player you move with the arrow keys.
+// In Breneland the project function is THREE's: (x, y, z) => new THREE.Vector3(x, y, z).project(camera)
+import { Tutorial } from './tutorial.js';
+const cv = document.getElementById('view'), g = cv.getContext('2d');
+const mirror = { x: 2, y: 1, z: 0 }, player = { x: -2, y: 1, z: 0 };
+const project = (x, y, z) => ({ x: x / 4, y: (y - 1) / 2.5, z: 0.5 });   // world -> -1..1 on the canvas
+function draw() {
+  cv.width = innerWidth; cv.height = innerHeight; g.fillStyle = '#0d1020'; g.fillRect(0, 0, cv.width, cv.height);
+  const at = p => { const c = project(p.x, p.y, p.z); return [(c.x + 1) / 2 * cv.width, (1 - c.y) / 2 * cv.height]; };
+  let [mx, my] = at(mirror); g.fillStyle = '#7fd4ff'; g.fillRect(mx - 20, my - 50, 40, 100);
+  let [px, py] = at(player); g.fillStyle = '#ffb27f'; g.beginPath(); g.arc(px, py, 22, 0, 7); g.fill();
+  requestAnimationFrame(draw);
+}
+draw();
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') player.x += 0.25; if (e.key === 'ArrowLeft') player.x -= 0.25; });
+const near = () => Math.abs(player.x - mirror.x) < 0.6;
+window.__demo = { player, mirror };   // for the test
+const tut = new Tutorial({ project, canvas: cv, storageKey: 'demo.tutorial', onFinish: (id, all) => { window.__finished = { id, all }; } });
+tut.add({ id: 'welcome', name: 'Welcome', about: 'a 1 minute tour', atStart: true, steps: [
+  { title: 'Welcome to Breneland', text: 'This is your dressing room. This tour takes a minute.' },
+  { title: 'Your mirror', text: 'Walk up to the mirror (arrow keys).', target: () => mirror, done: near, waitText: 'Walk to the mirror...' },
+  { title: 'Outfit', text: 'Pick your clothes here.', target: '#outfitTab' },
+  { title: 'Help', text: 'Every tour is in Help, any time.', target: '#helpBtn' },
+]});
+tut.add({ id: 'hair', name: 'Hair', about: 'styles and colours', steps: [{ title: 'Hair', text: 'Styles live here.', target: '#hairTab' }] });
+document.getElementById('helpBtn').onclick = () => tut.openHelp();
+window.__tut = tut;
+tut.startAtStart();
+</script></body></html>
