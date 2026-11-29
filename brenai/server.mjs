@@ -1043,6 +1043,10 @@ async function handle(req, res) {
         if (act === 'go') return done(LS.go(S, String(b.place || '')));
         if (act === 'rest') return done(LS.rest(S, String(b.until || 'next')));
         if (act === 'write') return done(LS.write(S, String(b.beat || ''), b.score));
+        if (act === 'opening') { const i = LS.openingIndex(S, String(b.season || '')), o = S.openings && S.openings[i]; if (!o) return json(res, 404, { error: 'No such season yet.' }); if (o.text) return json(res, 200, { season: o.season, text: o.text });
+          if (!brain.ws && !client) return json(res, 503, { error: 'Her mind on the PC is offline.' }); const key = cur().id + '|opening'; if (storyBusy.has(key)) return json(res, 409, { error: 'Still writing it.' }); storyBusy.add(key);
+          const turn = storyLine.then(async () => { const p = LS.openingPrompt(S, i); if (brain.ws) return brainJob({ system: p.system, messages: p.messages, max_tokens: 520, temperature: 0.9 }); const m = await client.messages.create({ model: MODEL, max_tokens: 900, system: p.system, messages: p.messages }); return m.content.filter(x => x.type === 'text').map(x => x.text).join(''); }); storyLine = turn.catch(() => {});
+          try { o.text = String(await turn).replace(/^\s*(#+ .*|\*\*.*\*\*)\n+/, '').trim().slice(0, 4000); save(); storyBusy.delete(key); return json(res, 200, { season: o.season, text: o.text }); } catch (e) { storyBusy.delete(key); return json(res, 503, { error: e.message }); } }
         if (act === 'say') { const who = String(b.who || ''), said = String(b.text || '').trim().slice(0, 600), no = LS.canSay(S, who), key = cur().id + '|' + who;
           if (no) return json(res, 400, { error: no }); if (!said) return json(res, 400, { error: 'empty' });
           if (storyBusy.has(key)) return json(res, 409, { error: 'She is still answering.' });

@@ -58,7 +58,7 @@ export function start(name, old) {
     cast: { wizra: { rapport: 0, level: 0, mood: 'giddy' }, zoe: { rapport: 0, level: 0, mood: 'flat' }, belinda: { rapport: 0, level: 0, mood: 'happy' }, margo: { rapport: 0, level: 0, mood: 'flat' } },
     hid: { devotion: 10, mask: 90, susp: { wizra: 0, zoe: 0, belinda: 0 } },
     book: { chapter: 1, words: 0, total: 0, missed: 0, mix: {}, done: [] }, insp: { mystery: 1, heart: 0, wit: 0, drama: 0, dread: 0 },
-    flags: {}, done: [], pending: null, talk: {}, lastTalk: {}, texts: [], selfies: [], note: '', gained: {}, ending: null };
+    flags: {}, done: [], pending: null, talk: {}, lastTalk: {}, texts: [], selfies: [], note: '', gained: {}, ending: null, log: [], openings: [{ season: 'autumn', day: 1, text: '' }] };
   S.pending = pendingOf(S, TP.tp1); return S;
 }
 
@@ -179,7 +179,7 @@ export function choose(S, id, answer) {
   const tp = TP[id], a = val(tp.answers, S).find(x => x[0] === answer); if (!a) return { error: 'No such answer.', code: 400 };
   const e = a[2] || {}, lines = (a[3] || []).concat(tp.after ? tp.after(S) : []).map(([who, text, action, mood]) => ({ who, text: text.replace(/\{name\}/g, S.name), actions: action ? [action] : [], mood: mood || S.cast[who].mood }));
   fx(S, e); if (e.words) addWords(S, e.words);
-  S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null;
+  S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
   for (const l of lines) if (S.cast[l.who]) { S.cast[l.who].mood = l.mood; S.lastTalk[l.who] = S.day; }
   if (id === 'tp2' && S.flags.cv_visit) text(S, 'wizra', 'I\'m outside the cabin. I brought the CV. And references. And soup. No pressure!!');
   openScene(S); return { lines, state: view(S) };
@@ -207,7 +207,7 @@ function addWords(S, n) { const b = S.book, out = { words: n, finished: [] }; b.
 const chaptersDone = S => S.book.done.length;
 /* one day turns over: quiet words, texts, Wizra's note, suspicion, deadlines. Returns what happened, for a summary. */
 function newDay(S, sum) {
-  S.day++; S.slot = 0; S.gained = {}; if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
+  S.day++; S.slot = 0; S.gained = {}; if (S.day <= LAST_DAY && seasonOf(S.day) !== seasonOf(S.day - 1)) { (S.openings || (S.openings = [])).push({ season: seasonOf(S.day), day: S.day, text: '' }); sum.season = seasonOf(S.day); } if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
   if (S.day > LAST_DAY) return end(S);
   /* neglect: an assistant he has not spoken to in three days minds it */
   { const gap = S.day - (S.lastTalk.wizra || 1); if ((f.hired || f.fan) && gap >= 4 && gap % 4 === 0 && S.hid.devotion < 59) S.hid.devotion++; }   /* (neglect alone stops short of the possessive stage) */
@@ -226,7 +226,7 @@ function newDay(S, sum) {
 }
 const newSum = () => ({ days: 0, words: 0, texts: {}, lines: [], notices: [], selfies: [] });
 function tick(S, sum) { if (S.slot < 3) { S.slot++; S.gained = {}; } else newDay(S, sum); }
-const eventsOf = sum => [...sum.notices.map(t => ({ kind: 'notice', text: t })), ...sum.selfies.map(s => ({ kind: 'selfie', who: 'margo', file: s.file, caption: s.caption }))];
+const eventsOf = sum => [...(sum.season ? [{ kind: 'season', season: sum.season }] : []), ...sum.notices.map(t => ({ kind: 'notice', text: t })), ...sum.selfies.map(s => ({ kind: 'selfie', who: 'margo', file: s.file, caption: s.caption }))];
 const cardOf = sum => ({ days: sum.days, words: sum.words, texts: sum.texts, lines: sum.lines.concat(sum.notices) });
 
 export function go(S, place) {
@@ -298,6 +298,7 @@ export function view(S) {
   const out = { on: S.on, name: S.name, day: S.day, season: seasonOf(Math.min(S.day, LAST_DAY)), time: SLOTS[S.slot], date: d.text, place: S.place, cast, pending: S.pending,
     book: { chapter: Math.min(S.book.chapter, CHAPTERS), words: S.book.words, chapterWords: CHAPTER_WORDS, total: S.book.total, finished: chaptersDone(S), deadline: { day: dl.day, date: dateOf(dl.day).text, chapters: dl.chapters }, missed: S.book.missed },
     inspiration: { ...S.insp }, unread, inbox: S.texts.slice(-12).map(t => ({ who: t.who, text: t.text, date: dateOf(t.day).text, read: t.read })), next: nextHint(S) };
+  { const o = (S.openings || []).slice(-1)[0]; if (o) out.opening = { season: o.season, ready: !!o.text }; }
   if (S.ending) out.ending = S.ending; return out;
 }
 export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, caption: s.caption, at: s.at.date }));
@@ -353,3 +354,20 @@ export function sayDone(S, who, said, raw) {
   const p = partners(S); if (near && p.length >= 2 && !S.flags.known && p.includes(who) && !g.ping) { const o = p.find(x => x !== who && whereIs(S, x) !== S.place); if (o) { g.ping = 1; events.push(text(S, o, pick(TEXTS[o], 'ping', S.seed, S.day, S.slot))); S.hid.susp[o] = clamp(S.hid.susp[o] + 4, 0, 100); } }
   const res = { who, text: out, actions, mood }; const ch = openScene(S); if (ch) res.choice = ch; if (events.length) res.events = events; return res;
 }
+
+// ---------- the season openings ----------
+// Each season opens with a page of book 3, written by the language model from what has happened in the player's year so far,
+// moved into Corwin's Sallowmouth (the books in story/lantern-ward/bible.md). Who in the town stands for whom is left to the page.
+const BOOK = `The Lantern Ward Mysteries, by {name}. Sallowmouth: a river city under fog (the Murk) that remembers feelings. Inspector Corwin Vale of the Lantern Ward, 38, lives above a bakery, carries a wardlight whose blue flame shows old feelings in the fog and burns the bearer's own memory unless it is written down; so he writes everything in black notebooks. Sergeant Dorrit Pell, his partner, big, kind, bad knee, five daughters, refused a wardlight. Mirela Sand, the archivist he loved for one week and then burned out of his memory to save her; she left for Calder and writes to him; he does not remember the week, she does. A "friend" sends him letters. Book 3, The Quiet Hour: winter; Corwin has a new assistant from the Vellum House, brilliant and always a step ahead; Saint Orra's bells have started ringing in the hour they always skip, and each time someone vanishes from the records and from everyone's memory, except Corwin's notebook.`;
+const MOODWORD = { mystery: 'tight and puzzling', heart: 'tender', wit: 'wry and funny', drama: 'big and theatrical', dread: 'quietly wrong' };
+export function openingPrompt(S, i) {
+  const o = S.openings[i], before = (S.log || []).filter(l => l.day < o.day), mix = Object.entries(S.book.mix).sort((a, b) => b[1] - a[1]).map(x => MOODWORD[x[0]]).slice(0, 2);
+  const close = WOMEN.filter(w => S.cast[w].level >= 1).map(w => `${NAME[w]} (${['', 'getting close', 'seeing each other', 'together', 'in love'][S.cast[w].level]})`);
+  const system = [BOOK.replace('{name}', S.name), '',
+    `You are writing as ${S.name}, the author, the opening page of a new part of book 3, for the ${o.season}. About 220 words of the novel itself: prose only, no title, no notes. Close third person on Corwin. Write people the way they talk and think, plainly, with small exact details. Adult novel: it may be dark or tender where the story calls for it, but nothing explicit.`,
+    'The page should quietly echo what has happened in the author\'s own year, moved into Sallowmouth: never name the real people or the real town, change them into the book\'s world. Leave the mysteries open. Never say who the friend is or who rings the bells.'].join('\n');
+  const said = before.length ? before.slice(-8).map(l => `- (${l.season}) ${l.q} He chose: ${l.a}.`).join('\n') : '- Nothing yet: he has just arrived in a small mountain town to finish this book, and hired a research assistant who answered his message in four seconds.';
+  const user = `What has happened in my year so far:\n${said}\nPeople I'm close to: ${close.join(', ') || 'nobody yet'}.\nThe book so far: ${S.book.done.length} of 12 chapters${mix.length ? ', mostly ' + mix.join(' and ') : ''}.\nWrite the opening page for the ${o.season}.`;
+  return { system, messages: [{ role: 'user', content: user }] };
+}
+export const openingIndex = (S, season) => { const list = S.openings || []; if (!season) return list.length - 1; for (let i = list.length - 1; i >= 0; i--) if (list[i].season === season) return i; return -1; };
