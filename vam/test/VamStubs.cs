@@ -16,7 +16,7 @@ namespace UnityEngine
     public class YieldInstruction { }
     public class WaitForSeconds : YieldInstruction { public WaitForSeconds(float s) { } }
     public enum SendMessageOptions { RequireReceiver, DontRequireReceiver }
-    public enum PrimitiveType { Sphere, Cube }
+    public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube }
     public enum CameraClearFlags { Skybox, SolidColor, Depth, Nothing }
     public enum KeyCode { None, Return, KeypadEnter, BackQuote, Tab, Q, F1, Mouse3, Escape }
     public enum TextureFormat { RGBA32 }
@@ -49,7 +49,7 @@ namespace UnityEngine
         public static bool operator ==(Vector3 a, Vector3 b) { return true; } public static bool operator !=(Vector3 a, Vector3 b) { return false; } public override bool Equals(object o) { return true; } public override int GetHashCode() { return 0; }
         public static float Distance(Vector3 a, Vector3 b) { return 0; } public static Vector3 ClampMagnitude(Vector3 v, float m) { return v; } public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { return a; } public static Vector3 Cross(Vector3 a, Vector3 b) { return a; } }
     public struct Vector4 { public Vector4(float a, float b, float c, float d) { } }
-    public struct Quaternion { public static Quaternion identity; public static Quaternion LookRotation(Vector3 f) { return identity; } public static Quaternion LookRotation(Vector3 f, Vector3 up) { return identity; } public static Quaternion Euler(float x, float y, float z) { return identity; } public static Quaternion Inverse(Quaternion q) { return q; } public static Quaternion Slerp(Quaternion a, Quaternion b, float t) { return a; }
+    public struct Quaternion { public static Quaternion identity; public static Quaternion FromToRotation(Vector3 a, Vector3 b) { return identity; } public static Quaternion LookRotation(Vector3 f) { return identity; } public static Quaternion LookRotation(Vector3 f, Vector3 up) { return identity; } public static Quaternion Euler(float x, float y, float z) { return identity; } public static Quaternion Inverse(Quaternion q) { return q; } public static Quaternion Slerp(Quaternion a, Quaternion b, float t) { return a; }
         public static Quaternion operator *(Quaternion a, Quaternion b) { return a; } public static Vector3 operator *(Quaternion a, Vector3 b) { return b; }
         public static bool operator ==(Quaternion a, Quaternion b) { return true; } public static bool operator !=(Quaternion a, Quaternion b) { return false; } public override bool Equals(object o) { return true; } public override int GetHashCode() { return 0; } }
     public struct Color { public static Color white; public float r, g, b, a; public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; } public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
@@ -71,9 +71,10 @@ namespace UnityEngine
     public class Texture : Object { }
     public class Texture2D : Texture { public TextureWrapMode wrapMode; public Texture2D(int w, int h) { } public Texture2D(int w, int h, TextureFormat f, bool m) { } public bool LoadImage(byte[] b) { return true; } public void SetPixels32(Color32[] p) { } public void Apply() { } }
     public class Sprite : Object { public static Sprite Create(Texture2D t, Rect r, Vector2 p, float ppu, uint ex, SpriteMeshType m, Vector4 b) { return null; } }
-    public class Material : Object { public Color color; }
-    public class Renderer : Component { public Material material; }
-    public class Collider : Component { }
+    public class Material : Object { public Color color; public Material(Shader s) { } }
+    public class Shader : Object { public static Shader Find(string n) { return null; } }
+    public class Renderer : Component { public Material material, sharedMaterial; public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode; public bool receiveShadows; }
+    public class Collider : Component { public bool enabled; }
     public class Rigidbody : Component { }
     public class Camera : Behaviour { public static Camera main; public CameraClearFlags clearFlags; public Color backgroundColor; public static Camera[] allCameras; public bool stereoEnabled; public float fieldOfView, nearClipPlane, farClipPlane, depth, aspect; public int cullingMask; public Rect rect; public void CopyFrom(Camera c) { } public void ResetAspect() { }
         public Ray ScreenPointToRay(Vector3 p) { return new Ray(); } public Vector3 WorldToScreenPoint(Vector3 p) { return p; } }
@@ -170,3 +171,5 @@ public class MVRScript : UnityEngine.MonoBehaviour
 public class DAZMorph { public string displayName, morphName; public float morphValue, min, max; }
 public class GenerateDAZMorphsControlUI { public List<DAZMorph> GetMorphs() { return null; } }
 public class DAZCharacterSelector : JSONStorable { public GenerateDAZMorphsControlUI morphsControlUI; }
+
+namespace UnityEngine.Rendering { public enum ShadowCastingMode { Off, On } }

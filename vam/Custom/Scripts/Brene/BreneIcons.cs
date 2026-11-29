@@ -207,25 +207,53 @@ namespace Brene
     // start of the forearm) and shown on a small world-space panel lying in the hand's plane; the colour tints it (pale cyan,
     // warm gold when pressing). Like the headset's own hands it fades out up the forearm: full at the knuckles, gone about
     // 7.5 cm behind the wrist (Brenai's smoothstep(-0.075, 0.03) along the hand).
+    // the hands in the headset: a solid glowing hand at each controller, built from rounded pieces (palm, four fingers, thumb,
+    // wrist), so it reads as a real 3D hand from every angle. The index fingertip sits on the poke point; the back of the hand faces
+    // the controller's top, fingers point where the controller points. Unlit and slightly see-through; no shadows, no colliders.
     public class BreneHand
     {
-        const int W = 160, H = 448;                    // the picture: a right hand seen from the back, fingers up, 10 by 28 cm
-        const float OFF = 128;                         // the hand sits this far up the picture; the forearm fills the space below
-        const float PX = 0.20f / 320f;                 // metres per pixel (the hand itself is 20 cm long)
-        const float WRIST = 22 + OFF;                  // the bottom of the palm: where the fade is measured from
-        const float TIPX = 42, TIPY = 302 + OFF;       // the index fingertip in the picture: it sits on the poke point
-        readonly GameObject go; readonly Image img; readonly bool left;
-        static Sprite sprite;
-
+        readonly GameObject go; readonly Material mat; readonly bool left;
         public BreneHand(string name, bool left)
         {
             this.left = left;
             go = new GameObject(name);
-            var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; c.sortingOrder = 50;
-            var rt = (RectTransform)go.transform; rt.sizeDelta = new Vector2(W, H); rt.pivot = new Vector2(TIPX / W, TIPY / H);
-            var r = Ui.Rect("Hand", rt); Ui.Fill(r, 0, 0, 0, 0);
-            img = r.gameObject.AddComponent<Image>(); img.sprite = Sprite_(); img.raycastTarget = false;
+            mat = new Material(Glow());
+            float sx = left ? -1f : 1f;   // a left hand is the right one mirrored (by placing the pieces, not by scaling)
+            // all in metres, index fingertip at the origin, x across the hand (toward the little finger), y up (the back), z along the fingers
+            Piece(PrimitiveType.Sphere, new Vector3(0.021f * sx, -0.010f, -0.124f), new Vector3(0.064f, 0.026f, 0.100f), Quaternion.identity);   // palm
+            Finger(sx, 0.000f, -0.076f, 0.000f, 0.0080f);    // index
+            Finger(sx, 0.0175f, -0.076f, 0.006f, 0.0085f);   // middle
+            Finger(sx, 0.0345f, -0.078f, -0.003f, 0.0080f);  // ring
+            Finger(sx, 0.0495f, -0.083f, -0.026f, 0.0070f);  // little
+            Bone(new Vector3(-0.004f * sx, -0.016f, -0.160f), new Vector3(-0.030f * sx, -0.012f, -0.120f), 0.0105f);   // thumb, base
+            Bone(new Vector3(-0.030f * sx, -0.012f, -0.120f), new Vector3(-0.042f * sx, -0.010f, -0.088f), 0.0090f);   // thumb, tip
+            Bone(new Vector3(0.021f * sx, -0.010f, -0.172f), new Vector3(0.021f * sx, -0.012f, -0.215f), 0.024f);      // wrist
             go.SetActive(false);
+        }
+        // a finger: knuckle at z0, tip at z1, in two bends so it is not a stiff rod
+        void Finger(float sx, float x, float z0, float z1, float r)
+        {
+            var a = new Vector3(x * sx, -0.004f, z0); var m = new Vector3(x * sx, -0.002f, z0 + (z1 - z0) * 0.55f); var b = new Vector3(x * sx, -0.006f, z1 - r);
+            Bone(a, m, r * 1.1f); Bone(m, b, r);
+        }
+        // a rounded rod from a to b, radius r
+        void Bone(Vector3 a, Vector3 b, float r)
+        {
+            var d = b - a; float len = d.magnitude;
+            Piece(PrimitiveType.Capsule, (a + b) * 0.5f, new Vector3(2 * r, (len + 2 * r) * 0.5f, 2 * r), Quaternion.FromToRotation(Vector3.up, d));
+        }
+        void Piece(PrimitiveType kind, Vector3 pos, Vector3 size, Quaternion rot)
+        {
+            var p = GameObject.CreatePrimitive(kind); p.name = "Piece";
+            var col = p.GetComponent<Collider>(); if (col != null) { col.enabled = false; UnityEngine.Object.Destroy(col); }   // never bumps anything in the scene
+            var ren = p.GetComponent<Renderer>(); ren.sharedMaterial = mat; ren.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; ren.receiveShadows = false;
+            p.transform.SetParent(go.transform, false); p.transform.localPosition = pos; p.transform.localRotation = rot; p.transform.localScale = size;
+        }
+        // an unlit, see-through shader that every VaM build has (the UI's own first)
+        static Shader Glow()
+        {
+            foreach (var n in new string[] { "UI/Default", "Sprites/Default", "Unlit/Color", "Standard" }) { var sh = Shader.Find(n); if (sh != null) return sh; }
+            return null;
         }
 
         // tip = the poke point (index fingertip); rot = the controller's rotation (forward = where it points, up = its top)
@@ -233,64 +261,10 @@ namespace Brene
         {
             if (go == null) return;
             if (!go.activeSelf) go.SetActive(true);
-            var t = go.transform;
-            t.rotation = Quaternion.LookRotation(rot * Vector3.up, rot * Vector3.forward);   // lying in the hand's plane, fingers forward
-            t.localScale = new Vector3(left ? -1f : 1f, 1f, 1f) * PX;                      // a left hand is the right one mirrored
-            t.position = tip;
-            img.color = c;
+            go.transform.position = tip; go.transform.rotation = rot;
+            mat.color = new Color(c.r, c.g, c.b, Mathf.Min(c.a, 0.8f));
         }
         public void Hide() { if (go != null && go.activeSelf) go.SetActive(false); }
-        public void Destroy() { if (go != null) UnityEngine.Object.Destroy(go); }
-
-        // ---- the picture ----
-        static float Seg(float px, float py, float ax, float ay, float bx, float by, float r)
-        {
-            float dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; float k = l > 0 ? Mathf.Clamp01(((px - ax) * dx + (py - ay) * dy) / l) : 0;
-            float qx = ax + dx * k - px, qy = ay + dy * k - py; return Mathf.Sqrt(qx * qx + qy * qy) - r;
-        }
-        static float Box(float px, float py, float x0, float y0, float x1, float y1, float r)
-        {
-            float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = (x1 - x0) / 2 - r, hy = (y1 - y0) / 2 - r;
-            float qx = Mathf.Abs(px - cx) - hx, qy = Mathf.Abs(py - cy) - hy;
-            float ox = Mathf.Max(qx, 0), oy = Mathf.Max(qy, 0);
-            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
-        }
-        // two shapes joined with a soft fillet k pixels wide (so the wrist narrows smoothly into the forearm)
-        static float SMin(float a, float b, float k) { float h = Mathf.Clamp01(0.5f + 0.5f * (b - a) / k); return b + (a - b) * h - k * h * (1 - h); }
-        // 0 below e0, 1 above e1, smooth between (GLSL's smoothstep)
-        static float Smooth(float e0, float e1, float x) { float t = Mathf.Clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); }
-        // distance to the hand's edge in pixels: below zero inside
-        static float Dist(float x, float y)
-        {
-            float d = Box(x, y, 28, 22 + OFF, 124, 178 + OFF, 26);                       // palm, wrist to knuckles
-            d = SMin(d, Box(x, y, 40, -80, 112, 60 + OFF, 22), 14);                       // forearm, off the bottom of the picture
-            d = Mathf.Min(d, Seg(x, y, 42, 168 + OFF, 42, 290 + OFF, 12));                // index
-            d = Mathf.Min(d, Seg(x, y, 70, 172 + OFF, 70, 300 + OFF, 12.5f));             // middle
-            d = Mathf.Min(d, Seg(x, y, 97, 168 + OFF, 97, 286 + OFF, 12));                // ring
-            d = Mathf.Min(d, Seg(x, y, 121, 160 + OFF, 124, 250 + OFF, 11));              // little finger
-            d = Mathf.Min(d, Seg(x, y, 40, 70 + OFF, 12, 150 + OFF, 13));                 // thumb, whole, out to the side
-            return d;
-        }
-        static Sprite Sprite_()
-        {
-            if (sprite != null) return sprite;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false); tex.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color32[W * H];
-            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
-            {
-                float d = Dist(x + 0.5f, y + 0.5f);
-                // a bright rim on the edge, a soft glow just outside it, and a faint see-through fill inside
-                float rim = Mathf.Exp(-(d * d) / (2f * 1.6f * 1.6f));
-                float halo = d > 0 ? 0.45f * Mathf.Exp(-d / 3.5f) : 0f;
-                float fill = d < 0 ? 0.10f : 0f;
-                // faded along the hand: gone 7.5 cm (120 px) behind the wrist, full 3 cm (48 px) ahead of it
-                float fade = Smooth(WRIST - 0.075f / PX, WRIST + 0.03f / PX, y + 0.5f);
-                float a = Mathf.Clamp01(Mathf.Max(rim, Mathf.Max(halo, fill))) * fade;
-                px[y * W + x] = new Color32(255, 255, 255, (byte)(255 * a));
-            }
-            tex.SetPixels32(px); tex.Apply();
-            sprite = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(0, 0, 0, 0));
-            return sprite;
-        }
+        public void Destroy() { if (go != null) UnityEngine.Object.Destroy(go); if (mat != null) UnityEngine.Object.Destroy(mat); }
     }
 }
