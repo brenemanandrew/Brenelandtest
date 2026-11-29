@@ -104,7 +104,7 @@ namespace Brene
         public Func<JSONClass> Report;          // what the scene looks like now (people, selected)
         int doneId; string doneErr;
 
-        public const string NOT_RUNNING = "The Brene relay is not running. Double-click start-brene.bat.";
+        public const string NOT_RUNNING = "Brene can't reach the relay. Check the brenebase PC tab and VaM's Allow Plugins Network Access.";
 
         // keeps asking the relay for its state, one request at a time: as fast as it answers while the glasses or hands are
         // sending (about 60 a second on this PC), ten times a second otherwise (enough for the library page's commands).
@@ -182,7 +182,7 @@ namespace Brene
             if (req.isNetworkError)
             {
                 bool late = req.error != null && req.error.ToLowerInvariant().Contains("timeout");
-                req.Dispose(); done(null, late ? "No answer in time. Try again." : NOT_RUNNING); yield break;
+                var why = req.error ?? ""; req.Dispose(); done(null, late ? "No answer in time. Try again." : "Brene can't reach the relay at " + Url + " (" + why + "). If the brenebase PC tab says it is on, turn on VaM's Allow Plugins Network Access and restart VaM."); yield break;
             }
             JSONNode j = null; try { j = JSON.Parse(req.downloadHandler.text); } catch (Exception) { }
             req.Dispose();

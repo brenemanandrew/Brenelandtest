@@ -456,7 +456,7 @@ namespace Brene
             {
                 nextStatus = Time.realtimeSinceStartup + 0.5f;
                 string s;
-                if (!link.Connected) s = "Relay: not running (start-brene.bat)";
+                if (!link.Connected) s = "Relay: not reached (PC tab on? VaM network access on?)";
                 else s = "Glasses: " + (link.Glasses ? (link.HasPos ? "6DOF" : "3DOF") : "none") + "   Hands: " + link.Hands.Count + (vit.HandNote != "" ? "   " + vit.HandNote : "");
                 if (twice) s = "Brene is loaded twice: remove one copy";
                 if (BreneEdit.On) s = "Editing: drag titles to move, corners to resize, buttons between panels";
