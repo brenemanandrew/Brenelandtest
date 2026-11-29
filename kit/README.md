@@ -69,3 +69,50 @@ To add it to Breneland-Next:
    over the run threshold within 2 m of an NPC. Waves and dances: in `doEmote(e)`, react for the nearest NPC (`npcs.nearest`).
 5. Keep the shared plans (where people are) in npcs.js / npcs-day.js; use `routineAt` to write new ones or to check them.
 `node kit/personality/test.mjs` (49 checks: routines, determinism, cooldowns, gifts, mood memory, phone scripts, the demo page).
+
+## phone/ - the phone item (ready, not in the game)
+`phone.js`: a small phone overlay (a button bottom right, Contacts, Missed with a badge, the ring screen with Answer / Decline, the
+call screen with lines and choice buttons; 44 px buttons, fits a phone). Two uses:
+- **Far talk between players**: contacts are the players online now (`remotes.map` in main.js), each with how far away they are; a
+  player within `hearRange` (25 m, voice.js's "people near you") shows "Close by: just talk" instead of a call button. A call rings the
+  other player, who answers or declines; unanswered after 20 s it is a missed call. On the call the two share a text channel. Busy,
+  declined, no answer and "went offline" are all handled.
+- **Townsfolk call you**: `phone.ringFromNpc(personality, 'task' | 'smalltalk', { hour, day, name })` plays a script from
+  kit/personality (`callScript`). Nobody calls while their routine has them asleep or away. Choosing a task's yes calls
+  `onTask(task)` (for the game: `ctx.quests.set(task.id, { title, text })`). Missed townsperson calls can be called back.
+
+The server needs four message types, as a feature module like the others (server.js loads `lib/<name>.js` with `register(api)`; add
+`'phone'` to the list in `featureApiInit()`):
+```js
+// lib/phone.js (sketch: not written into the game, FakeHub in phone.js does the same in memory)
+exports.register = api => {
+  const calls = new Map(); // cid -> { a: sid, b: sid, live }
+  const other = (c, sid) => api.players.get(c.a === sid ? c.b : c.a);
+  api.on('call', (pl, m) => { const to = api.players.get(m.to); const cid = String(m.cid || '').slice(0, 64);
+    if (!to) return api.tell(pl, { t: 'call-ans', cid, ok: false, why: 'gone' });
+    if (Date.now() - (pl.lastRing || 0) < 3000) return; pl.lastRing = Date.now();          // rate limit
+    calls.set(cid, { a: pl.sid, b: to.sid, live: false }); api.tell(to, { t: 'call', from: pl.sid, name: pl.name, cid }); });
+  api.on('call-ans', (pl, m) => { const c = calls.get(m.cid); if (!c || c.b !== pl.sid) return; if (m.ok) c.live = true; else calls.delete(m.cid);
+    const a = api.players.get(c.a); if (a) api.tell(a, { t: 'call-ans', cid: m.cid, ok: !!m.ok, why: api.cleanText(m.why, 12) }); });
+  api.on('call-line', (pl, m) => { const c = calls.get(m.cid); if (!c || !c.live || (pl.sid !== c.a && pl.sid !== c.b)) return;
+    const o = other(c, pl.sid), text = api.cleanText(m.text, 200); if (o && text) api.tell(o, { t: 'call-line', cid: m.cid, from: pl.sid, text }); });
+  api.on('call-end', (pl, m) => { const c = calls.get(m.cid); if (!c || (pl.sid !== c.a && pl.sid !== c.b)) return; calls.delete(m.cid);
+    const o = other(c, pl.sid); if (o) api.tell(o, { t: 'call-end', cid: m.cid, why: api.cleanText(m.why, 12) || 'hangup' }); });
+  api.onLeave(pl => { for (const [cid, c] of calls) if (c.a === pl.sid || c.b === pl.sid) { calls.delete(cid); const o = other(c, pl.sid); if (o) api.tell(o, { t: 'call-end', cid, why: 'gone' }); } });
+};
+```
+Voice on a call (not built): voice.js already sends binary frames that lib/voice.js routes by distance; a call would add "and to my call
+peer, whatever the distance" there. That was not read in detail, so it is only a pointer.
+
+To add it to Breneland-Next:
+1. Copy `phone.js` into `public/js/` (and `personality.js` for townsfolk calls) and `lib/phone.js` (above) into the server; add `'phone'` to
+   server.js's feature list.
+2. In main.js after `net` and `remotes` exist:
+   `const phone = new Phone({ transport: net, me: () => ({ sid: net.sid, name: profile.name }), contacts: () => [...remotes.map.values()].map(r => ({ sid: r.sid, name: r.name, color: r.color, dist: Math.hypot(r.ch.root.position.x - player.pos.x, r.ch.root.position.z - player.pos.z) })), onTask: t => ctx.quests.set(t.id, { title: t.title, text: t.text }), ring: on => on && audio.ui('chime') });`
+   (`net.on(type, fn)` and `net.send(obj)` are the transport: main.js already uses both that way.)
+3. Townsfolk calls: now and then (e.g. once per in-game hour, a shared-clock roll so it is not spammy) pick a key character whose
+   routine has them available and call `phone.ringFromNpc(pers, 'task' | 'smalltalk', { hour, day, name: profile.name })`.
+4. Make it an item if wanted: show `phone.button` only when the inventory has a phone (Kevin's Tool Crib could sell it).
+5. While typing in the call box, set `input.typing = true` (as the chat box does) so WASD does not walk.
+`node kit/phone/test.mjs` (27 checks: contacts, ring, answer, lines both ways, hang up, decline, missed and call back, a townsperson's
+task call, nobody calls at night, the other player leaving mid-call, phone-sized).
