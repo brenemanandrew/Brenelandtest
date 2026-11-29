@@ -1,0 +1,72 @@
+BRENE FOR VIRT-A-MATE  -  setting it up on andrews-pc
+=====================================================
+
+Why the PC: the Brene relay, Wizra's model and the picture reader already run there.
+With VaM on the same computer, Brene finds the relay at 127.0.0.1 straight away:
+no Tailscale, no firewall, and the Library page can read your VaM folder.
+
+
+PART 1  -  Get VaM onto the PC (about 20 to 60 minutes, mostly copying)
+-----------------------------------------------------------------------
+VaM is a portable folder, so copying it keeps all your packages, scenes and settings.
+
+1. On the NucBox, close VaM.
+2. Copy the whole VaM folder (the one with VaM.exe in it, for example
+   C:\Users\Andrew\Desktop\VAM1) to the PC. A USB drive or a network share both work.
+   Put it somewhere short with no special characters, for example  D:\VaM
+   (Keep it OUT of OneDrive, Desktop sync or Program Files.)
+3. On the PC, double-click VaM.exe once on the desktop (not the headset) to check it opens.
+   If Windows asks about the firewall for VaM, click Allow.
+
+   If you would rather install fresh: download VaM again from your Patreon/Hub account, unzip it
+   to D:\VaM, then copy your old AddonPackages, Custom and Saves folders into it.
+
+
+PART 2  -  Put Brene in
+-----------------------
+4. Copy the two folders inside "copy-into-VaM" (Custom and Saves) into D:\VaM. Say yes to replace.
+5. Start VaM. Open the main menu > User Preferences > Security:
+   turn ON  "Allow Plugins Network Access". Restart VaM.
+6. Main menu > Session Plugin Presets > Add Plugin > Select File >
+   Custom/Scripts/Brene/Brene.cslist
+   Then save it as the default session preset so Brene loads every time.
+   (Do not also load Brene inside a scene: two copies fight.)
+7. The Home screen appears. The dock (bottom right) should say Glasses / Hands, NOT "Relay not found".
+
+
+PART 3  -  Check the PC side (on brenebase.fly.dev, PC tab)
+------------------------------------------------------------
+8.  Brene relay (VaM): on          (it starts at login by itself)
+9.  Picture reader: ready          (already done)
+10. Wizra's model: on
+11. Optional, so Wizra is the SAME Wizra as in Brenai (shared memory):
+    set the Windows environment variable BRENAI_PIN on the PC (Start > "Edit environment
+    variables for your account" > New: name BRENAI_PIN, value = your Brenai PIN),
+    then restart the PC or the Brenebase agent. Without it Wizra runs on the PC model only.
+
+
+PART 4  -  First test (send the log after)
+------------------------------------------
+12. Home > Creator > + New person.
+13. Start > "From a picture...": the first time it makes the folder
+      D:\VaM\Saves\PluginData\Brene\pictures
+    Put a JPG or PNG of how she should look in there, tap From a picture again, tap the picture.
+14. Skin and Hair steps: picture tiles should fill (wait 10 seconds after VaM starts).
+15. Dock > Phone > Wizra > Text: say hello.
+16. Send Claude the log:  Win+R  >  %USERPROFILE%\AppData\LocalLow\MeshedVR\VaM  >  output_log.txt
+
+
+IN THE HEADSET
+--------------
+- VaM's hands: User Preferences > Navigation / VR 2 tab: make sure hands are ON.
+- Press Brene's buttons with your fingertip. Brene's own glowing hands are off by default
+  (plugin settings: "Brene 3D hands (VR)").
+- Wrist band on the left forearm. If it sits wrong: plugin settings "Wrist band distance (m)".
+
+
+IF SOMETHING IS OFF
+-------------------
+- Dock says "Relay not found": PC tab, Brene relay, Stop then Start. Then reload Brene.
+- A red error when Brene loads: screenshot it for Claude.
+- VITURE glasses: set VITURE_BAT on the PC to the path of start-viture.bat (PC tab shows "not found" until then).
+- The NucBox can still use Brene over Tailscale (port 8768) if you keep VaM there too.
