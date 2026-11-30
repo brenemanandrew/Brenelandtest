@@ -386,6 +386,27 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - The three tutorial steps advanced on the real gestures.
   - **Not yet tried on a real Quest 3.** The palm direction for tracked hands follows the WebXR joint convention (the wrist joint's -Y leaves the palm). If it feels reversed on the headset, it is one setting to flip.
 
+## AR practice station, the tote outline, QR labels, team notes, points (Andrew, 2026-11-30)
+- **AR practice: a virtual pack station on your table** (menu button 2, and on the setting picker):
+  - Two steps instead of thirteen. "Where your station goes": tap **Use the table I am looking at** (it uses the Quest's own room setup to find the table where you look), or touch the spot. Then "Which way it faces": tap **Facing me**, or touch the back of the station.
+  - The virtual PK04 kit then appears on that table and you run the full parcel steps with your hands: scale, scanner, screen, tote, product, boxes, packing list, tape.
+  - If a trainer saved a shared AR station, its spots are used for the kit.
+- **The tote outline (AR at a real station):** a see-through blue tote (labelled with its HU) sits where totes arrive. Grab the real tote. With your hand on it (grip, pinch or a closed hand) the outline moves and turns with your hands, so it follows the real tote. Set the tote on the bench and the tote step completes by itself. The headset cannot see the tote, so the outline follows your hands, not the tote.
+- **QR labels (experimental):**
+  - Trainer tools has **Print QR labels for a station**: one 4 cm code per spot (bench, totes in, outfeed, screen, keyboard, scanner, both printers, #2/#3/#4/#6/#8 boxes), encoded "ARDEN:spot".
+  - In AR, any "Mark" step has **Read QR labels instead**. The page asks for the camera, reads the labels you look at, and marks those spots.
+  - Per Quest developers, the Quest browser gives web pages the passthrough cameras as an ordinary camera feed. It gives no camera calibration, so the spot is an estimate (a few inches) from the head pose and the code's printed size; touch the spot to correct it.
+  - Codes are read by the browser's own QR reader where it has one, else a small reader (jsQR).
+- **Team notes on steps:** trainer tools has **Notes on steps (shared with the team)**: pick a module and a step, write a tip, save. The note shows under that step on the board for everyone. Pack notes also show in the AR versions. Written on a PC, tablet or phone.
+- **Points:** each step done right first time is worth 10 points (3 with a mistake), and a check-off adds 50. Points show at the bottom of the board, and the end of a run shows the total and a level (every 500 points) per trainee, saved with the record.
+- Tested (`test/ar3.mjs`, Quest 3 emulator):
+  - **Notes:** a shared note showed under its step.
+  - **Points:** they counted.
+  - **QR:** a drawn label was read as "ARDEN:screen" and placed.
+  - **Quick station:** one mark and "Facing me" put the virtual scale exactly on the mark, with all 15 kit pieces.
+  - **Tote outline:** it appeared at the tote spot, followed a gripping hand to the bench, and completed the tote step on release.
+  - **Not tested:** "Use the table I am looking at" (the emulator has no room setup) and real camera reading; both need the headset.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

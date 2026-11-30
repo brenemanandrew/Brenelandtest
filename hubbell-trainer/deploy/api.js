@@ -6,7 +6,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = 8081, PIN = process.env.TRAINER_PIN || '';
 let DIR = '/data'; try { fs.mkdirSync(DIR, { recursive: true }); fs.accessSync(DIR, fs.constants.W_OK); } catch (e) { DIR = '/tmp/ardenvt-data'; fs.mkdirSync(DIR, { recursive: true }); console.error('api: /data is not writable; using', DIR, '(lost on restart)'); }
-const SHARED = path.join(DIR, 'shared.json'), RECORDS = path.join(DIR, 'records.jsonl'), KEYS = ['roomLayout', 'arSetup'];
+const SHARED = path.join(DIR, 'shared.json'), RECORDS = path.join(DIR, 'records.jsonl'), KEYS = ['roomLayout', 'arSetup', 'notes'];
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
 const writeAtomic = (f, s) => { const t = f + '.tmp'; fs.writeFileSync(t, s); fs.renameSync(t, f); };
 const fails = new Map();   // ip -> { n, until }: 10 wrong PINs locks that address out of trainer tools for 5 minutes

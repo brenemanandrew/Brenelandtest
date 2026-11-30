@@ -24,18 +24,12 @@ out.firstMark = await title();
 out.hiddenInAR = await ev(() => { const T = window.TR; return { tkCase: T.isVisible(T.OBJ.tk_c48), truck: T.isVisible(T.truck), calBox: T.isVisible(T.OBJ.cal_box), pkScale: T.isVisible(T.OBJ.pk_scale), room: T.isVisible(T.SETTING.room) }; });
 const R = await ev(() => window.TR.ctrls.findIndex(c => c.userData.hand === 'right'));
 const markAt = async (x, y, z) => { await ev(([x, y, z]) => { const c = window.__dev.controllers.right; c.position.set(x, y, z); }, [x, y, z]); await w(350); await ev(R => window.TR.arMarkSpot(R), R); await w(250); };
-await markAt(0, .9, -.6);         // bench
-await markAt(0, .8, -1.1);        // totes in
-await markAt(.3, .8, -1.2);       // outfeed (behind the bench)
-await markAt(-.5, 1.3, -.9);      // screen
-out.optional = await ev(() => window.TR.panelState().btns.map(b => b.label));
-await ev(() => window.TR.panelState().btns[0].fn()); await w(200);   // skip keyboard
-await markAt(.5, .95, -.7);       // scanner
-for (let k = 0; k < 7; k++) { const t = await title(); if (!/Mark/.test(t)) break; await ev(() => window.TR.panelState().btns[0].fn()); await w(150); }   // skip printers and boxes
+await markAt(0, .9, -.6);         // where the station goes (the bench)
+await markAt(.3, .8, -1.2);       // which way it faces (the back)
 out.afterMarks = await title();
 await w(500);
-out.aligned = await ev(() => { const T = window.TR, V = T.THREE.Vector3; const bench = T.rig.localToWorld(T.AR.spots.bench.clone()), scale = T.OBJ.pk_scale.getWorldPosition(new V()), gun = T.OBJ.pk_gun.getWorldPosition(new V()), sGun = T.rig.localToWorld(T.AR.spots.scanner.clone()), scr = T.DEV.pack.mesh.getWorldPosition(new V()), sScr = T.rig.localToWorld(T.AR.spots.screen.clone());
-  return { benchToScale: +bench.distanceTo(scale).toFixed(2), gunOnMark: +gun.distanceTo(sGun).toFixed(2), screenOnMark: +scr.distanceTo(sScr).toFixed(2), kit: T.AR.kit ? T.AR.kit.size : 0, tote: T.isVisible(T.PK.tote), tkCase: T.isVisible(T.OBJ.tk_c48), truck: T.isVisible(T.truck) }; });
+out.aligned = await ev(() => { const T = window.TR, V = T.THREE.Vector3; const bench = T.rig.localToWorld(T.AR.spots.bench.clone()), scale = T.OBJ.pk_scale.getWorldPosition(new V());
+  return { benchToScale: +bench.distanceTo(scale).toFixed(2), kit: T.AR.kit ? T.AR.kit.size : 0, tote: T.isVisible(T.PK.tote), tkCase: T.isVisible(T.OBJ.tk_c48), truck: T.isVisible(T.truck) }; });
 await p.screenshot({ path: 'ar-staged.png' });
 /* the board on the fist */
 const L = 1 - R;

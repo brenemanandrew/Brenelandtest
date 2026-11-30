@@ -879,7 +879,8 @@ let panelRects = [];
 let toastMsg = null;
 let hoverBtn = -1, leaveArm = 0;
 function progress() { if (S.phase === 'tour') return (S.tourI + 1) / TOUR.length; return S.mod && S.mod.steps.length && S.phase === 'run' ? S.i / S.mod.steps.length : S.phase === 'done' ? 1 : S.phase === 'hunt' ? Object.keys(S.found).length / HUNT.length : 0; }
-function setPanel(p) { P = { title: '', sub: '', text: '', why: '', rf: null, btns: [], foot: '', ...p }; hoverBtn = -1; if (typeof announceStep === 'function') announceStep(P.title, P.sub); drawPanel(); drawHud(); mirrorDev(); drawWrist(); }
+function setPanel(p) { P = { title: '', sub: '', text: '', why: '', rf: null, btns: [], foot: '', ...p };
+  if (S.phase === 'run' && S.mod && typeof SHARED !== 'undefined' && cur() && P.title === cur().title) { const n = SHARED.notes && (SHARED.notes[noteKey(S.mod, P.title)] || SHARED.notes[noteKey({ id: 'pack' }, P.title)]); if (n) P.text = (P.text || '') + '\n\nTrainer note: ' + n; } hoverBtn = -1; if (typeof announceStep === 'function') announceStep(P.title, P.sub); drawPanel(); drawHud(); mirrorDev(); drawWrist(); }
 function drawPanel() {
   panelCT.redraw((g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -973,7 +974,7 @@ function startModule(id, mode = 'practice') {
   if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting && !MODS[id].practice) return askName(() => startModule(id, mode));
   S.mode = MODS[id].practice ? 'practice' : mode; lastTitle = '';   /* reports need a full name */
   const m = MODS[id]; S.mod = m; S.lastMod = id; S.i = 0; S.k = 0; S.t0 = now(); S.stepT = []; S.stepAt = now(); S.mistakes = []; S.viol = []; S.held = null; S.sub = null; S.inspected = {}; S.found = {}; S.phase = 'run';
-  clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id); LIFT.flagged = {}; LIFT.good = 0; LIFT.crouch = false;
+  clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id); S.points = 0; LIFT.flagged = {}; LIFT.good = 0; LIFT.crouch = false;
   m.setup && m.setup();
   placePlayer(m.start.x, m.start.z, m.start.yaw);
   enterStep();
@@ -988,7 +989,7 @@ function enterStep() {
   if (chipSt.on && !renderer.xr.isPresenting) { toast(`Step ${S.i + 1}: ${st.title}`, 'info', 2.5); const c = $('#chip'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); }
   placePanelVR('soft');
 }
-function next() { const st = cur(); if (st && S.phase === 'run' && guidesOn()) fxBurst(fxTargetPos(st) || FX.tgt); st && st.after && st.after(); S.stepT[S.i] = (S.stepT[S.i] || 0) + now() - S.stepAt; S.stepAt = now(); S.i++; enterStep(); }
+function next() { const st = cur(); if (st && S.phase === 'run' && st.type !== 'info') { const clean = !S.mistakes.some(m => m.step === S.i + 1) && !S.viol.some(v => v.step === S.i + 1); addPoints(clean ? 10 : 3); } if (st && S.phase === 'run' && guidesOn()) fxBurst(fxTargetPos(st) || FX.tgt); st && st.after && st.after(); S.stepT[S.i] = (S.stepT[S.i] || 0) + now() - S.stepAt; S.stepAt = now(); S.i++; enterStep(); }
 function showStep() {
   const st = cur(), m = S.mod; if (!st) return;
   if (S.sub) return setPanel(S.sub);
@@ -998,6 +999,9 @@ function showStep() {
   else if (st.type === 'keys') btns = st.pad.map(k => ({ label: k, fn: () => pressKey(k) }));
   else if (st.type === 'inspect') btns = [];
   else if (st.type === 'armark' && st.opt) btns = [{ icon: 'skip', label: 'Skip: not at this station', fn: next }];
+  if (st.type === 'armark' && st.tableBtn && AR.on) btns = [{ icon: 'box', label: 'Use the table I am looking at', hot: true, fn: arUseTable }];
+  if (st.type === 'armark' && st.faceBtn) btns = [{ icon: 'ok', label: 'Facing me', hot: true, fn: arFaceMe }];
+  if (st.type === 'armark' && AR.on) btns = btns.concat([{ icon: 'vr', label: QR.on ? 'Stop reading QR labels' : 'Read QR labels instead (experimental)', fn: () => QR.on ? qrStop() : qrStart() }]);
   if (m && m.id === 'calib' && S.i <= 1 && !btns.length) btns = [{ icon: 'vr', label: 'AR at my real station (Quest)', fn: () => arStart('arpack') }];   /* AR is one tap from the first screen */
   else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
@@ -1007,7 +1011,7 @@ function showStep() {
   mirrorDev();
 }
 function howUse() { return renderer.xr.isPresenting ? 'Walk up and touch it with your fingertip, or grab it (grip, or pinch with your hand).' : TOUCH.on ? 'Tap it.' : 'Put the crosshair on it and click (or press E). If it says "move closer", walk up to it.'; }
-function footText() { const t = Math.round(now() - S.t0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  mistakes ${S.mistakes.length}  ·  safety ${S.viol.length}` + (F.onboard ? `  ·  ${Math.abs(F.v).toFixed(1)} m/s  forks ${(F.h * 39.37).toFixed(0)} in  ${F.tilt < -.02 ? 'tilt back' : F.tilt > .02 ? 'tilt fwd' : 'level'}` : ''); }
+function footText() { const t = Math.round(now() - S.t0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  mistakes ${S.mistakes.length}  ·  safety ${S.viol.length}  ·  ${S.points || 0} pts` + (F.onboard ? `  ·  ${Math.abs(F.v).toFixed(1)} m/s  forks ${(F.h * 39.37).toFixed(0)} in  ${F.tilt < -.02 ? 'tilt back' : F.tilt > .02 ? 'tilt fwd' : 'level'}` : ''); }
 function isCorrect(st, j) { return Array.isArray(st.correct) ? st.correct.includes(j) : st.correct === j; }
 function answer(j) {
   const st = cur(); if (!st || st.type !== 'choice') return;
@@ -1186,6 +1190,7 @@ function finish() {
   const r = buildReport(), m = S.mod;
   const rec = { mode: r.mode, name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
     improve: r.improve.map(e => (e.step ? '#' + e.step + ' ' : '') + e.title).join('; '), strengths: r.strengths.join('; '), report: r };
+  const pts = bankPoints(); rec.points = pts.run; toast(`+${pts.run} points. Total ${pts.tot}, level ${pts.level}.`, 'good', 3.5);
   const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs)); uploadRecord(rec);   /* also to the shared records (trainers see every device's) */
   S.phase = 'done'; S.lastRec = rec; resultsPanel(r);
 }
@@ -1333,6 +1338,9 @@ function driveTo(it, p, q, dt) {
    In the headset: your standing head height is learned as you work; your feet are estimated from where your head is while you
    stand. A good low lift (or set-down) drops your head at least 0.38 m without it moving more than 0.45 m forward of your feet
    (that is a squat; bending at the waist moves the head forward). On PC, C crouches. Seated users and phones are not checked. ---------- */
+const POINTS_KEY = () => 'arden.trainer.points.' + trainee();
+function addPoints(n, why) { S.points = (S.points || 0) + n; }
+function bankPoints() { const tot = +(LS.getItem(POINTS_KEY()) || 0) + (S.points || 0) + (S.mode === 'checkoff' ? 50 : 0); LS.setItem(POINTS_KEY(), String(tot)); return { run: S.points || 0, tot, level: 1 + Math.floor(tot / 500) }; }
 const LIFT = { stand: 0, base: null, crouch: false, flagged: {}, good: 0, farT: 0 };
 const headLocal = () => rig.worldToLocal(camera.getWorldPosition(v3()));
 function updateLift(dt) {
@@ -2065,9 +2073,11 @@ BRIEF.arpack = ['Pack a real parcel order at a real station, with the steps and 
 /* the staged version: the same station marks, then the virtual PK04 kit (tote, product, boxes, scanner, screen, packing list,
    labels) is lined up with your real bench and put on the spots you marked, and you work it with your hands */
 MODS.arstaged = {
-  id: 'arstaged', name: 'AR: staged pack with virtual items', ar: true, staged: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target,
+  id: 'arstaged', name: 'AR practice: a virtual pack station on your table', ar: true, staged: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target,
   steps: [
-    MODS.arpack.steps[0], ...AR_MARKS(),
+    MODS.arpack.steps[0],
+    { ...armark('bench', 'Where your station goes'), text: () => AR.preview ? 'Click the spot on a table where the scale should go.' : 'Look at a clear table where you want to practise. Tap "Use the table I am looking at", or touch the spot where the scale should go with your fingertip and pinch (or pull the trigger).' , opt: false, tableBtn: true },
+    { ...armark('outfeed', 'Which way it faces'), text: () => AR.preview ? 'Click a spot behind it: the back of the station (where the conveyor would be).' : 'Touch a spot about 2 feet behind it, the back of the station (where the conveyor would be), and pinch. Or tap "Facing me" to have it face you.', opt: false, faceBtn: true },
     info('Your virtual items', 'The tote, the product, the boxes, the scanner and the screen are now on your real station, where you marked them. Grab them with your hands (grip or pinch), touch the screen keys with a fingertip, and scan with the virtual scanner in your hand.', 'A staged run lets you practise with no real order at risk.', { enter() { arAlign(); } }),
     ...MODS.pack.steps.slice(1)
   ]
@@ -2099,7 +2109,7 @@ function updateAR() {
   const head = camera.getWorldPosition(new THREE.Vector3());
   for (const k in AR.marks) { const m = AR.marks[k], p = AR.spots[k] && arW(AR.spots[k]); m.visible = !!p && !AR.staged; if (p) { m.position.copy(p); m.userData.label.lookAt(head.x, p.y + .25, head.z); } }
   const st = cur(), k = st && st.ar && st.target && S.phase === 'run' ? st.target.slice(3) : null, p = k && AR.spots[k] && arW(AR.spots[k]);
-  arEnforce();
+  arEnforce(); updateGhost(); qrTick();
   AR.done.visible = !!p;
   if (p) { AR.done.position.set(p.x, p.y + .32, p.z); AR.done.lookAt(head); }
 }
@@ -2122,6 +2132,80 @@ function arAlign() {   /* staged: line the virtual PK04 up with the real bench (
   for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items); }   /* those three appear when their step comes */
   toast('Your virtual kit is on your station.', 'good', 2);
 }
+
+/* ---------- quick placement: the table you are looking at (from the Quest's own room setup), or "facing me" ---------- */
+function arUseTable() {
+  const f = renderer.xr.getFrame(), ref = renderer.xr.getReferenceSpace(), st = cur(); if (!st || st.type !== 'armark') return;
+  const head = rig.worldToLocal(camera.getWorldPosition(new THREE.Vector3())), dir = camera.getWorldDirection(new THREE.Vector3()).transformDirection(rig.matrixWorld.clone().invert());
+  let best = null;
+  try { if (f && f.detectedPlanes) for (const pl of f.detectedPlanes) { if (pl.orientation !== 'horizontal') continue; const pose = f.getPose(pl.planeSpace, ref); if (!pose) continue; const y = pose.transform.position.y; if (y < .45 || y > 1.3 || dir.y >= -.05) continue;
+      const t = (y - head.y) / dir.y; if (t <= 0 || t > 3) continue; const hit = head.clone().addScaledVector(dir, t); if (!best || t < best.t) best = { t, hit, label: pl.semanticLabel || '' }; } } catch (e) { }
+  if (!best) return toast('No table found where you are looking. Touch the spot with your fingertip instead.', 'info', 3);
+  AR.spots[st.key] = best.hit; arSaveAnchor(st.key, best.hit); good('Station set on the ' + (best.label || 'table') + '.'); arApplyShared(); next();
+}
+function arFaceMe() {   /* the station's front faces you: the back is 0.6 m beyond the bench, away from you */
+  const st = cur(); if (!st || !AR.spots.bench) return; const b = AR.spots.bench, h = AR.on ? rig.worldToLocal(camera.getWorldPosition(new THREE.Vector3())) : camera.getWorldPosition(new THREE.Vector3());
+  const away = b.clone().sub(h).setY(0).normalize(); AR.spots.outfeed = b.clone().addScaledVector(away, .6).setY(b.y - .1); good('Facing you.'); arApplyShared(); next();
+}
+/* ---------- the tote outline: in AR at a real station, a see-through tote sits where totes arrive; grab the real tote and the outline
+   moves with your hands, so you can see the system's tote follow the real one; set it on the bench and the tote step is done ---------- */
+AR.ghost = (() => { const g = new THREE.Group(), w = .55, h = .3, d = .38;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0x2a6fd6, transparent: true, opacity: .28, depthWrite: false, emissive: 0x2a6fd6, emissiveIntensity: .3 })); m.position.y = h / 2; g.add(m);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), new THREE.LineBasicMaterial({ color: 0x7fb2ff })); e.position.y = h / 2; g.add(e);
+  const l = label('TOTE HU8000451', .24, .06, { bg: '#1f4fa8', fg: '#fff', border: false }); l.position.set(0, h + .06, 0); g.add(l); g.userData.label = l; g.visible = false; AR.g.add(g); return g; })();
+function updateGhost() {
+  const G = AR.ghost; if (!AR.on || AR.staged || !AR.spots.infeed || S.phase !== 'run') { G.visible = false; AR.ghostGrab = null; return; }
+  if (!G.userData.placed) { G.position.copy(AR.spots.infeed); G.userData.placed = true; }
+  G.visible = true; const head = camera.getWorldPosition(new THREE.Vector3()); G.userData.label.lookAt(head.x, G.position.y + .4, head.z);
+  HANDS.forEach((H, i) => {
+    const e = H.live ? H.info : null, str = e && !e.gun ? Math.max(e.pinch || 0, e.squeeze || 0, e.fist ? 1 : 0) : 0, gg = AR.ghostGrab;
+    if (str > .65 && !gg) { const bb = new THREE.Box3().setFromObject(G).expandByScalar(.12); if (bb.containsPoint(e.at)) { AR.ghostGrab = { i, off: G.position.clone().sub(e.at), ry: G.rotation.y, hy: new THREE.Euler().setFromQuaternion(e.q, 'YXZ').y }; buzz(.4, 30); } }
+    else if (gg && gg.i === i) {
+      if (str < .35) { AR.ghostGrab = null; ghostDropped(); return; }
+      const hy = new THREE.Euler().setFromQuaternion(e.q, 'YXZ').y, d = hy - gg.hy; G.position.copy(e.at).add(gg.off.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), d)); G.rotation.y = gg.ry + d;
+    } });
+}
+function ghostDropped() {
+  const st = cur(), b = AR.spots.bench; if (!st || !b) return; const G = AR.ghost, near = Math.hypot(G.position.x - b.x, G.position.z - b.z) < .5;
+  if (near && st.ar && st.spots && st.spots.includes('infeed')) { good('Tote on the bench.'); addPoints(10, 'tote moved'); next(); }
+}
+/* ---------- experimental: QR labels on the station. The Quest browser can give a page its passthrough camera (after you allow
+   the camera); a label reading ARDEN:<spot> (screen, scanner, box3, ...) marks that spot from where the code is seen. The browser
+   gives no camera calibration, so the place is an estimate (a few inches); touch the spot to correct it. Print labels from trainer tools. ---------- */
+const QR = { on: false, stream: null, video: null, cv: null, det: null, t: 0, size: .04 };   /* the printed codes are 4 cm */
+async function qrStart() {
+  try {
+    QR.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    QR.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true }); QR.video.srcObject = QR.stream; await QR.video.play();
+    QR.cv = document.createElement('canvas');
+    if ('BarcodeDetector' in window) { try { QR.det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { QR.det = null; } }
+    if (!QR.det && !window.jsQR) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    QR.on = true; toast('Reading QR labels: look at each label on the station.', 'good', 3); showStep();
+  } catch (e) { toast('The camera is not available here: ' + (e.message || e) + '. Touch the spots instead.', 'bad', 4); qrStop(); }
+}
+function qrStop() { QR.on = false; if (QR.stream) QR.stream.getTracks().forEach(t => t.stop()); QR.stream = null; if (S.phase === 'run') showStep(); }
+async function qrFind(img, w, h) {   /* returns [{ text, cx, cy, size }] in pixels */
+  if (QR.det) { const r = await QR.det.detect(img); return r.map(c => { const xs = c.cornerPoints.map(p => p.x), ys = c.cornerPoints.map(p => p.y); return { text: c.rawValue, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, size: Math.max(...xs) - Math.min(...xs) }; }); }
+  const g = QR.cv.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, w, h), c = window.jsQR && jsQR(d.data, w, h); if (!c) return [];
+  const xs = [c.location.topLeftCorner.x, c.location.topRightCorner.x, c.location.bottomLeftCorner.x, c.location.bottomRightCorner.x], ys = [c.location.topLeftCorner.y, c.location.topRightCorner.y, c.location.bottomLeftCorner.y, c.location.bottomRightCorner.y];
+  return [{ text: c.data, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, size: Math.max(...xs) - Math.min(...xs) }];
+}
+async function qrTick() {
+  if (!QR.on || !QR.video || QR.busy || now() - QR.t < .35) return; QR.t = now(); QR.busy = true;
+  try {
+    const v = QR.video, w = v.videoWidth, h = v.videoHeight; if (!w) return; QR.cv.width = w; QR.cv.height = h; QR.cv.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, w, h);
+    for (const c of await qrFind(QR.det ? QR.cv : null, w, h)) qrPlace(c, w, h);
+  } catch (e) { } finally { QR.busy = false; }
+}
+function qrPlace(c, w, h) {   /* a label seen in the camera: where it is in the room, from the head pose, its place in the picture and its printed size */
+  const m = /^ARDEN:(\w+)$/.exec(c.text || ''); if (!m || !AR_SPOTS[m[1]]) return; const key = m[1];
+  const hfov = 80 * Math.PI / 180, f = (w / 2) / Math.tan(hfov / 2), dist = QR.size * f / Math.max(8, c.size);
+  const dirCam = new THREE.Vector3((c.cx - w / 2) / f, -(c.cy - h / 2) / f, -1).normalize(), q = camera.getWorldQuaternion(new THREE.Quaternion());
+  const p = camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dirCam.applyQuaternion(q), dist), local = AR.on ? rig.worldToLocal(p.clone()) : p;
+  const was = AR.spots[key]; AR.spots[key] = was ? was.lerp(local, .5) : local;
+  if (!was) { good('QR label: ' + AR_SPOTS[key][0]); arApplyShared(); const st = cur(); if (st && st.type === 'armark' && st.key === key) next(); }
+}
+
 function arHideWorld(hide) {
   if (hide) {
     AR.hidden = scene.children.filter(c => c.visible && c !== rig && c !== panel && c !== AR.g && c !== RING.g && c !== reticle && c !== laserLine && c !== laserDot && c.parts === undefined && ![halo, halo2, beam, arrow, ...chevs].includes(c));
@@ -2129,6 +2213,7 @@ function arHideWorld(hide) {
     AR.busy = AMB.on; if (AMB.on) setBusy(false);
   } else {
     AR.hidden.forEach(c => c.visible = true); AR.hidden = []; AR.keepSet = null; scene.background = AR.bg || new THREE.Color(0xd9dee2); renderer.setClearColor(0x000000, 1);
+    AR.ghost.userData.placed = false; AR.ghostGrab = null; if (QR.on) qrStop();
     if (AR.saved && AR.saved.kit) { for (const [o, par, pos, q] of AR.saved.kit) { par.add(o); o.position.copy(pos); o.quaternion.copy(q); } AR.saved.kit = null; } AR.kit = null; AR.staged = false;
     if (AR.busy) setBusy(true);
   }
@@ -2665,6 +2750,7 @@ const REACH = 4.5;
 function panelRectAt(uv) { const px = uv.x * PW, py = (1 - uv.y) * PH; return panelRects.find(r => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h); }
 function selectFrom(src) {
   if (ROOMED.on && typeof src === 'number') return;   /* the room editor uses the grip */
+  if (AR.ghostGrab && typeof src === 'number') return;   /* the hand is carrying the tote outline */
   if (typeof src === 'number' && renderer.xr.isPresenting && (!AR.on || AR.staged) && !TOOL_HAND(src)) {   /* a bare hand: grab what it is on (the board, wrist and ring are pressed by touch) */
     if (PHYS.world && (PHYS.hands[src].it || PHYS.near[src] || PHYS.hands[src].down)) return;
     if (S.phase === 'run' && cur() && cur().type === 'armark') return arMarkSpot(src);
@@ -3183,7 +3269,8 @@ function pickSetting(then) {
    everyone, save an AR station setup for everyone, see every trainee's records from every device, and a few more helpers.
    The setups and records live on the server (/api/, behind the site password). The PIN is a server secret, never in the code.
    ============================================================ */
-const SHARED = { roomLayout: null, arSetup: null, loaded: false, online: false };
+const SHARED = { roomLayout: null, arSetup: null, notes: {}, loaded: false, online: false };
+const noteKey = (mod, title) => (mod.base || mod.id) + ':' + title;
 const TRAINER = { pin: '', name: '' };
 async function api(path, opt = {}) {
   const h = { 'Content-Type': 'application/json', ...(opt.trainer ? { 'x-trainer-pin': TRAINER.pin, 'x-trainer-name': trainee() } : {}) };
@@ -3192,7 +3279,7 @@ async function api(path, opt = {}) {
 }
 async function loadShared() {
   try { const r = await api('shared'); if (!r.ok || !r.j) return; SHARED.online = true;
-    SHARED.roomLayout = r.j.roomLayout ? r.j.roomLayout.value : null; SHARED.arSetup = r.j.arSetup ? r.j.arSetup.value : null; SHARED.meta = r.j;
+    SHARED.roomLayout = r.j.roomLayout ? r.j.roomLayout.value : null; SHARED.arSetup = r.j.arSetup ? r.j.arSetup.value : null; SHARED.notes = r.j.notes ? r.j.notes.value || {} : {}; SHARED.meta = r.j;
     applyRoomLayout(SHARED.roomLayout && SHARED.roomLayout.pieces); } catch (e) { } finally { SHARED.loaded = true; }
 }
 loadShared();
@@ -3223,11 +3310,30 @@ function trainerMenu() {
       { icon: 'vr', label: AR.on ? 'Save this AR station for everyone' : 'Save an AR station (start AR and mark it first)', fn: saveARSetup },
       { icon: 'skip', label: 'Clear the shared AR station', fn: async () => { const r = await api('shared/arSetup', { method: 'DELETE', trainer: true }); toast(r.ok ? 'Shared AR station cleared.' : 'Could not clear it.', r.ok ? 'good' : 'bad', 2); await loadShared(); trainerMenu(); } },
       { icon: 'person', label: 'Everyone\'s records', fn: allRecords },
+      { icon: 'guide', label: 'Notes on steps (shared with the team)', fn: notesEditor },
+      { icon: 'vr', label: 'Print QR labels for a station', fn: printQRLabels },
       { icon: 'tour', label: 'Controls check at start on this device: ' + (LS.getItem('arden.trainer.skipCal') === '1' ? 'off' : 'on'), fn: () => { LS.setItem('arden.trainer.skipCal', LS.getItem('arden.trainer.skipCal') === '1' ? '0' : '1'); trainerMenu(); } },
       { icon: 'vr', label: 'Captures on this device', fn: () => renderer.xr.isPresenting ? toast('Captures are listed on the page (outside the headset).', 'info', 3) : showCaptures() },
       { icon: 'menu', label: 'Lock trainer tools and go back', fn: () => { TRAINER.pin = ''; menu(); } }] });
     placePanelVR('soft');
   });
+}
+function notesEditor() {
+  if (renderer.xr.isPresenting) return toast('Write notes on the page (PC, tablet or phone). They show on the board for that step.', 'info', 4);
+  const mods = Object.values(MODS).filter(m => !m.ar || m.id === 'arpack'), opt = mods.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  modal(`<h2>Notes on steps</h2><p>A note shows on the board under the step, for everyone. Pack notes also show in the AR versions.</p><select id="nMod">${opt}</select><select id="nStep"></select><textarea id="nText" rows="5" style="width:100%" placeholder="Tip, common mistake, where things are at our station..."></textarea><div class="err" id="nErr"></div><button id="nSave">Save note for everyone</button><button id="nClose">Close</button>`);
+  const fill = () => { const m = MODS[$('#nMod').value]; $('#nStep').innerHTML = m.steps.map((st, i) => `<option value="${i}">${i + 1}. ${esc(st.title)}</option>`).join(''); load(); };
+  const load = () => { const m = MODS[$('#nMod').value], st = m.steps[+$('#nStep').value]; $('#nText').value = (SHARED.notes || {})[noteKey(m, st.title)] || ''; };
+  $('#nMod').onchange = fill; $('#nStep').onchange = load; fill(); $('#nClose').onclick = closeModal;
+  $('#nSave').onclick = async () => { const m = MODS[$('#nMod').value], st = m.steps[+$('#nStep').value], k = noteKey(m, st.title), all = { ...(SHARED.notes || {}) }; const v = $('#nText').value.trim(); if (v) all[k] = v.slice(0, 600); else delete all[k];
+    const r = await api('shared/notes', { method: 'PUT', trainer: true, body: { value: all } }); if (r.ok) { SHARED.notes = all; $('#nErr').textContent = 'Saved for everyone.'; } else $('#nErr').textContent = 'Could not save: ' + ((r.j && r.j.error) || r.status); };
+}
+function printQRLabels() {
+  if (renderer.xr.isPresenting) return toast('Print labels from the page (PC).', 'info', 3);
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print labels.', 'bad', 3);
+  const items = Object.entries(AR_SPOTS).map(([k, v]) => `<div class="l"><div class="q" data-t="ARDEN:${k}"></div><b>${esc(v[0])}</b><small>${esc(v[1])}</small></div>`).join('');
+  w.document.write(`<!DOCTYPE html><html><head><title>Arden trainer station labels</title><style>body{font-family:Arial,sans-serif}.l{display:inline-block;width:6.5cm;margin:.4cm;text-align:center;vertical-align:top;border:1px dashed #999;padding:.3cm}.q img{width:4cm;height:4cm;image-rendering:pixelated}b{display:block;font-size:16pt;margin-top:.2cm}small{display:block;color:#555}@media print{button{display:none}}</style></head><body><h2>Station labels for the Arden trainer (AR)</h2><p>Print at 100%. Each code is 4 cm square: tape it flat where the thing is. In AR, tap "Read QR labels" and look at each one.</p><button onclick="print()">Print</button><br>${items}<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"><\/script><script>document.querySelectorAll('.q').forEach(d=>{const q=qrcode(0,'M');q.addData(d.dataset.t);q.make();d.innerHTML=q.createImgTag(8,8);});<\/script></body></html>`);
+  w.document.close();
 }
 async function saveARSetup() {
   if (!AR.on && !AR.preview) return toast('Start AR at the station and mark it, then save it here.', 'info', 3);
@@ -3631,7 +3737,7 @@ else { const go = () => LS.getItem('arden.trainer.skipCal') === '1' ? pickSettin
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arSetupFromSpots, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arFaceMe, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arSetupFromSpots, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>
