@@ -251,3 +251,8 @@ place and its open / closed states, buying (closed, packing, too few fish, bough
 then the demo page: the overlay, buying in the browser, Closed at night, the phone at the ear, phone-sized, no page errors). It needs
 three.js r181: it uses `node_modules/three` if there, else downloads the two build files once into the OS temp folder
 (`three-cache.mjs`; `THREE_DIR` overrides).
+
+## flatstyle/ - flat style 3D people (prototype, not in the game)
+`flatstyle.js`: `makePerson(THREE, spec)` builds stylised people from smooth shapes in the soft flat vector look of Andrew's
+reference picture (toon ramp, flat face marks, no textures). `index.html` is a self-contained viewer with the three people from
+the picture (only three.js from the CDN). `node kit/flatstyle/test.mjs` checks it headlessly. See `flatstyle/README.md`.
