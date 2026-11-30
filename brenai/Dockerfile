@@ -9,6 +9,7 @@ COPY story/margo/margo.json ./story/margo/margo.json
 COPY story/margo/selfies ./story/margo/selfies
 COPY story/margo/call ./story/margo/call
 COPY story/portraits ./story/portraits
+COPY story/rooms.json ./story/rooms.json
 # the PC bridge files, downloadable from https://brenai.fly.dev/bridge/ (no secrets in them)
 COPY bridge ./public/bridge
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data

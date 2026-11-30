@@ -1077,8 +1077,10 @@ setInterval(async () => { // keep time with the server: is she due back, has the
 // ---------- getting together ----------
 // At 100 relationship points you can invite her over to your house or go to her dorm (and she can ask you). The server
 // keeps where you both are; here the avatar's stage becomes the whole screen and you look through your own eyes.
+window.addEventListener('wizra-story-closed', () => { shownPlace = '\u0000'; syncPlace(); if (away) avatar.presence('gone'); });
 let visitInfo = { place: '', canVisit: false, rapport: 0, visitAt: 90, invite: '', bond: {}, path: '' }, shownPlace = '', hintTimer = 0, seeingOut = false;
 function syncPlace(arriving) {
+  if (window.WizraStory && WizraStory.on) return;   /* story mode runs the 3D view while it is open; free play picks up again when it closes (wizra-story-closed) */
   const want = visitInfo.place && avatar.canVisit() && (!away || visitInfo.solo) ? visitInfo.place : '';
   if (want && want === shownPlace && syncPlace.solo !== visitInfo.solo) { syncPlace.solo = visitInfo.solo; if (!visitInfo.solo) { avatar.presence('return'); WizraSound.fx('door'); addSys('Wizra showed up.'); } else avatar.presence('gone'); document.body.classList.toggle('solo', visitInfo.solo); }   // she turned up where you are (or you are on your own again)
   if (want === shownPlace || seeingOut) return; shownPlace = want; syncPlace.solo = visitInfo.solo; document.body.classList.toggle('solo', !!want && visitInfo.solo); $('fpChoices').hidden = true;
@@ -1128,7 +1130,7 @@ function openFly() {
     if (!v.canVisit) items.push(['\ud83d\udd12', `Opens at ${v.visitAt} points (you: ${v.rapport})`, null]);
     else { items.push(['\ud83d\udcf1', away ? 'She is out: call her' : 'Invite her over', away ? () => { close(); const c = $('callBtn'); if (c) c.click(); } : () => { close(); send('Want to come over and hang out?', 'house'); }]);
       items.push([v.invite === 'dorm' ? '\ud83d\udecf\ufe0f' : '\ud83d\udd12', v.invite === 'dorm' ? 'Her dorm: she invited you' : 'Her dorm: ask her', v.invite === 'dorm' ? async () => { close(); try { const r = await api('/api/visit', { place: 'dorm' }); setPlace(await r.json(), true); } catch {} } : away ? null : () => { close(); send('Can I come over to yours?', 'dorm'); }]);
-      for (const mp of ((dev.maps || {}).custom || []).filter(x => x && x.id)) items.push([(PLACE_ICON.find(([re]) => re.test(mp.name + ' ' + (mp.about || ''))) || [0, '\ud83d\udccd'])[1], (mp.name || 'A place').replace(/^the /i, ''), () => go(mp.id, mp.name)]); } }
+      for (const mp of ((dev.maps || {}).custom || []).filter(x => x && x.id && !x.story)) items.push([(PLACE_ICON.find(([re]) => re.test(mp.name + ' ' + (mp.about || ''))) || [0, '\ud83d\udccd'])[1], (mp.name || 'A place').replace(/^the /i, ''), () => go(mp.id, mp.name)]); } }
   const R = Math.min(150, innerWidth * 0.34), fly = el('div', { id: 'fly' }), ring = el('div', { className: 'flyRing' }), hub = el('button', { className: 'flyHub', title: 'Close', textContent: '\ud83c\udfe0' }); hub.onclick = close; ring.style.width = ring.style.height = (R * 2 + 110) + 'px'; ring.append(hub);
   items.forEach(([icon, name, fn], i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(items.length, 1), b = el('button', { className: 'flyItem' + (fn ? '' : ' off') }, el('i', { textContent: icon }), el('span', { textContent: name })); b.style.left = `calc(50% + ${Math.cos(a) * R}px)`; b.style.top = `calc(50% + ${Math.sin(a) * R}px)`; b.style.setProperty('--hue', (300 + i * 47) % 360); b.style.animationDelay = i * 35 + 'ms'; if (fn) b.onclick = e => { e.stopPropagation(); WizraSound.fx('click'); fn(); }; ring.append(b); });
   fly.append(ring); fly.onclick = e => { if (e.target === fly) close(); }; document.body.append(fly); WizraSound.fx('pop');

@@ -302,6 +302,7 @@ export function view(S) {
     book: { chapter: Math.min(S.book.chapter, CHAPTERS), words: S.book.words, chapterWords: CHAPTER_WORDS, total: S.book.total, finished: chaptersDone(S), deadline: { day: dl.day, date: dateOf(dl.day).text, chapters: dl.chapters }, missed: S.book.missed },
     inspiration: { ...S.insp }, unread, inbox: S.texts.slice(-12).map(t => ({ who: t.who, text: t.text, date: dateOf(t.day).text, read: t.read })), next: nextHint(S) };
   { const o = (S.openings || []).slice(-1)[0]; if (o) out.opening = { season: o.season, ready: !!o.text }; }
+  out.pages = (S.openings || []).filter(o => o.text).map(o => o.season);   /* the book's season pages written so far (read them with /api/story/opening) */
   if (S.ending) out.ending = S.ending; return out;
 }
 export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, caption: s.caption, at: s.at.date }));

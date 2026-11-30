@@ -1,0 +1,607 @@
+[
+ {
+  "id": "ls_pizza",
+  "name": "Peak Pizza",
+  "story": true,
+  "about": "a small mountain-town pizza place with a coffee counter: red and cream walls, round tables, a counter with stools, a coffee cart, string lights",
+  "left": 1.5,
+  "right": 0,
+  "front": 1.5,
+  "wall": "#f1dcc0",
+  "floor": "#7a4a32",
+  "outside": "campus",
+  "items": [
+   {
+    "kind": "armchair",
+    "x": 0,
+    "z": 0,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "roundtable",
+    "x": 0,
+    "z": 1.0,
+    "color": "#6b4a2a"
+   },
+   {
+    "kind": "chair",
+    "x": 0,
+    "z": 1.9,
+    "rot": 3.1416,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "counter",
+    "x": -2.7,
+    "z": -1.05,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "counter",
+    "x": -1.3,
+    "z": -1.05,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "pizza",
+    "x": -1.3,
+    "z": -1.05,
+    "y": 0.95
+   },
+   {
+    "kind": "stool",
+    "x": -2.7,
+    "z": -0.45,
+    "color": "#3a2a22"
+   },
+   {
+    "kind": "stool",
+    "x": -1.3,
+    "z": -0.45,
+    "color": "#3a2a22"
+   },
+   {
+    "kind": "coffeecart",
+    "x": 2.6,
+    "z": -1.05
+   },
+   {
+    "kind": "roundtable",
+    "x": -2.4,
+    "z": 2.7,
+    "color": "#6b4a2a"
+   },
+   {
+    "kind": "chair",
+    "x": -2.4,
+    "z": 1.95,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "chair",
+    "x": -2.4,
+    "z": 3.45,
+    "rot": 3.1416,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "fridge",
+    "x": -3.25,
+    "z": 0.7,
+    "rot": 1.5708
+   },
+   {
+    "kind": "plant",
+    "x": 2.7,
+    "z": 3.9
+   },
+   {
+    "kind": "picture",
+    "x": 0.6,
+    "z": -1.52
+   },
+   {
+    "kind": "stringlights",
+    "x": 0.3,
+    "z": -1.5
+   },
+   {
+    "kind": "lamp",
+    "x": 2.75,
+    "z": 1.6
+   }
+  ],
+  "bare": true
+ },
+ {
+  "id": "ls_street",
+  "name": "Main Street",
+  "story": true,
+  "about": "the main street of a small mountain town on a clear day: shop fronts, a bench under a tree, street lamps, planters, a wooden fence",
+  "left": 2,
+  "right": 2,
+  "front": 3,
+  "floor": "#8a8f93",
+  "open": true,
+  "sky": "day",
+  "bare": true,
+  "items": [
+   {
+    "kind": "sofa",
+    "x": 0,
+    "z": 0,
+    "color": "#6b4a2a"
+   },
+   {
+    "kind": "wall",
+    "x": -3.2,
+    "z": -2.6,
+    "sx": 1.4,
+    "color": "#c8412f"
+   },
+   {
+    "kind": "wall",
+    "x": 0,
+    "z": -2.6,
+    "sx": 1.4,
+    "color": "#b5578a"
+   },
+   {
+    "kind": "wall",
+    "x": 3.2,
+    "z": -2.6,
+    "sx": 1.4,
+    "color": "#5f7f9e"
+   },
+   {
+    "kind": "tree",
+    "x": -2.4,
+    "z": -0.8
+   },
+   {
+    "kind": "tree",
+    "x": 4.6,
+    "z": 4.6
+   },
+   {
+    "kind": "lamp",
+    "x": 2.2,
+    "z": -1.3
+   },
+   {
+    "kind": "lamp",
+    "x": -3.6,
+    "z": 4.2
+   },
+   {
+    "kind": "plant",
+    "x": 1.3,
+    "z": -1.4
+   },
+   {
+    "kind": "plant",
+    "x": -1.4,
+    "z": -1.4
+   },
+   {
+    "kind": "crate",
+    "x": 4.2,
+    "z": 0.6
+   },
+   {
+    "kind": "fence",
+    "x": -4,
+    "z": 6.2
+   },
+   {
+    "kind": "fence",
+    "x": 0,
+    "z": 6.2
+   },
+   {
+    "kind": "bush",
+    "x": 4.6,
+    "z": 2.2
+   }
+  ]
+ },
+ {
+  "id": "ls_boutique",
+  "name": "Casa Belinda",
+  "story": true,
+  "about": "a stylish small-town boutique with a massage spa in the back: pink walls, clothes on shelves, a long mirror, an armchair, plants and soft lamps",
+  "left": 1.5,
+  "right": 0,
+  "front": 1.5,
+  "wall": "#f3d9e4",
+  "floor": "#e8d6c0",
+  "bare": true,
+  "items": [
+   {
+    "kind": "armchair",
+    "x": 0,
+    "z": 0,
+    "color": "#b5578a"
+   },
+   {
+    "kind": "roundrug",
+    "x": 0,
+    "z": 1.1,
+    "color": "#d98fb0"
+   },
+   {
+    "kind": "lowtable",
+    "x": 0,
+    "z": 1.0,
+    "color": "#f7f3ea"
+   },
+   {
+    "kind": "box",
+    "x": -3.45,
+    "z": 1.0,
+    "sx": 0.9,
+    "sy": 1.8,
+    "sz": 0.05,
+    "rot": 1.5708,
+    "color": "#d6eef5"
+   },
+   {
+    "kind": "shelf",
+    "x": -3.3,
+    "z": -0.6,
+    "rot": 1.5708,
+    "color": "#f7f3ea"
+   },
+   {
+    "kind": "shelf",
+    "x": -3.3,
+    "z": 2.7,
+    "rot": 1.5708,
+    "color": "#f7f3ea"
+   },
+   {
+    "kind": "counter",
+    "x": 2.3,
+    "z": -1.05,
+    "color": "#b5578a"
+   },
+   {
+    "kind": "candles",
+    "x": 2.6,
+    "z": -1.05,
+    "y": 0.95
+   },
+   {
+    "kind": "plant",
+    "x": 2.75,
+    "z": 3.9
+   },
+   {
+    "kind": "plant",
+    "x": -3.2,
+    "z": 4.0
+   },
+   {
+    "kind": "lamp",
+    "x": 2.75,
+    "z": 1.5
+   },
+   {
+    "kind": "picture",
+    "x": 0.3,
+    "z": -1.52
+   },
+   {
+    "kind": "pouf",
+    "x": 1.4,
+    "z": 2.4,
+    "color": "#d98fb0"
+   }
+  ]
+ },
+ {
+  "id": "ls_library",
+  "name": "the library",
+  "story": true,
+  "about": "the town library in the afternoon: tall shelves of books, a reading table with a desk lamp, quiet",
+  "left": 1.5,
+  "right": 0,
+  "front": 1.5,
+  "wall": "#e7dcc8",
+  "floor": "#8a6a4a",
+  "bare": true,
+  "items": [
+   {
+    "kind": "armchair",
+    "x": 0,
+    "z": 0,
+    "color": "#6b4a2a"
+   },
+   {
+    "kind": "table",
+    "x": 0,
+    "z": 1.0,
+    "color": "#7a5636"
+   },
+   {
+    "kind": "chair",
+    "x": 0,
+    "z": 1.8,
+    "rot": 3.1416,
+    "color": "#6b4a2a"
+   },
+   {
+    "kind": "desklamp",
+    "x": 0.4,
+    "z": 1.0,
+    "y": 0.75
+   },
+   {
+    "kind": "bookpile",
+    "x": -0.35,
+    "z": 1.0,
+    "y": 0.75
+   },
+   {
+    "kind": "shelf",
+    "x": -3.36,
+    "z": -0.6,
+    "rot": 1.5708
+   },
+   {
+    "kind": "shelf",
+    "x": -3.36,
+    "z": 0.4,
+    "rot": 1.5708
+   },
+   {
+    "kind": "shelf",
+    "x": -3.36,
+    "z": 1.4,
+    "rot": 1.5708
+   },
+   {
+    "kind": "shelf",
+    "x": -3.36,
+    "z": 2.4,
+    "rot": 1.5708
+   },
+   {
+    "kind": "shelf",
+    "x": -1.6,
+    "z": -1.35
+   },
+   {
+    "kind": "shelf",
+    "x": 1.6,
+    "z": -1.35
+   },
+   {
+    "kind": "lamp",
+    "x": 2.75,
+    "z": 3.6
+   },
+   {
+    "kind": "plant",
+    "x": 2.75,
+    "z": -1.1
+   },
+   {
+    "kind": "whiteboard",
+    "x": -0.4,
+    "z": 4.25
+   }
+  ]
+ },
+ {
+  "id": "ls_lodge",
+  "name": "the lodge",
+  "story": true,
+  "about": "the town lodge in the evening: a big stone fireplace, a sofa in front of it, lanterns and candles, a table for two",
+  "left": 1.5,
+  "right": 0,
+  "front": 1.5,
+  "wall": "#6b4a32",
+  "floor": "#4a3028",
+  "dim": 0.4,
+  "bare": true,
+  "items": [
+   {
+    "kind": "sofa",
+    "x": 0,
+    "z": 0,
+    "color": "#7a2f2f"
+   },
+   {
+    "kind": "rug",
+    "x": 0,
+    "z": 1.2,
+    "color": "#a8603a"
+   },
+   {
+    "kind": "lowtable",
+    "x": 0,
+    "z": 1.1,
+    "color": "#5a3a22"
+   },
+   {
+    "kind": "candles",
+    "x": 0,
+    "z": 1.1,
+    "y": 0.4
+   },
+   {
+    "kind": "fireplace",
+    "x": -3.3,
+    "z": 1.5
+   },
+   {
+    "kind": "roundtable",
+    "x": 1.8,
+    "z": 3.0,
+    "color": "#5a3a22"
+   },
+   {
+    "kind": "chair",
+    "x": 1.8,
+    "z": 2.25
+   },
+   {
+    "kind": "chair",
+    "x": 1.8,
+    "z": 3.75,
+    "rot": 3.1416
+   },
+   {
+    "kind": "lanterns",
+    "x": 0.1,
+    "z": 2.1
+   },
+   {
+    "kind": "stringlights",
+    "x": 0.3,
+    "z": -1.5
+   },
+   {
+    "kind": "candles",
+    "x": 2.7,
+    "z": -1.2
+   }
+  ]
+ },
+ {
+  "id": "ls_trail",
+  "name": "the mountain trail",
+  "story": true,
+  "about": "a pine-scented clearing on the mountain trail on a bright day: a log to sit on, boulders, pines all round",
+  "left": 2,
+  "right": 2,
+  "front": 3,
+  "floor": "#4f7a5a",
+  "open": true,
+  "sky": "day",
+  "bare": true,
+  "items": [
+   {
+    "kind": "logseat",
+    "x": 0,
+    "z": 0
+   },
+   {
+    "kind": "boulder",
+    "x": 1.6,
+    "z": -0.8
+   },
+   {
+    "kind": "boulder",
+    "x": -3.2,
+    "z": 3.8
+   },
+   {
+    "kind": "backpack",
+    "x": -0.9,
+    "z": 0.2
+   },
+   {
+    "kind": "pine",
+    "x": -4.4,
+    "z": -1
+   },
+   {
+    "kind": "pine",
+    "x": -2.6,
+    "z": -3
+   },
+   {
+    "kind": "pine",
+    "x": 0.6,
+    "z": -3.2
+   },
+   {
+    "kind": "pine",
+    "x": 3.6,
+    "z": -2.4
+   },
+   {
+    "kind": "pine",
+    "x": 5,
+    "z": 2
+   },
+   {
+    "kind": "pine",
+    "x": -5,
+    "z": 4.6
+   },
+   {
+    "kind": "bush",
+    "x": 3.4,
+    "z": 0.8
+   },
+   {
+    "kind": "bush",
+    "x": -3.6,
+    "z": 1.2
+   }
+  ]
+ },
+ {
+  "id": "ls_lake",
+  "name": "Shepers Lake",
+  "story": true,
+  "about": "the shore of a mountain lake on a sunny day: sand, the water, a picnic blanket, pines across the shore",
+  "left": 2,
+  "right": 2,
+  "front": 3,
+  "floor": "#d2bd8f",
+  "open": true,
+  "sky": "day",
+  "bare": true,
+  "items": [
+   {
+    "kind": "logseat",
+    "x": 0,
+    "z": 0
+   },
+   {
+    "kind": "slab",
+    "x": 0,
+    "z": -5.5,
+    "sx": 16,
+    "sy": 0.2,
+    "sz": 6,
+    "y": -0.02,
+    "color": "#4a86b5"
+   },
+   {
+    "kind": "picnic",
+    "x": 2.2,
+    "z": 2.2
+   },
+   {
+    "kind": "cooler",
+    "x": 3.2,
+    "z": 1.4
+   },
+   {
+    "kind": "boulder",
+    "x": -2.6,
+    "z": -1.6
+   },
+   {
+    "kind": "pine",
+    "x": -5,
+    "z": 3
+   },
+   {
+    "kind": "pine",
+    "x": 5.2,
+    "z": 4.2
+   },
+   {
+    "kind": "pine",
+    "x": -4.4,
+    "z": 6.4
+   }
+  ]
+ }
+]
