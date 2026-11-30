@@ -5,6 +5,8 @@ no textures, no outlines, simple face marks. Built only from code (smooth shapes
 
 Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pinch or scroll to zoom.
 - **Office** / **Party**: the two groups (the three people from `reference.png`, the four from `reference2.png`).
+- **Breneland**: a concept of all seven on a street corner in the game's look, with a game-like camera, two of them walking.
+  **Proportions** switches between the people as built and Breneland's Mii-like proportions.
 - A button per person shows them alone; **All three** / **All four** go back to the group.
 - **Turntable** spins the view.
 - **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
@@ -14,7 +16,9 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 ![angle](shot-angle.png)
 ![side](shot-side.png)
 ![party](shot-party.png)
+![breneland](shot-breneland.png)
 ![dress up](shot-dressup.png)
+![phone](shot-phone.png)
 ![close-ups](shot-closeups.png)
 
 ## Files
@@ -41,6 +45,8 @@ kofi.remove('headwear');                                       // take one off
 kofi.setColour('bottom', '#29406a');                           // recolour a part
 kofi.setBuild(0.9);                                            // change the build (rebuilds this person)
 kofi.setPose('left', 'hip');                                   // rest | raise | hip | chin | hold | toast
+kofi.setWalk(1);                                               // legs and arms swing (move the group yourself)
+kofi.setProportions('game');                                   // 'game' (Breneland's Mii-like) or 'built'
 kofi.greet(clock.getElapsedTime());                            // hop and wave once
 ```
 
@@ -111,8 +117,19 @@ Add the slot name to `SLOTS` (and to `CLOTHING` if it layers with the others) an
   - Each arm is one continuous tapered surface rebuilt every frame along shoulder, elbow and wrist. The upper arm is fuller
     at the bicep, there is a slight elbow, and the forearm is fuller near the elbow and narrows to a flat wrist (about 62
     percent). The wrist runs straight into the back of the hand. Sleeves follow the same path.
-- **Hands.** A soft palm, four two-part fingers side by side and a two-part thumb on the forward side. At rest the palms
-  face the thighs.
+- **Hands.** A soft palm, four two-part fingers side by side and a two-part thumb on the forward side. Each pose has its own
+  grip (`GRIPS`), with a curl per finger and a thumb direction:
+  - rest: relaxed, palms to the thighs;
+  - hold: index and middle round the stem, ring and little tucked more, thumb across the front;
+  - hip: fingers resting flat, thumb back;
+  - chin: index along the jaw, the rest curled under.
+
+  When someone sips, the arm solver works back from the lips through the tilted glass and the grip, so the rim meets the
+  mouth while the head tips back.
+- **No skin through cloth.** The torso skin is split at the waist: the upper part squashes with the tops, the lower part
+  stays with the trousers. Sway moves the whole body, so the upper body never twists against the hips. Sleeves have extra
+  room at the elbow and a flared cuff. The test sends rays along the skin normals at rest and at the greet's peak squash
+  and stretch.
 - **Shoes.** A footprint sole with thickness, plus an upper that is low at the toe, rises over the instep and holds the
   heel. With a skirt they are flats showing the top of the foot.
 - **Faces.** Flat unlit marks baked onto the head surface (or onto the beard), so they never sink in at an angle. Each face
@@ -134,6 +151,27 @@ Add the slot name to `SLOTS` (and to `CLOTHING` if it layers with the others) an
     talks, Kofi and Walt sip, Ama taps her chin, Rosa laughs.
 - **Draw calls.** About 80 to 530 meshes per person (curly hair is the most), with materials shared per colour. That is
   fine for a handful of people. For a crowd, merge each person's static parts per material.
+
+## Breneland concept (the third scene)
+What the game looks like, from `breneland-next-showcase.png`, `breneland-door.png` and the game's code on Drive
+(`toon.js`, `human.js`, `bodies-geo.js`, `world-town.js`):
+- **Shading:** cel shading with a strong 3-step ramp (0.38, 0.72, 1.0) and a screen-space ink outline (`#1c1a2e`).
+- **People:** Mii-style. The default round head is 0.67 m tall (x 0.86 scale), about 0.58 m on a body about 1.8 m tall,
+  so roughly a third of the height. Legs to the hip are 0.46 to 0.61 m (x 1.1), the torso 0.43 to 0.51 m, the neck short,
+  and the upper arm and forearm about 0.2 m each.
+- **Town:** tar `#5d6168`, sidewalk `#d4cfc5`, kerb `#bdb7ab`, a yellow centre line, pastel clapboard houses with darker
+  roofs, street lamps about 4.6 m tall, bright grass, chunky low-poly trees, white picket fences, warm daylight.
+
+The scene rebuilds that in plain code: a street, sidewalks and kerbs, four houses, a fence, trees, lamps and a mailbox, using
+the game's ramp and colours, with simple edge lines on the buildings standing in for the ink pass. The **game**
+proportions:
+- head x 1.95;
+- legs x 0.7;
+- arms x 0.76;
+- body 12 percent wider.
+
+That gives about 3.5 heads tall at about 1.7 m, against the game's about 3. The people themselves keep their soft
+flat shading and have no outlines.
 
 ## How close it is to the references
 It is clearly the same family: the palettes, flat faces, glasses, hair shapes, the cream room with arched windows, party

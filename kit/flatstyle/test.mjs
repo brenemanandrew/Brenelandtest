@@ -105,6 +105,35 @@ try {
   ok(await page.evaluate(() => window.__flat.spec('mia').outer.color === '#f5f4f0'), 'a swatch recolours it');
   await page.click('#dclose');
 
+  // no skin through cloth: rays along every 3rd skin vertex normal, for everyone, at rest, at the greet's peak squash and stretch
+  {
+    const rep = [];
+    for (const k of await page.evaluate(() => window.__flat.people())) for (const [t, g] of [[5.5, -100], [20.08, 20], [20.36, 20]]) {
+      await page.evaluate(([k, t, g]) => { const F = window.__flat; F.setView(k, true); F.greetAt(k, g); F.freeze(t); }, [k, t, g]);
+      await page.waitForTimeout(80);
+      const r = await page.evaluate((k) => window.__flat.poke(k, 3), k); rep.push({ k, t, ...r });
+    }
+    const body = rep.reduce((n, r) => n + r.body, 0), armMax = Math.max(...rep.map(r => r.arm)), tested = rep.reduce((n, r) => n + r.tested, 0);
+    ok(body === 0, `no torso or leg skin shows through any garment (${tested} rays, 7 people, rest + squash + stretch)` + (body ? ' ' + JSON.stringify(rep.filter(r => r.body).map(r => [r.k, r.t, r.where]).slice(0, 3)) : ''));
+    ok(armMax <= 10, `arm skin through sleeves: at most a few points at a bent cuff (worst ${armMax} of about 900 per person)`);
+    await page.evaluate(() => window.__flat.freeze(null));
+  }
+
+  // Breneland: the street corner, seven people at game scale, proportions toggle
+  await page.click('button[data-scene="breneland"]'); await settle(page); await page.waitForTimeout(300);
+  const town = await page.evaluate(() => ({ vis: window.__flat.visible(), all: window.__flat.townPeople(), btn: getComputedStyle(document.getElementById('propBtn')).display }));
+  ok(town.all.length === 7 && town.vis.length === 7 && town.vis.every(k => k.startsWith('t-')), 'Breneland scene shows the seven people in the street');
+  ok(town.btn !== 'none', 'Breneland scene shows the proportions toggle');
+  const gameP = await page.evaluate(() => ({ head: window.__flat.headScale('t-theo'), h: window.__flat.height('t-mia'), p: window.__flat.townProportions }));
+  ok(gameP.p === 'game' && gameP.head > 1.8 && gameP.h > 1.4 && gameP.h < 2.0, `game proportions: big Mii-like heads (head scale ${gameP.head}, Mia ${gameP.h.toFixed(2)} m tall)`);
+  await page.click('#propBtn'); await page.waitForTimeout(300);
+  const builtP = await page.evaluate(() => ({ head: window.__flat.headScale('t-theo'), h: window.__flat.height('t-mia'), p: window.__flat.townProportions }));
+  ok(builtP.p === 'built' && builtP.head === 1 && builtP.h > 1.55 && builtP.h < 1.9, `toggle switches to the proportions as built (head scale ${builtP.head}, Mia ${builtP.h.toFixed(2)} m)`);
+  const tw = await stats(page); ok(tw.green > 300, `the street renders (grass ${tw.green})`);
+  await page.click('#propBtn');
+  await page.click('button[data-scene="office"]'); await settle(page);
+  ok(await page.evaluate(() => document.getElementById('propBtn').style.display === 'none' && window.__flat.visible().length === 3), 'back to the office, the toggle hides');
+
   await page.click('button[data-view="all"]'); await settle(page);
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200); await settle(page);
   const p = await stats(page); ok(p.green > 5 && p.purple > 5 && p.red > 5, `phone portrait: all three still in view (green ${p.green}, purple ${p.purple}, red ${p.red})`);

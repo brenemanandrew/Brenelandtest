@@ -41,6 +41,26 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await snap('shot-front.png', 'all', 0);
   await snap('shot-angle.png', 'all', 0.62, 0.16, 1.18);
   await snap('shot-party.png', 'party', 0, 0.06);
+  // Breneland: the street corner in both proportions, side by side
+  const towns = [];
+  for (const pr of ['game', 'built']) {
+    await page.evaluate((pr) => { const F = window.__flat; F.freeze(5.5); F.setView('town', true); F.setTownProportions(pr); }, pr);
+    await page.waitForTimeout(500); towns.push((await page.screenshot({ type: 'png' })).toString('base64'));
+  }
+  await page.evaluate(() => window.__flat.setTownProportions('game'));
+  {
+    const vp = page.viewportSize(), c = await browser.newPage({ viewport: { width: vp.width * 2, height: vp.height }, deviceScaleFactor: 1 });
+    await c.setContent(`<body style="margin:0;display:flex">${towns.map((b, i) => `<div style="position:relative"><img src="data:image/png;base64,${b}" style="width:${vp.width}px;height:${vp.height}px;display:block"><div style="position:absolute;top:40px;left:16px;font:700 26px system-ui;color:#2c2440;background:#fffaf3dd;padding:4px 12px;border-radius:10px">${i ? 'as built' : 'game proportions'}</div></div>`).join('')}</body>`);
+    await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, 'shot-breneland.png') }); await c.close(); console.log('saved shot-breneland.png');
+  }
+  // the party at phone size: the faces must read at the full-scene zoom
+  {
+    const ph = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+    if (process.env.THREE_DIR) await ph.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(process.env.THREE_DIR, new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', ''))) }));
+    await ph.goto(page.url()); await ph.waitForFunction(() => window.__flat && window.__flat.frames > 2);
+    await ph.evaluate(() => { const F = window.__flat; F.freeze(5.5); for (const k of F.people()) F.noBlink(k); F.setView('party', true); });
+    await ph.waitForTimeout(500); await ph.screenshot({ path: path.join(out, 'shot-phone.png') }); await ph.close(); console.log('saved shot-phone.png');
+  }
   // dress up: Mia in a few swapped pieces, with the panel open
   await page.evaluate(() => { const F = window.__flat; F.freeze(5.5); F.setView('mia', true); F.wearOpt('mia', 'hair', 'long'); F.wearOpt('mia', 'outer', 'cardigan'); F.setColour('mia', 'outer', '#4f9ad6'); F.wearOpt('mia', 'bottom', 'wide'); F.setColour('mia', 'bottom', '#f5f4f0'); F.wearOpt('mia', 'held', 'glass'); F.setAngle(0.35, 0.08, 1, null, -0.25); });
   await page.click('#dressBtn'); await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, 'shot-dressup.png') }); console.log('saved shot-dressup.png');

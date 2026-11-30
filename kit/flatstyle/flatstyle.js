@@ -257,6 +257,8 @@ export function makePerson(THREE, spec = {}) {
       return person.wear(slot, typeof v === 'object' ? Object.assign({}, v, { color: c, lapel: undefined }) : c);
     },
     setBuild(b) { S.build = b; buildAll(); return person; },
+    setWalk(k) { ctx.walk = clamp(k || 0, 0, 1); return person; },
+    setProportions(p) { S.proportions = p; const w = ctx.walk; buildAll(); ctx.walk = w; return person; },
     setPose(side, name) { S.pose[side] = name; buildHands(); refreshPoses(); update(lastT); return person; },
     greet(t) { greetAt = t; },
     update,
@@ -292,6 +294,8 @@ export function makePerson(THREE, spec = {}) {
   }
   const tT = V(THREE, 0, 0, 0), tF = V(THREE, 0, 0, 0), tN = V(THREE, 0, 0, 0), tP = V(THREE, 0, 0, 0);
   const waveT = V(THREE, 0, 0, 0), waveF = V(THREE, 0, 0, 0), waveN = V(THREE, 0, 0, 0.0);
+  const mouthP = V(THREE, 0, 0, 0), rimV = V(THREE, 0, 0, 0), hx_ = V(THREE, 0, 0, 0), hy_ = V(THREE, 0, 0, 0), hz_ = V(THREE, 0, 0, 0);
+  let walkPh = 0;
   function update(t) {
     lastT = t;
     if (!ctx) return;
@@ -311,14 +315,15 @@ export function makePerson(THREE, spec = {}) {
     const bob = (1 - Math.cos(bp)) * 0.5;
     const br = Math.sin(t * 1.6 + phase);
     const st = 0.009 * Math.sin(bp) + squash;
-    upper.scale.set(1 + br * 0.006 - st * 0.5, 1 + br * 0.004 + st, 1 + br * 0.01 - st * 0.5);
+    upper.scale.set(1 + br * 0.006 - st * 0.3, 1 + br * 0.004 + st, 1 + br * 0.008 - st * 0.3);
     // weight shift: steps from side to side and settles with a small overshoot
-    const ws = stepper(t, 4.2 / tempo, 0.7, 1, 51);
-    body.position.set(ws * 0.009, bob * 0.004 + hop, 0);
-    hips.rotation.z = ws * 0.008;
-    upper.rotation.z = -ws * 0.016 + Math.sin(t * 0.5 + phase) * 0.006;
-    upper.rotation.y = Math.sin(t * 0.21 + phase) * 0.03;
-    upper.rotation.x = -(g.laugh || 0) * 0.03;
+    const ws = stepper(t, 4.2 / tempo, 0.7, 1, 51) * (1 - ctx.walk);
+    walkPh = t * 7.2 * tempo;
+    const wb = ctx.walk ? Math.abs(Math.sin(walkPh)) * 0.022 * ctx.walk : 0;
+    for (const leg of ctx.legs) leg.group.rotation.x = ctx.walk ? leg.s * Math.sin(walkPh) * 0.42 * ctx.walk : 0;
+    body.position.set(ws * 0.009, -ctx.lift + bob * 0.004 + hop + wb, 0);
+    // sway and lean move the whole body, so the upper body never turns against the hips (cloth over skin stays over it)
+    body.rotation.set(-(g.laugh || 0) * 0.025, (S.pose.turn || 0) + Math.sin(t * 0.21 + phase) * 0.03, -ws * 0.01 + Math.sin(t * 0.5 + phase) * 0.005);
     const [hx, hy, hz] = headAngles(t, g);
     head.rotation.set(hx - hop * 0.6, hy, hz);
     // follow-through: hair lags the head a little
@@ -333,6 +338,11 @@ export function makePerson(THREE, spec = {}) {
       const bl = Math.max(blinkAt(u, 0.0), blinkAt(u, per), blinkAt(u, per + 0.32));
       for (const e of eyes) e.scale.y = e.userData.sy * (1 - 0.9 * bl);
     }
+    // talking: the mouth opens and closes in bursts (talkers, laughers, and anyone while greeting)
+    const FI = ctx.faceInfo, chat = A.talk ? g.talk : A.chat ? bpulse(t, 6.5, phase, 3.2) : 0;
+    const flap = Math.abs(Math.sin(t * 11.5 + phase)) * (0.55 + 0.45 * Math.abs(Math.sin(t * 3.3)));
+    if (FI.talkMouth) { const o = clamp(chat * flap + (greeting ? 0.8 * Math.abs(Math.sin(gt * 9)) : 0), 0, 1); FI.talkMouth.visible = o > 0.05; FI.talkMouth.scale.y = Math.max(0.001, o); }
+    if (FI.openMouth) FI.openMouth.scale.y = FI.openMouth.userData.sy * (A.laugh ? 0.75 + 0.45 * clamp(g.laugh, 0, 1.1) * (0.6 + 0.4 * Math.abs(Math.sin(t * 14))) : 0.85 + 0.25 * chat * flap);
     // arms
     const waveSide = wave > 0 ? (S.pose.right === 'rest' ? 'right' : S.pose.left === 'rest' ? 'left' : null) : null;
     for (const k of ['left', 'right']) {
@@ -354,9 +364,19 @@ export function makePerson(THREE, spec = {}) {
       } else if (a.poseName === 'chin') {
         tT.y += Math.sin(t * 0.9 + phase) * 0.006 + g.tap * 0.012; tF.x += g.tap * -s * 0.12; tF.normalize();
       } else if (a.poseName === 'hold' || a.poseName === 'toast') {
-        tT.lerp(V(THREE, s * 0.035, ctx.mouthY - 1.0 - 0.13, 0.17), clamp(g.sip, 0, 1.1));
-        tF.lerp(V(THREE, -s * 0.6, 0.2, 0.6), clamp(g.sip, 0, 1)).normalize();
+        const sp = clamp(g.sip, 0, 1.1);
+        if (sp > 0.001) {
+          // the rim goes to the lips: from the mouth back to where the hand must be, through the tilted glass and the grip
+          tF.lerp(V(THREE, -s * 0.55, 0.15, 0.55), clamp(sp, 0, 1)).normalize();
+          mouthP.set(0, -ctx.HR.y * 0.43, ctx.HR.z * 0.98).multiply(head.scale).applyEuler(head.rotation).add(head.position);
+          const tilt = GLASS.tilt * sp;
+          mouthP.add(rimV.set(0, -GLASS.rim * Math.cos(tilt), GLASS.rim * Math.sin(tilt) + 0.006));
+          hy_.copy(tF).negate(); hz_.copy(tN).addScaledVector(hy_, -tN.dot(hy_)).normalize(); hx_.crossVectors(hy_, hz_);
+          const k = ctx.handK; mouthP.addScaledVector(hx_, -s * GLASS.grip[0] * k).addScaledVector(hy_, -GLASS.grip[1] * k).addScaledVector(hz_, -GLASS.grip[2] * k);
+          tT.lerp(mouthP, clamp(sp, 0, 1));
+        }
       }
+      if (ctx.walk) { tT.z += -s * Math.sin(walkPh) * 0.11 * ctx.walk; tT.y += Math.abs(Math.sin(walkPh)) * 0.01; }
       if (k === waveSide) {
         useF = true;
         waveT.set(s * (ctx.shoulderX + 0.13), 0.56, 0.06); waveF.set(s * 0.12 + Math.sin(gt * 15) * 0.45 * s, 1, 0.05).normalize(); waveN.set(-s * 0.1, 0, 1).normalize();
@@ -376,11 +396,13 @@ export function makePerson(THREE, spec = {}) {
 // ---------- the body: shared profiles and anchors every part is built from ----------
 function makeBody(THREE, S, root) {
   const male = S.sex === 'm', b = clamp(S.build, 0, 1.2);
+  // 'game': Breneland's Mii-like proportions (human.js: a big head, about a third of the height, short legs and arms)
+  const game = S.proportions === 'game', legK = game ? 0.7 : 1, armK = game ? 0.76 : 1, headK = game ? 1.95 : 1;
   const body = new THREE.Group(); root.add(body);
   const hips = new THREE.Group(); body.add(hips);
   const upper = new THREE.Group(); upper.position.y = 1.0; body.add(upper);   // pivot at the waist
   body.rotation.y = S.pose.turn || 0;
-  root.scale.setScalar(S.height || 1);
+  root.scale.setScalar(S.height || 1); if (game) { root.scale.x *= 1.12; root.scale.z *= 1.12; }
   const skin = toonMat(THREE, S.skin);
   // torso: half width by height. Women: a defined waist, rounder hips, a shaped bust; men: straighter.
   const T = male
@@ -411,8 +433,8 @@ function makeBody(THREE, S, root) {
   };
   const shoulderX = (male ? 0.178 : 0.156) + 0.014 * b, shoulderY = male ? 1.36 : 1.335;
   const neckR = (male ? 0.053 : 0.047) + 0.004 * b;
-  const head = new THREE.Group(); head.position.set(0, (male ? 1.61 : 1.575) - 1.0, 0.01); upper.add(head);
   const HR = male ? { x: 0.096, y: 0.124, z: 0.107 } : { x: 0.092, y: 0.12, z: 0.103 };
+  const head = new THREE.Group(); head.position.set(0, (male ? 1.61 : 1.575) - 1.0 + HR.y * (headK - 1) * 0.92, 0.01 + (headK - 1) * 0.01); head.scale.setScalar(headK); upper.add(head);
   const jf = (y) => (y < 0 ? 1 - 0.13 * Math.min(1, -y / HR.y) ** 1.4 : 1);
   const zf = (y) => (y < 0 ? 1 - 0.08 * Math.min(1, -y / HR.y) : 1);
   // point on the head surface: yaw from the front (+ is the person's left), pitch up
@@ -431,11 +453,14 @@ function makeBody(THREE, S, root) {
   const ctx = {
     THREE, S, male, b, body, hips, upper, head, hairPivot, hairRoot, skin, tr, depth, czf, radial, torsoShape, torsoRadial, torsoPoint,
     shoulderX, shoulderY, neckR, HR, jf, zf, surf, hipX, legP, legs: [], arms: null,
-    handK: (male ? 1.36 : 1.28) * (1 + 0.06 * b), mouthY: (male ? 1.61 : 1.575) - HR.y * 0.43,
-    cover: () => 0, motion: { lagX: 0, lagZ: 0 }, faceInfo: { eyes: 0, mouths: 0, blink: [] }, shoeObjs: [],
+    handK: (male ? 1.36 : 1.28) * (1 + 0.06 * b) * (game ? 0.9 : 1), game, legK, armK, lift: 0.86 * (1 - legK),
+    cover: () => 0, motion: { lagX: 0, lagZ: 0 }, faceInfo: { eyes: 0, mouths: 0, blink: [] }, shoeObjs: [], walk: 0,
     L: { topOff: 0, tucked: false, neckGap: () => 0, topTop: male ? 1.47 : 1.452, edgeX: () => 0 },
     cur: null,
   };
+  // tags for the poke-through check: which skin a garment is meant to cover ('body' or 'arm')
+  ctx.skinMesh = (m, part = 'body') => { m.userData.skin = part; return m; };
+  ctx.cloth = (m, part = 'body') => { m.traverse((o) => { if (o.isMesh) o.userData.cloth = part; }); return m; };
   ctx.U = (o) => { o.position.y -= 1.0; return ctx.add(upper, o); };          // add in body coordinates to the upper body
   ctx.mesh = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return ctx.add(parent, m); };
   ctx.ell = (rx, ry, rz, mat, parent, x, y, z, ws = 24, hs = 16) => { const m = ctx.mesh(new THREE.SphereGeometry(1, ws, hs), mat, parent, x, y, z); m.scale.set(rx, ry, rz); return m; };
@@ -467,7 +492,7 @@ function makeBody(THREE, S, root) {
     ringShell(THREE, { y0, y1, rings, segs, shape: torsoShape(off), gap, radial: torsoRadial(extra), color });
   ctx.poseInfo = () => {
     const bt = S.bottom ? S.bottom.type : 'trousers';
-    return { shoulderX, shoulderY, Lu: male ? 0.30 : 0.285, Lf: male ? 0.27 : 0.255, hipW: tr(0.94) + (bt === 'wide' ? 0.03 : 0.015) + (male ? 0 : 0.01) + (S.outer ? 0.05 : 0), skirt: bt === 'skirt', outer: !!S.outer, male, b };
+    return { shoulderX, shoulderY, Lu: (male ? 0.30 : 0.285) * armK, Lf: (male ? 0.27 : 0.255) * armK, hipW: tr(0.94) + (bt === 'wide' ? 0.03 : 0.015) + (male ? 0 : 0.01) + (S.outer ? 0.05 : 0), skirt: bt === 'skirt', outer: !!S.outer, male, b };
   };
   return ctx;
 }
@@ -475,7 +500,10 @@ function makeBody(THREE, S, root) {
 // the skin: torso, neck, head, arms (continuous tapered surfaces), legs
 function buildBodyPart(ctx) {
   const { THREE, S, male, b, upper, hips, head, skin, HR, jf, zf } = ctx;
-  ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 0.78, y1: 1.49, off: 0, rings: 64, segs: 56 }), skin));
+  // the torso skin in two parts: above the waist it squashes and sways with the upper body (like the tops over it),
+  // below the waist it stays with the hips (like the trousers over it), so no squash ever pushes skin through cloth
+  ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 1.03, y1: 1.49, off: 0, rings: 60, segs: 56 }), skin)));
+  ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: 1.06, off: 0, rings: 20, segs: 56 }), skin)));
   ctx.U(new THREE.Mesh(new THREE.CylinderGeometry(ctx.neckR, ctx.neckR * 1.1, 0.16, 20), skin)).position.set(0, 1.47 - 1.0, -0.008);
   const g = new THREE.SphereGeometry(1, 40, 30), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i) * HR.y; p.setXYZ(i, p.getX(i) * HR.x * jf(y), y, p.getZ(i) * HR.z * zf(y)); }
@@ -486,7 +514,7 @@ function buildBodyPart(ctx) {
   for (const side of ['left', 'right']) {
     const s = side === 'left' ? 1 : -1;
     const sh = new THREE.Group(); sh.position.set(s * ctx.shoulderX, ctx.shoulderY - 1.0, -0.005); ctx.add(upper, sh);
-    const ru = (male ? 0.046 : 0.04) + 0.01 * b, Lu = male ? 0.30 : 0.285, Lf = male ? 0.27 : 0.255;
+    const ru = ((male ? 0.046 : 0.04) + 0.01 * b) * (ctx.game ? 1.12 : 1), Lu = (male ? 0.30 : 0.285) * ctx.armK, Lf = (male ? 0.27 : 0.255) * ctx.armK;
     const el = new THREE.Group(); el.position.y = -Lu; sh.add(el);
     const hand = new THREE.Group(); hand.position.y = -Lf; el.add(hand);
     ctx.ell(ru * 1.02, ru * 1.02, ru * 1.02, skin, sh, 0, -0.004, 0);
@@ -503,12 +531,12 @@ function buildBodyPart(ctx) {
     const a = { side, s, sh, el, hand, Lu, Lf, ru, rad, ext, tubes: [], fingers: 0, shY: sh.position.y, poseName: 'rest', pose: null,
       path: { S: V(THREE, 0, 0, 0), E: V(THREE, 0, 0, 0), W: V(THREE, 0, 0, 0), u: V(THREE, 0, 0, 0), f: V(THREE, 0, 0, 0), F: V(THREE, 0, 0, 0), X: V(THREE, 0, 0, 0) } };
     ctx.arms[side] = a;
-    addArmTube(ctx, a, { from: 0, to: Lu + Lf + ext, rings: 40, rad }, skin);
+    ctx.skinMesh(addArmTube(ctx, a, { from: 0, to: Lu + Lf + ext, rings: 40, rad }, skin).mesh, 'arm');
   }
   // legs
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(s * ctx.hipX, 0.86, 0); ctx.add(hips, leg);
-    leg.add(new THREE.Mesh(ringShell(THREE, { y0: -0.80, y1: 0.03, rings: 34, segs: 24, shape: (y) => ({ r: ctx.legP(y), sz: 0.95 }) }), skin));
+    const leg = new THREE.Group(); leg.position.set(s * ctx.hipX, 0.86, 0); leg.scale.y = ctx.legK; ctx.add(hips, leg);
+    ctx.skinMesh(leg.add(new THREE.Mesh(ringShell(THREE, { y0: -0.80, y1: 0.03, rings: 34, segs: 24, shape: (y) => ({ r: ctx.legP(y), sz: 0.95 }) }), skin)).children.at(-1));
     ctx.legs.push({ s, group: leg });
   }
 }
@@ -516,7 +544,7 @@ function buildBodyPart(ctx) {
 // a tube along an arm's path (skin or a sleeve); registered so it is rebuilt every frame and removed with its part
 function addArmTube(ctx, a, opts, mat) {
   const tb = armTube(ctx.THREE, Object.assign({ Lu: a.Lu, Lf: a.Lf, ext: a.ext }, opts));
-  ctx.mesh(tb.geo, mat, ctx.upper);
+  tb.mesh = ctx.mesh(tb.geo, mat, ctx.upper);
   a.tubes.push(tb); ctx.cur.tubes.push([a.side, tb]);
   if (a.path.S.lengthSq() > 0) tb.update(a.path);
   return tb;
@@ -525,8 +553,7 @@ function addArmTube(ctx, a, opts, mat) {
 function buildHandPart(side) {
   return (ctx) => {
     const a = ctx.arms[side], pose = ctx.S.pose[side] || 'rest';
-    const curl = { raise: 0.1, hip: 0.25, chin: 0.75, hold: 0.95, toast: 0.95 }[pose] ?? 0.45;
-    const H = buildHand(ctx.THREE, ctx.skin, a.s, ctx.handK, curl);
+    const H = buildHand(ctx.THREE, ctx.skin, a.s, ctx.handK, GRIPS[pose] ? pose : 'rest');
     ctx.add(a.hand, H.group); a.fingers = H.fingers;
   };
 }
@@ -570,7 +597,7 @@ const BUILDERS = {
     for (const leg of ctx.legs) {
       const shoe = buildShoe(THREE, { L: male ? 0.27 : 0.24, W: male ? 0.05 : 0.043, H: male ? 0.058 : (skirt ? 0.034 : 0.05),
         sole: male ? 0.016 : 0.012, color: spec.color || '#3b302c', soleColor: spec.sole || S.soleColor, flat: !male && skirt, skin: ctx.skin });
-      shoe.position.set(leg.s * (ctx.hipX + 0.004), 0, 0); shoe.rotation.y = leg.s * 0.08; ctx.add(ctx.hips, shoe);
+      shoe.position.set(leg.s * 0.004, (ctx.lift - 0.86) / ctx.legK, 0); shoe.scale.y = 1 / ctx.legK; shoe.rotation.y = leg.s * 0.08; ctx.add(leg.group, shoe);
     }
     ctx.shoeObjs = ctx.cur.objs.map(([, o]) => o);
   },
@@ -581,9 +608,10 @@ const BUILDERS = {
       const a = Object.values(ctx.arms).find((x) => x.poseName === 'hold' || x.poseName === 'toast');
       glass.visible = !!a; if (!a) return;
       ctx.body.parent.updateMatrixWorld(true);
-      const k = ctx.handK; grip.set(a.s * 0.004 * k, -0.064 * k, 0.026 * k); a.hand.localToWorld(grip); ctx.body.worldToLocal(grip);
-      glass.position.copy(grip).addScaledVector(up, -0.058);
-      glass.rotation.set(-0.75 * clamp(g.sip, 0, 1.1), 0, a.s * 0.04);
+      const k = ctx.handK; grip.set(a.s * GLASS.grip[0] * k, GLASS.grip[1] * k, GLASS.grip[2] * k); a.hand.localToWorld(grip); ctx.body.worldToLocal(grip);
+      const tilt = GLASS.tilt * clamp(g.sip, 0, 1.1);
+      glass.rotation.set(-tilt, 0, a.s * 0.04);
+      glass.position.copy(grip).add(up.set(0, -GLASS.stem * Math.cos(tilt), GLASS.stem * Math.sin(tilt)));
     };
   },
 };
@@ -593,21 +621,22 @@ function buildTop(ctx, top) {
   const topMat = toonMat(THREE, top.color || '#ffffff', { side: THREE.DoubleSide });
   const type = top.type || 'tee';
   const neck = top.neck || (type === 'shirt' ? 'shirt' : (type === 'sleeveless' || type === 'vneck') ? 'v' : 'crew');
-  const neckGap = neck === 'shirt' ? (y) => (y > 1.37 ? 0.14 + (y - 1.37) * 5 : 0)
+  const topTop = male ? 1.47 : 1.452;
+  const shirtOpen = !ctx.S.tie && top.open !== false, shirtY = shirtOpen ? 1.415 : topTop - 0.014;
+  const neckGap = neck === 'shirt' ? (y) => (y > shirtY ? 0.06 + (y - shirtY) * (shirtOpen ? 7 : 4) : 0)
     : neck === 'v' ? (y) => (y > 1.29 ? (y - 1.29) * 4.6 : 0)
       : neck === 'scoop' ? (y) => (y > 1.36 ? Math.sqrt((y - 1.36) / 0.1) * 0.75 : 0)
         : (y) => (y > 1.415 ? (y - 1.415) * 7 : 0);
   const bt = S.bottom ? S.bottom.type : 'trousers';
   const tucked = top.tucked ?? (type === 'shirt' || bt === 'skirt');
-  const topOff = tucked ? 0.005 : 0.011 + (top.loose ? 0.004 : 0);
-  const topTop = male ? 1.47 : 1.452;
+  const topOff = tucked ? 0.0065 : 0.011 + (top.loose ? 0.004 : 0);
   Object.assign(L, { topOff, tucked, neckGap, topTop, edgeX: (y, off) => Math.sin(neckGap(y)) * (ctx.tr(y) + off) });
-  ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: tucked ? 1.008 : 0.9, y1: topTop, off: topOff, gap: neckGap }), topMat));
+  ctx.cloth(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: tucked ? 1.008 : 0.9, y1: topTop, off: topOff, gap: neckGap }), topMat)));
   if (neck === 'shirt') { // collar points lying flat on the chest along the opening, and a band round the neck
     const cm = toonMat(THREE, top.collar || top.color, { side: THREE.DoubleSide });
     for (const s of [-1, 1]) {
       const yA = topTop - 0.004, xA = s * (L.edgeX(yA, topOff) - 0.004);
-      onTorso(ctx, [[xA, yA], [s * (L.edgeX(1.385, topOff) + 0.006), 1.385], [s * (Math.abs(xA) + 0.05), yA - 0.02], [s * (Math.abs(xA) + 0.03), yA + 0.004]], topOff + 0.0035, cm);
+      const yT = shirtY - 0.03; onTorso(ctx, [[xA, yA], [s * (L.edgeX(yT, topOff) + 0.012), yT], [s * (Math.abs(xA) + 0.05), yA - 0.022], [s * (Math.abs(xA) + 0.03), yA + 0.004]], topOff + 0.0035, cm);
     }
     ctx.U(new THREE.Mesh(ringShell(THREE, { y0: topTop - 0.01, y1: topTop + 0.022, rings: 3, segs: 40, gap: () => 0.9, shape: () => ({ r: ctx.neckR + 0.008, sz: 1, cz: -0.008 }) }), cm));
   }
@@ -622,7 +651,9 @@ function buildTop(ctx, top) {
 function sleeve(ctx, a, mat, o, end, flare) {
   const mx = (t) => { const [w, h] = a.rad(t); return Math.max(w, h); };
   ctx.ell(a.ru + o, a.ru + o, a.ru + o, mat, a.sh, 0, -0.004, 0);
-  addArmTube(ctx, a, { from: 0, to: end, rings: end < a.Lu ? 10 : 32, rad: (t) => { const r = mx(t) + o + flare * smoothstep(end - 0.08, end, t); return [r, r]; } }, mat);
+  // a little extra room round the elbow (the inside of a bend) and a cuff that flares enough to keep a bent wrist inside
+  const elbow = (t) => 0.007 * Math.exp(-(((t - a.Lu) / 0.07) ** 2));
+  ctx.cloth(addArmTube(ctx, a, { from: 0, to: end, rings: end < a.Lu ? 10 : 36, rad: (t) => { const r = mx(t) + o + elbow(t) + (flare + (end > a.Lu ? 0.004 : 0)) * smoothstep(end - 0.08, end, t); return [r, r]; } }, mat).mesh, 'arm');
 }
 
 function onTorso(ctx, pts, off, mat) {
@@ -638,19 +669,19 @@ function buildBottom(ctx, bot) {
   if (bot.type === 'skirt') {
     const wr = tr(1.04), hipW = tr(0.94);
     const sk = profile(THREE, [[0.50, hipW + 0.05], [0.70, hipW + 0.034], [0.86, hipW + 0.02], [0.96, hipW + 0.014], [1.06, wr + 0.006]]);
-    ctx.add(ctx.hips, new THREE.Mesh(ringShell(THREE, { y0: 0.5, y1: 1.06, rings: 34, segs: 56,
+    ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ringShell(THREE, { y0: 0.5, y1: 1.06, rings: 34, segs: 56,
       shape: (y) => ({ r: Math.max(sk(y), tr(Math.max(y, 0.86)) + 0.014), sz: depth + 0.03 * (1.06 - y) }),
-      radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) * (y > 0.8 ? 1 : 0.6 + (y - 0.5) * 1.3) }), botMat));
+      radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) * (y > 0.8 ? 1 : 0.6 + (y - 0.5) * 1.3) }), botMat)));
     return;
   }
   const yTop = L.tucked ? 1.03 : 0.99;
-  ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: yTop, off: L.tucked ? 0.008 : 0.004, rings: 24, segs: 56 }), botMat));
+  ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: yTop, off: L.tucked ? 0.008 : 0.004, rings: 24, segs: 56 }), botMat)));
   if (L.tucked && !ctx.S.belt) ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 1.0, y1: 1.03, off: 0.011, rings: 2 }), toonMat(THREE, darken(THREE, bot.color || '#333', 0.7))));
   const wide = bot.type === 'wide';
   const pantP = wide ? (y) => { const r = ctx.legP(y) + 0.014; return r + Math.max(0, 0.1 + 0.025 * b - r) * smoothstep(-0.12, -0.42, y) + Math.max(0, -0.3 - y) * 0.04; }
     : (y) => Math.max(ctx.legP(y) + 0.012, male ? 0.062 : 0.056);
   L.legR = pantP;
-  for (const leg of ctx.legs) ctx.add(leg.group, new THREE.Mesh(ringShell(THREE, { y0: wide ? -0.815 : -0.795, y1: 0.06, rings: 34, segs: 28, shape: (y) => ({ r: pantP(y), sz: 0.95 }) }), botMat));
+  for (const leg of ctx.legs) ctx.cloth(ctx.add(leg.group, new THREE.Mesh(ringShell(THREE, { y0: wide ? -0.815 : -0.795, y1: 0.06, rings: 34, segs: 28, shape: (y) => ({ r: pantP(y), sz: 0.95 }) }), botMat)));
 }
 
 // open blazer or cardigan: lapels are a vertex-colour band, and the shell hugs the layer below near the
@@ -680,7 +711,7 @@ function buildOuter(ctx, o) {
   };
   const geo = ringShell(THREE, { y0, y1: L.topTop + 0.012, rings: 64, segs: 64, shape, gap, color: colorFn,
     radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) + hug(y, th) });
-  ctx.U(new THREE.Mesh(geo, toonMat(THREE, '#ffffff', { side: THREE.DoubleSide, vertexColors: true })));
+  ctx.cloth(ctx.U(new THREE.Mesh(geo, toonMat(THREE, '#ffffff', { side: THREE.DoubleSide, vertexColors: true }))));
   const sm = toonMat(THREE, o.color, { side: THREE.DoubleSide });
   for (const a of Object.values(ctx.arms)) sleeve(ctx, a, sm, 0.017, a.Lu + a.Lf * 0.88, 0.006);
 }
@@ -713,6 +744,10 @@ function buildNecklace(ctx, N) {
 }
 
 // springy envelopes: rise with a little overshoot, hold, settle back past zero and home
+// the held wine glass: the grip point in the hand (canonical, times the hand size), how high up the stem it holds,
+// the rim above that, and how far it tips at the lips
+const GLASS = { grip: [0.002, -0.084, 0.024], stem: 0.045, rim: 0.105, tilt: 0.8 };
+
 function easeOutBack(x, s = 1.70158) { const c = s + 1, u = x - 1; return 1 + c * u * u * u + s * u * u; }
 function bpulse(t, period, off, dur) {
   const u = ((t + off) % period + period) % period, rise = Math.min(0.38, dur * 0.3), fall = Math.min(0.5, dur * 0.35);
@@ -814,24 +849,39 @@ function blinkAt(u, at) { const d = u - at; return d >= 0 && d < 0.16 ? Math.sin
 // A stylised hand: a soft palm, four two-part fingers side by side and a two-part thumb, all capsules.
 // Built with the fingers down (-Y), the palm facing +Z and the thumb on the +X side for s = 1 (mirrored for s = -1).
 // curl 0 is an open flat hand, about 0.4 relaxed, 0.9 holding something.
-export function buildHand(THREE, mat, s = 1, k = 1, curl = 0.4) {
+// Grips: per finger [base curl, tip curl] for index, middle, ring, little; the thumb's direction (x toward the thumb side,
+// y along the fingers, z out of the palm) and its tip bend. Hold: index and middle round a stem, ring and little tucked
+// more, thumb across the front. Hip: fingers resting flat, thumb back. Chin: index along the jaw, the rest curled under.
+export const GRIPS = {
+  rest: { f: [[0.36, 0.42], [0.4, 0.46], [0.46, 0.5], [0.5, 0.55]], th: [0.28, -0.85, 0.5], tb: 0.4 },
+  raise: { f: [[0.06, 0.08], [0.06, 0.08], [0.08, 0.1], [0.1, 0.12]], th: [0.55, -0.7, 0.3], tb: 0.15 },
+  hold: { f: [[1.05, 1.25], [1.15, 1.35], [1.3, 1.45], [1.4, 1.5]], th: [-0.05, -0.62, 0.8], tb: 0.75 },
+  hip: { f: [[0.18, 0.2], [0.2, 0.22], [0.24, 0.26], [0.28, 0.3]], th: [0.45, -0.55, -0.55], tb: 0.2 },
+  chin: { f: [[0.25, 0.2], [1.15, 1.3], [1.25, 1.4], [1.35, 1.45]], th: [0.35, -0.7, 0.55], tb: 0.5 },
+};
+GRIPS.toast = GRIPS.hold;
+
+// A stylised hand: a soft palm, four two-part fingers side by side and a two-part thumb, all capsules.
+// Built with the fingers down (-Y), the palm facing +Z and the thumb on the +X side for s = 1 (mirrored for s = -1).
+export function buildHand(THREE, mat, s = 1, k = 1, grip = 'rest') {
+  const G = typeof grip === 'string' ? (GRIPS[grip] || GRIPS.rest) : grip;
   const group = new THREE.Group(); let fingers = 0;
   ellipsoid(THREE, 0.031 * k, 0.04 * k, 0.0125 * k, mat, group, s * 0.001 * k, -0.04 * k, 0.001 * k, 20, 14);   // palm
   const seg = (r, L) => { const g = new THREE.CapsuleGeometry(r, L, 4, 10); g.translate(0, -L / 2, 0); return g; };
   const F = [[0.0228, 0.041, -0.072, 0.0068], [0.0076, 0.046, -0.075, 0.007], [-0.0076, 0.043, -0.074, 0.0067], [-0.0222, 0.035, -0.069, 0.006]];
   F.forEach(([x, len, y, r], i) => {
+    const [c1, c2] = G.f[i];
     const base = new THREE.Group(); base.position.set(s * x * k, y * k, 0.002 * k); group.add(base);
-    base.rotation.set(-curl * (0.95 + i * 0.06), 0, i === 3 ? s * 0.04 : 0);
+    base.rotation.set(-c1, 0, i === 3 ? s * 0.04 : 0);
     const L1 = len * 0.55 * k, L2 = len * 0.42 * k;
     base.add(new THREE.Mesh(seg(r * k, L1), mat));
-    const tip = new THREE.Group(); tip.position.y = -L1; tip.rotation.x = -curl * 1.15; base.add(tip);
+    const tip = new THREE.Group(); tip.position.y = -L1; tip.rotation.x = -c2; base.add(tip);
     tip.add(new THREE.Mesh(seg(r * 0.95 * k, L2), mat)); fingers++;
   });
-  // thumb on the palm's front edge, pointing down and a little forward
   const th = new THREE.Group(); th.position.set(s * 0.027 * k, -0.026 * k, 0.008 * k); group.add(th);
-  th.quaternion.setFromUnitVectors(V(THREE, 0, -1, 0), V(THREE, s * 0.28, -0.85, 0.38 + 0.35 * curl).normalize());
+  th.quaternion.setFromUnitVectors(V(THREE, 0, -1, 0), V(THREE, s * G.th[0], G.th[1], G.th[2]).normalize());
   const r = 0.0085 * k; th.add(new THREE.Mesh(seg(r, 0.024 * k), mat));
-  const tt = new THREE.Group(); tt.position.y = -0.024 * k; tt.rotation.set(-0.25 - curl * 0.4, 0, -s * 0.18); th.add(tt);
+  const tt = new THREE.Group(); tt.position.y = -0.024 * k; tt.rotation.set(-G.tb, 0, -s * 0.18); th.add(tt);
   tt.add(new THREE.Mesh(seg(r * 0.95, 0.02 * k), mat)); fingers++;
   return { group, fingers };
 }
@@ -877,7 +927,7 @@ export function buildGlass(THREE, wine = '#8e1f35') {
 // ---------- face ----------
 function buildFacePart(ctx, F) {
   const { THREE, S, male, head } = ctx;
-  const ink = F.ink || '#2a201d', hairCol = S.hair ? S.hair.color : '#3a2a22';
+  const ink = F.ink || '#1d1513', hairCol = S.hair ? S.hair.color : '#3a2a22';
   const inkM = flatMat(THREE, ink), browM = flatMat(THREE, F.brows || darken(THREE, hairCol, 0.75));
   const ex = F.expression, place = ctx.place, bake = ctx.bake;
   const info = { eyes: 0, mouths: 0, blink: [] };
@@ -886,20 +936,20 @@ function buildFacePart(ctx, F) {
   for (const s of [-1, 1]) {
     if (closed) {
       // closed eyes as bold arcs: a squeezed lid for a wince, a happy curve for a laugh
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0026, 6, 20, Math.PI * 0.9), inkM);
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.0036, 6, 20, Math.PI * 0.9), inkM);
       place(arc, s * eyeYaw, eyeP - (ex === 'wince' ? 0.04 : 0.03), 0.0015, Math.PI * 0.05 + (ex === 'wince' ? -s * 0.12 : 0));
       if (ex === 'wince') arc.scale.y = 0.75;
       bake(arc); info.eyes++;
       if (ex === 'wince') { const sq = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.0035), inkM); place(sq, s * (eyeYaw + 0.17), eyeP - 0.02, 0.0015, s * 0.5); bake(sq); }
     } else {
       const e = new THREE.Mesh(new THREE.CircleGeometry(1, 24), inkM);
-      place(e, s * eyeYaw, eyeP, 0.0016); e.scale.set(0.0098, 0.0128, 1); e.userData.sy = 0.0128; info.blink.push(e); info.eyes++;
-      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.0028, 12), flatMat(THREE, '#ffffff'));
-      place(hl, s * eyeYaw + 0.03, eyeP + 0.04, 0.0019); hl.userData.sy = 1; info.blink.push(hl);
+      place(e, s * eyeYaw, eyeP, 0.0018); e.scale.set(0.0128, 0.0165, 1); e.userData.sy = 0.0165; info.blink.push(e); info.eyes++;
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 12), flatMat(THREE, '#ffffff'));
+      place(hl, s * eyeYaw + 0.045, eyeP + 0.055, 0.0022); hl.userData.sy = 1; info.blink.push(hl);
     }
-    const br = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.0062), browM);
+    const br = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.0082), browM);
     const tilt = { wince: s * -0.45, worried: s * -0.35, concerned: s * -0.2, smile: s * 0.12, laugh: s * 0.15, open: s * 0.1, neutral: s * 0.05, closed: 0 }[ex] ?? 0;
-    place(br, s * (eyeYaw + 0.02), eyeP + (ex === 'wince' ? 0.3 : 0.29), 0.0015, tilt); bake(br);
+    place(br, s * (eyeYaw + 0.02), eyeP + (ex === 'wince' ? 0.33 : 0.32), 0.0015, tilt); bake(br);
     if (F.blush) { const bl = new THREE.Mesh(new THREE.CircleGeometry(0.017, 20), flatMat(THREE, F.blushColor || '#e98a7a', 0.4)); place(bl, s * 0.52, -0.22, 0.0013); bl.scale.y = 0.65; bake(bl, 0.0013); }
   }
   // nose: a soft bump a shade darker than the skin
@@ -908,23 +958,30 @@ function buildFacePart(ctx, F) {
   // mouth
   const mp = -0.45;
   if (ex === 'laugh' || ex === 'open') {
-    const o = new THREE.Mesh(new THREE.CircleGeometry(1, 24, Math.PI, Math.PI), flatMat(THREE, '#5a1f26'));
-    place(o, 0, mp + 0.02, 0.0014); o.scale.set(0.02, ex === 'laugh' ? 0.017 : 0.013, 1); bake(o);
-    const tt = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.0045), flatMat(THREE, '#fbf7f2')); place(tt, 0, mp + 0.005, 0.0017); bake(tt, 0.0017);
-    if (F.lips) { const lp = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0022, 6, 24, Math.PI), flatMat(THREE, F.lips)); place(lp, 0, mp + 0.02, 0.0016, Math.PI); lp.scale.y = ex === 'laugh' ? 0.85 : 0.65; bake(lp, 0.0016); }
+    // an open smile: a dark D-shape with a band of teeth and a lip line round it (a little off the skin so it can move)
+    const grp = new THREE.Group(); place(grp, 0, mp + 0.022, 0.0032);
+    const o = new THREE.Mesh(new THREE.CircleGeometry(1, 24, Math.PI, Math.PI), flatMat(THREE, '#4a1720')); o.scale.set(0.024, 0.02, 1); grp.add(o);
+    const tt = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.0055), flatMat(THREE, '#fbf7f2')); tt.position.set(0, -0.0035, 0.0003); grp.add(tt);
+    const lp = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0028, 6, 24, Math.PI), flatMat(THREE, F.lips || darken(THREE, S.skin, 0.62))); lp.rotation.z = Math.PI; lp.scale.y = 0.85; lp.position.z = 0.0004; grp.add(lp);
+    grp.userData.sy = ex === 'laugh' ? 1 : 0.75; grp.scale.y = grp.userData.sy; info.openMouth = grp;
   } else if (F.lips) {
     const lm = flatMat(THREE, F.lips);
-    const up = new THREE.Mesh(new THREE.CircleGeometry(1, 20, 0, Math.PI), lm); place(up, 0, mp, 0.0014); up.scale.set(0.019, 0.0068, 1); bake(up);
-    const lo = new THREE.Mesh(new THREE.CircleGeometry(1, 20, Math.PI, Math.PI), lm); place(lo, 0, mp, 0.0014); lo.scale.set(0.018, 0.0095, 1); bake(lo);
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.0022), flatMat(THREE, darken(THREE, F.lips, 0.55))); place(line, 0, mp, 0.0017); bake(line, 0.0017);
+    const up = new THREE.Mesh(new THREE.CircleGeometry(1, 20, 0, Math.PI), lm); place(up, 0, mp, 0.0014); up.scale.set(0.023, 0.0085, 1); bake(up);
+    const lo = new THREE.Mesh(new THREE.CircleGeometry(1, 20, Math.PI, Math.PI), lm); place(lo, 0, mp, 0.0014); lo.scale.set(0.022, 0.0115, 1); bake(lo);
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.0028), flatMat(THREE, darken(THREE, F.lips, 0.55))); place(line, 0, mp, 0.0017); bake(line, 0.0017);
   } else {
     // a bold stroke: up for a smile, a small frown for a wince, nearly flat otherwise
-    const smile = ex === 'smile', wince = ex === 'wince', arcA = smile ? Math.PI * 0.7 : Math.PI * 0.35, R = smile ? 0.017 : 0.034;
-    const m = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0027, 6, 24, arcA), flatMat(THREE, F.mouthColor || ink));
+    const smile = ex === 'smile', wince = ex === 'wince', arcA = smile ? Math.PI * 0.7 : Math.PI * 0.35, R = smile ? 0.021 : 0.04;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0036, 6, 24, arcA), flatMat(THREE, F.mouthColor || ink));
     place(m, 0, mp, 0.0015, smile ? Math.PI * 1.5 - arcA / 2 : Math.PI * 0.5 - arcA / 2);
     m.scale.y = smile ? 0.8 : wince ? 0.9 : 0.45;
     m.position.y += smile ? 0.004 : -R * Math.cos(arcA / 2) * m.scale.y - (wince ? 0.004 : 0);
     bake(m);
+  }
+  if (!info.openMouth) {
+    const tm = new THREE.Group(); place(tm, 0, mp - 0.004, 0.0034 + ctx.cover(0, mp));
+    const o = new THREE.Mesh(new THREE.CircleGeometry(1, 20), flatMat(THREE, '#4a1720')); o.scale.set(0.016, 0.011, 1); tm.add(o);
+    tm.scale.y = 0.001; tm.visible = false; info.talkMouth = tm;
   }
   info.mouths = 1;
   ctx.faceInfo = info;
@@ -1153,7 +1210,7 @@ export const PARTY_PEOPLE = {
     bottom: { type: 'trousers', color: '#5b4033' }, shoes: '#d0812e', soleColor: '#8a4f1d',
     face: { expression: 'smile', mouthColor: '#e8a3a0', brows: '#1d1715' },
     pose: { right: 'toast', turn: 0.42 },
-    anim: { sip: { period: 7 } },
+    anim: { sip: { period: 7 }, chat: true },
   },
   walt: {
     name: 'Walt', sex: 'm', build: 0.3, height: 0.98, seed: 5, skin: '#efc7ad',

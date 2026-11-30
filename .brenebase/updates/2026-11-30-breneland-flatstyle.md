@@ -3,7 +3,7 @@ project: breneland
 by: Claude (cloud session)
 date: 2026-11-30
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle): modular people, party group, dress up
+title: Flat style 3D people prototype (kit/flatstyle): modular people, party group, dress up, Breneland concept
 ---
 ## Done
 - kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
@@ -29,20 +29,30 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, party gro
   - README documents the slot API and how to add a garment.
 - Screenshots: shot-front, shot-angle, shot-side, shot-party, shot-dressup, shot-closeups (faces front and three-quarter, hands, feet for all 7).
 - Committed Andrew's inputs: reference2.png, feedback-theo.png, feedback-arm.png.
+- Round 4 (Andrew's notes on Walt, held hands, faces, and Breneland):
+  - No skin through cloth. A shirt is closed to the collar with a tie and has a small open collar without one. The torso skin is split at the waist so squash and stretch cannot push it through trousers. Sway moves the whole body, so the upper body never twists against the hips. Sleeves have room at the elbow and a flared cuff.
+  - Natural grips with a curl per finger. Holding a glass: index and middle round the stem, ring and little tucked, thumb across the front. Hand on hip: fingers resting, thumb back. Hand at chin: index along the jaw. A sip brings the rim to the lips while the head tips back.
+  - Faces read at full-scene zoom on a phone: bigger, darker eyes with highlights, thicker brows, bigger lips and mouth strokes. Mia, Kofi and anyone greeting get talking mouths; Rosa's laugh opens and closes.
+  - Breneland concept scene: a street corner in the game's look (tar, sidewalk, kerb, yellow line, pastel clapboard houses, picket fence, low-poly trees, lamps, the game's 3-step toon ramp, edge lines on buildings). All seven people stand in two groups, and two walk the sidewalk, under a game-like camera. A toggle switches between the proportions as built and Breneland's Mii-like proportions (head x 1.95, legs x 0.7, arms x 0.76, 12 percent wider), based on human.js and bodies-geo.js.
+  - New shots: shot-breneland.png (both proportions side by side) and shot-phone.png (the party at 390x844); close-ups and party shots updated.
 
 ## Tested
-- node kit/flatstyle/test.mjs: 39 passed, 0 failed:
+- node kit/flatstyle/test.mjs: 47 passed, 0 failed:
   - no page errors; index.html loads only three.js 0.170 from cdn.jsdelivr.net; the inline copy matches flatstyle.js; no em dashes;
   - all 7 people load; every person has 2 eye marks and a mouth; every hand has 4 fingers and a thumb; shoes are real (about 6 to 7.5 cm tall, more than one piece);
   - the idle animation moves; the Office and Party buttons work, as does a button per person; the turntable works;
   - tapping a person selects them;
   - every option of every slot swaps without errors for Theo and Rosa, and returning to the original outfit leaves the same mesh count (nothing orphaned);
   - Dress up chips and swatches change the outfit live;
-  - fits a 390x844 phone.
+  - fits a 390x844 phone;
+  - no torso or leg skin shows through any garment. This is a ray test along about 50,000 skin normals: 7 people, at rest and at the greet's peak squash and stretch;
+  - arm skin pokes through sleeves at no more than 10 points per person, all at bent cuffs;
+  - the Breneland scene shows all seven, and the proportions toggle switches head size and height.
 - Looked at every person at 0, 45, 90, 135, 180 degrees and at close-ups of faces, hands and feet, and fixed what showed up: a cardigan hem cut by wide trousers, a hip hand through the cardigan, skin showing at the shoulder under a sleeveless top, a chin arm through the chest, a gap at the crotch during the hop.
 - Screenshots and test ran with three.js served from a local npm copy (THREE_DIR), headless Chromium with SwiftShader.
 
 ## Not tested
+- How the concept sits next to the real game: it is a rebuild from screenshots and code, not run inside Breneland-Next (no ink outline pass on the people, no game rig).
 - Loading three.js from the real CDN in a browser.
 - A real phone or touch input (tap-to-greet tested with a mouse click in headless Chromium).
 - Frame rate on a phone with all 7 people (the party scene has about 1,100 meshes; Rosa's curls are about 500 of them).
@@ -66,6 +76,9 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, party gro
   - Hands holding a glass or touching a chin read as a fist-like shape up close.
   - Hanging hands still look a bit stiff from some angles.
   - Glasses arms are thin straight lines.
+  - A few arm points still show at the cuff when a wrist is bent hard (hip, toast, wave).
+  - Faces at full-scene zoom on a phone are readable but small, because the whole group is framed to fit the width.
+  - The walkers' legs swing straight (no knees).
 - Modularity: swapping one garment rebuilds the garment layers together (top, tie, bottom, belt, outer, necklace, shoes) because they depend on each other. setBuild and a skin change rebuild the whole person inside the same group.
 - To use in the game: skin weights per ring on the game's skeleton, merge meshes per material for crowds.
 
