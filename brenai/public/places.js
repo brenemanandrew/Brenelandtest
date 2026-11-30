@@ -8,6 +8,7 @@
 //   places.spawn[name]           where you stand when you arrive, and places.seat[name] where you can sit
 //   places.tick(night, t)        outside light and the TV
 import { buildItem, footprint, footprints, perchOf } from './mapkit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // cel shading: light falls in three flat bands instead of a smooth ramp, and big shapes get a dark outline
 export function cel(THREE) {
   const ramp = new THREE.DataTexture(new Uint8Array([118, 118, 118, 255, 188, 188, 188, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
@@ -290,7 +291,34 @@ export function buildPlaces(THREE, A) {
         if (kind === 'snowy') { for (let i = 0; i < nS; i++) { const [x, z] = at(i, 5), y = floorY + top - ((seed(i) * top + T * (0.55 + 0.5 * seed(i + 4))) % top), o = i * 3; sp[o] = x + 0.25 * Math.sin(T * 0.9 + i); sp[o + 1] = y; sp[o + 2] = z + 0.15 * Math.cos(T * 0.7 + i * 1.3); } sg.attributes.position.needsUpdate = true; }
         rain.visible = kind === 'rainy' || kind === 'stormy'; snow.visible = kind === 'snowy'; } }; }
   let flashAt = -1e9, nextFlash = 0;
+  /* Fewer draws, same picture. In each place, the pieces that never change once built (plain toon colours: no animation, nothing electric,
+     nothing see-through) are drawn as one merged mesh per material, and their ink outlines as one line set per place. The pieces themselves
+     stay where they are with an invisible material, so taps, seats and the movie-night outlines still find them. In the headset every draw
+     happens once per eye, so this matters most there. WIZRA_NOBATCH (a test switch) leaves the rooms as they were. */
+  const HIDE = [0, 1, 2].map(side => new THREE.MeshBasicMaterial({ visible: false, side })),   /* (one per side, so a tap tests the same faces as before) */ batched = { meshes: 0, merged: 0, lines: 0 };
+  function batchStatic(root, name, optIn = false) {   /* optIn: only pieces marked userData.batchOK (for rooms built elsewhere, where any piece might be moved later) */
+    const live = new Set(electric[name] || []), inv = new THREE.Matrix4(), m4 = new THREE.Matrix4(); root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
+    const still = o => { if (optIn && !o.userData.batchOK) return false; for (let q = o; q && q !== root; q = q.parent) if (live.has(q) || q.userData.tick || q.userData.nobatch || !q.visible) return false; return true; };
+    const bins = new Map(), inks = new Map(), keep = ['position', 'normal', 'uv'];
+    root.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material) || o.userData.batch === false) return; const mt = o.material, g = o.geometry;
+      if (!mt.isMeshToonMaterial || mt.transparent || !mt.visible || mt.alphaTest || !g.attributes.position || !g.attributes.normal || !still(o)) return;
+      m4.multiplyMatrices(inv, o.matrixWorld); if (m4.determinant() <= 0) return;   /* (a mirrored piece would turn inside out) */
+      const key = [mt.color.getHexString(), mt.emissive.getHexString(), mt.map ? mt.map.uuid : '', mt.gradientMap ? mt.gradientMap.uuid : '', mt.side, mt.flatShading, keep.filter(k => g.attributes[k]).join(), o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0].join('|');
+      let b = bins.get(key); if (!b) bins.set(key, b = { mt, cast: o.castShadow, receive: o.receiveShadow, list: [] }); const ng = (g.index ? g.toNonIndexed() : g.clone()); for (const k of Object.keys(ng.attributes)) if (!keep.includes(k)) ng.deleteAttribute(k); ng.morphAttributes = {}; ng.clearGroups(); ng.applyMatrix4(m4); b.list.push([o, ng]);
+      for (const c of o.children) if (c.isLineSegments && c.material && c.material.isLineBasicMaterial && c.visible) { c.updateMatrixWorld(true); const lg = c.geometry.clone(); for (const k of Object.keys(lg.attributes)) if (k !== 'position') lg.deleteAttribute(k); lg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld)); let L = inks.get(c.material); if (!L) inks.set(c.material, L = []); L.push([c, lg, o]); }
+    });
+    const done = new Set();
+    for (const b of bins.values()) { if (b.list.length < 2) continue; let merged = null; try { merged = mergeGeometries(b.list.map(x => x[1]), false); } catch { merged = null; } if (!merged) continue;
+      merged.computeBoundingSphere(); const m = new THREE.Mesh(merged, b.mt); m.castShadow = b.cast; m.receiveShadow = b.receive; m.userData.batched = true; m.matrixAutoUpdate = false; root.add(m);
+      for (const [o] of b.list) { o.material = HIDE[o.material.side] || HIDE[0]; o.castShadow = false; done.add(o); } batched.meshes += b.list.length; batched.merged++; }
+    for (const [mat, L] of inks) { const use = L.filter(x => done.has(x[2])); if (use.length < 2) continue; let merged = null; try { merged = mergeGeometries(use.map(x => x[1]), false); } catch { merged = null; } if (!merged) continue;
+      const ls = new THREE.LineSegments(merged, mat); ls.matrixAutoUpdate = false; ls.userData.batched = true; root.add(ls); for (const [c] of use) c.visible = false; batched.lines += use.length; }
+  }
+  if (!(typeof window !== 'undefined' && window.WIZRA_NOBATCH)) for (const name in groups) { try { batchStatic(groups[name], name); } catch (e) { console.warn('room batching', name, e); } }
+
   return {
+    batched, batch: (root, optIn) => { if (!(typeof window !== 'undefined' && window.WIZRA_NOBATCH)) try { batchStatic(root, '', optIn); } catch (e) { console.warn('room batching', e); } },
     sky: '', flash: 0, outdoor, get power() { return powerOn; },
     setPower(on) { powerOn = !!on; if (!on) this.tv.on = false;
       for (const n in electric) for (const g of electric[n]) g.traverse(o => { if (o.isPointLight) o.visible = powerOn; else if (o.isMesh && o.material && o.material.isMeshBasicMaterial && !o.material.map && o.material.side !== THREE.BackSide) { if (!powerOn) { if (!o.userData.lit) o.userData.lit = o.material.color.clone(); o.material.color.set('#17131f'); } else if (o.userData.lit) o.material.color.copy(o.userData.lit); } }); },
