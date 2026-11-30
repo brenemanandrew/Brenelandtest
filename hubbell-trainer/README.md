@@ -166,6 +166,24 @@ Menu: **AR: pack at a real station (Quest)**. On the Quest 3 it opens passthroug
 - **Off the Quest** (PC, phone) the same module runs as an "AR preview" in the 3D warehouse: click surfaces to mark the spots.
 - Tested: `test/ar.mjs` runs the PC preview end to end (28 steps, PASS, report mode "AR preview") and starts an emulated Quest 3 AR session (passthrough blend mode, 213 warehouse objects hidden, rig fixed to the room, marking with the controller tip, everything restored on exit). **Not yet tried on a real Quest 3.**
 
+## Real physics and box placement (2026-11-30)
+Cases are real physical objects now (the Rapier physics engine, loaded from the jsdelivr CDN like three.js). They have weight, slide, stack and tip over.
+- **In the headset:** walk up and grab a case with your hand: squeeze the grip, or pinch with tracked hands. It moves and turns with your hand. Two hands work too. Lower it onto the pallet and let go. A yellow outline shows what your hand can grab; green is held.
+- **Over 35 lb:** the board asks how you lift it (team lift is right; "by myself" is a safety call). Then it only lifts with both hands on it.
+- **Set it down, do not drop or throw:** letting go more than 8 in above the surface counts as a drop, and a fast flick as a throw. Both count as mistakes.
+- **On PC:** click a case to lift it, aim where it goes (the case lowers onto whatever is under the crosshair), R turns it 90 degrees, click to set it down. On a phone: tap the case, tap where it goes.
+- **Grading ("Check the pallet"):** every case on the pallet, heavy on the bottom, labels out (nothing right in front of a label), this side up, nothing hanging off the edge, 50 in max. Cases that need moving get a red outline and the board lists why. Each fault counts once, under "Box placement" in the completion report. "Put the boxes back" resets them.
+- **Where:**
+  - New module **Build a pallet: box placement**: seven cases from 6 to 52 lb at PK10.
+  - Ship step 5 is now this hands-on build. Before, you clicked the cases in order.
+  - The controls check "Pick up and put down" is now a real grab-and-set-down.
+- **Not physical yet:** the THOR pallet build in Pallet Land (the pallet rides on a moving THOR), the product into the parcel carton, totes and paperwork. These still use point-and-click. AR has no virtual boxes: you handle the real ones.
+- If the physics engine cannot load (no internet to the CDN), place steps lay the cases out for you and say so.
+- Tested: `test/place.mjs` covers two runs.
+  - **PC, real mouse and keys:** builds the seven-case pallet, with both team-lift calls, the R turns, and a pass with no mistakes.
+  - **Emulated Quest 3 hands:** a one-hand grab, carry and gentle set-down (no mistake). The 52 lb case won't lift one-handed but lifts with two. Letting it go 10 in up is a drop, and a flick is a throw.
+  - `test/flow.mjs` solves the place steps with known-good layouts and checks they pass. **Not yet tried on a real Quest 3.**
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

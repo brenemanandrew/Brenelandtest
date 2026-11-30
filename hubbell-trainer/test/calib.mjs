@@ -13,12 +13,14 @@ const aim = async (x, y, z) => ev(([x, y, z]) => { const T = window.TR, c = T.ca
 await aim(13.6, 2.1, 8.6); await w(700); out.afterLook = await title();
 await aim(16.2, 1.6, 10.6); await p.keyboard.down('KeyW'); for (let i = 0; i < 40 && /Move/.test(await title()); i++) await w(150); await p.keyboard.up('KeyW'); out.afterMove = await title();
 await aim(12.6, 1.5, 10.6); await w(600); out.afterTurn = await title();
-await p.mouse.click(640, 380); await w(300); await p.mouse.click(640, 380); await w(400); out.afterPoint = await title();   // first click grabs the mouse, second selects
+await p.mouse.click(640, 380); await w(300); for (let k = 0; k < 4 && /Point/.test(await title()); k++) { await aim(12.6, 1.5, 10.6); await w(400); await p.mouse.click(640, 380); await w(500); } out.afterPoint = await title();   // retries: headless frames can lag the aim   // first click grabs the mouse, second selects
 await ev(() => { const T = window.TR, b = T.CAL.button.getWorldPosition(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(b.x - c.x), -(b.z - c.z)), Math.atan2(b.y - c.y, Math.hypot(b.x - c.x, b.z - c.z))); }); await w(300);
-await p.keyboard.press('KeyE'); await w(400); out.afterButton = await title();
+await p.keyboard.press('KeyE'); await w(400);
+for (let k = 0; k < 4 && /Touch a button/.test(await title()); k++) { await ev(() => { const T = window.TR, b = T.CAL.button.getWorldPosition(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(b.x - c.x), -(b.z - c.z)), Math.atan2(b.y - c.y, Math.hypot(b.x - c.x, b.z - c.z))); }); await w(500); await p.keyboard.press('KeyE'); await w(500); }
+out.afterButton = await title();
 const use = async (id) => { await ev(id => { const T = window.TR, o = T.OBJ[id], b = new T.THREE.Box3().setFromObject(o), q = b.getCenter(new T.THREE.Vector3()), c = q.clone(); T.placePlayer(q.x - 1.6, q.z + .4, 0); const cc = T.camera.getWorldPosition(new T.THREE.Vector3()); }, id); await w(150);
-  await ev(id => { const T = window.TR, o = T.OBJ[id], q = new T.THREE.Box3().setFromObject(o).getCenter(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(q.x - c.x), -(q.z - c.z)), Math.atan2(q.y - c.y, Math.hypot(q.x - c.x, q.z - c.z))); }, id); await w(250); await p.keyboard.press('KeyE'); await w(350); };
-await use('cal_box'); out.holding = await ev(() => !!window.TR.S.held); await use('cal_pallet'); out.afterCarry = await title();
+  await ev(id => { const T = window.TR, o = T.OBJ[id], q = new T.THREE.Box3().setFromObject(o).getCenter(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(q.x - c.x), -(q.z - c.z)), Math.atan2(q.y - c.y, Math.hypot(q.x - c.x, q.z - c.z))); }, id); await w(600); await p.keyboard.press('KeyE'); await w(500); };
+await w(500); await use('cal_box'); out.holding = await ev(() => !!window.TR.PHYS.pc); await use('cal_pallet'); await w(1200); out.afterCarry = await title(); out.boxOnPallet = await ev(() => { const T = window.TR, o = T.OBJ.cal_box.position, P = T.OBJ.cal_pallet.position; return Math.hypot(o.x - P.x, o.z - P.z) < .5 && o.y > .1; });
 await use('cal_gun'); out.afterGun = await title(); await use('bc:CAL-001'); out.afterScan = await title();
 for (const k of ['Digit1', 'Digit2', 'Digit3', 'F8']) { await p.keyboard.press(k); await w(150); } await w(300); out.afterKeys = await title();
 out.wristSkippedOnPC = !/wrist/i.test(out.afterKeys);

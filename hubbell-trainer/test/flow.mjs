@@ -28,6 +28,7 @@ const res = await page.evaluate(async () => {
       else if (st.type === 'scan') T.onInteract('bc:' + st.code, T.camera);
       else if (st.type === 'carry') { T.onInteract(Array.isArray(st.item) ? st.item[0] : st.item, T.camera); T.onInteract(Array.isArray(st.dest) ? st.dest[0] : st.dest, T.camera); }
       else if (st.type === 'order') st.seq.forEach(x => T.onInteract(x, T.camera));
+      else if (st.type === 'place') T.solvePlace();
       else if (st.type === 'inspect') { for (const it of T.INSP) T.onInteract(it.id, T.camera) || T.inspAnswer(it, T.F.defect === it.id); }
       else if (st.type === 'drive') return { stoppedAt: st.title };
       else if (st.type === 'rf') {
@@ -57,7 +58,7 @@ const res = await page.evaluate(async () => {
   T.devKey('mc', 'F7'); for (const ch of 'D300') T.devKey('mc', ch); T.devKey('mc', 'ENT');
   T.onInteract('bc:T-20006', T.camera, { point: T.OBJ['bc:T-20006'].getWorldPosition(new (T.camera.position.constructor)()) });
   log.push(['wrong inputs', m1, msg1, m2, T.DEV.mc.scr.msg, 'mistakes', T.S.mistakes.length, T.cur().title]);
-  for (const id of ['induct', 'pick', 'flow', 'pack', 'ship']) { const r = runAuto(id); log.push([id, r, T.panelState().title]); }
+  for (const id of ['induct', 'pick', 'flow', 'pack', 'ship', 'palletbuild']) { const r = runAuto(id); log.push([id, r, T.panelState().title]); }
 
   /* forklift: steps until the first drive step */
   const r0 = runAuto('pit'); log.push(['pit-pre', r0, 'defect=' + T.F.defect, 'onboard=' + T.F.onboard]);

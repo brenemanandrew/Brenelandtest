@@ -942,8 +942,9 @@ function showStep() {
   else if (st.type === 'choice') btns = st.opts.map((o, j) => ({ label: o, fn: () => answer(j) }));
   else if (st.type === 'keys') btns = st.pad.map(k => ({ label: k, fn: () => pressKey(k) }));
   else if (st.type === 'inspect') btns = [];
+  else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
-  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse() : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '',
+  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse() : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '', place: renderer.xr.isPresenting ? 'How: reach out and grab a case: squeeze the grip (or pinch with a tracked hand). Over 35 lb: both hands. Lower it all the way, then let go.' : TOUCH.on ? 'How: tap a case to lift it, then tap where it goes.' : 'How: click a case to lift it, aim where it goes (R turns it), click to set it down.',
     inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${INSP.length}. Still to check: ${INSP.filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
   setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: stxt(st) + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
   mirrorDev();
@@ -966,6 +967,7 @@ function onInteract(iid, hand, hit) {
   if (S.phase === 'hunt') return huntHit(iid);
   const st = cur(); if (!st) return;
   if (iid === 'ar_done') { if (st.ar) next(); return; }
+  if (st.type === 'place') { const o = OBJ[iid]; return toast(o && o.userData.phys ? 'Walk up to it, reach out and grab it (grip, or pinch with your hand).' : (o ? o.userData.name : iid), 'info', 2); }
   const o = OBJ[iid], name = o ? o.userData.name : iid;
   const want = t => Array.isArray(t) ? t.includes(iid) : t === iid;
   if (o && o.userData.dev && hit && hit.uv && (o.userData.dev !== 'mc' || S.tool === 'mc') && !(st.type === 'interact' && want(st.target))) return devPress(o.userData.dev, hit.uv);
@@ -1022,7 +1024,7 @@ function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); re
    Built at the end of every module, saved with the record (Records > Report), printable, short version on the VR board.
    ============================================================ */
 const AREA = { rf: 'Device and EWM entry', keys: 'Device and EWM entry', scan: 'Scanning', choice: 'Knowing the standard work', info: 'Knowing the standard work',
-  interact: 'Hands-on handling', carry: 'Hands-on handling', order: 'Hands-on handling', drive: 'Driving the truck', inspect: 'Pre-shift inspection', hunt: 'Spotting waste' };
+  interact: 'Hands-on handling', carry: 'Hands-on handling', place: 'Box placement', order: 'Hands-on handling', drive: 'Driving the truck', inspect: 'Pre-shift inspection', hunt: 'Spotting waste' };
 function stepFix(st) {   /* the right way, in words, for a step */
   if (!st) return '';
   if (st.type === 'choice') { const c = Array.isArray(st.correct) ? st.correct[0] : st.correct; return 'Right answer: ' + st.opts[c] + '.'; }
@@ -1033,6 +1035,7 @@ function stepFix(st) {   /* the right way, in words, for a step */
     return parts.length ? 'Right way: ' + parts.join(', then ') + '.' : '';
   }
   if (st.type === 'interact' || st.type === 'carry') { const t = [].concat(st.type === 'carry' ? st.dest : st.target)[0], o = OBJ[t]; return o ? 'Right one: ' + o.userData.name + '.' : ''; }
+  if (st.type === 'place') return st.fixText || 'Right way: heavy on the bottom, labels out, this side up, nothing hanging off.';
   if (st.type === 'order') return 'Right order: ' + st.seq.map(id => OBJ[id] ? OBJ[id].userData.name : id).join(', then ') + '.';
   return '';
 }
@@ -1151,6 +1154,7 @@ function menu() {
     { icon: 'handheld', label: 'Pick: Flow Rack with a handheld', fn: () => brief('flow') },
     { icon: 'box', label: 'Pack: parcel at the pack station', fn: () => brief('pack') },
     { icon: 'truck', label: 'Ship: truck pack, stage, dock', fn: () => brief('ship') },
+    { icon: 'box', label: 'Build a pallet: box placement', fn: () => brief('palletbuild') },
     { icon: 'search', label: 'Gemba waste hunt (TIMWOODS)', fn: startHunt },
     { icon: 'vr', label: 'AR: pack at a real station (Quest)', fn: arStart },
     { icon: 'vr', label: LS.getItem(LS_CALIB) === '1' ? 'Controls check' : 'Controls check (start here)', hot: LS.getItem(LS_CALIB) !== '1', fn: () => startModule('calib') },
@@ -1193,7 +1197,272 @@ function setupScene(id) {
   setScale('0.0 lb'); setMonitor('SAP EWM - Pack station', ['Log in to start.']);
   TK.wrapSkin.visible = false; TK.lamp.material.color.set(0xff2020);
   for (const sid of ['P104-B']) SLOTS[sid].filled = null;
+  for (const k of PB.ids) OBJ[k].visible = id === 'palletbuild';
+  for (const k of ['tk_c48', 'tk_c20', 'tk_c6']) OBJ[k].visible = id !== 'palletbuild';
 }
+
+/* ============================================================
+   REAL PHYSICS FOR BOXES (Rapier): cases have weight, stack, slide and tip over. In the headset you pick them up with your
+   real hands (grip, or pinch on tracked hands), turn them with your wrist and set them down. Cases over 35 lb need the
+   team-lift call and both hands. On PC you click a case to lift it, aim where it goes (R turns it), click to set it.
+   A 'place' step grades the result: all on the pallet, heavy on the bottom, labels out, this side up, nothing hanging off,
+   50 in max, and no dropping or throwing.
+   ============================================================ */
+const PHYS = { lastRel: null, R: null, ready: false, failed: false, world: null, st: null, items: [], statics: [], acc: 0, pc: null, hands: [{}, {}], near: [null, null], teamOK: {}, flagged: {}, settleT: 0 };
+const PH_URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js';
+(async () => { try { const m = await import(PH_URL); const R = m.default || m; await R.init(); PHYS.R = R; PHYS.ready = true; } catch (e) { PHYS.failed = true; console.warn('physics did not load', e); } })();
+const LB = 0.4536, HEAVY_LB = 35;
+const plog = (what, hand, it, v) => { (PHYS.log = PHYS.log || []).push([what, hand, it.id, v.toArray().map(n => +n.toFixed(2)), +now().toFixed(2)]); if (PHYS.log.length > 30) PHYS.log.shift(); };   /* the last grips and releases, for tests */
+function physItem(o, lb, w, h, d) {   /* mark a carton group (origin at the bottom centre, label on +Z) as a physical case */
+  Object.assign(o.userData, { lb, dims: [w, h, d], phys: true });
+  if (!o.userData.edge) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + .012, h + .012, d + .012)), new THREE.LineBasicMaterial({ color: 0xfddb33, depthTest: false, transparent: true })); e.position.y = h / 2; e.renderOrder = 9; e.visible = false; o.add(e); o.userData.edge = e; }
+  return o;
+}
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+function physBegin(st) {
+  const R = PHYS.R; physEnd();
+  const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = 1 / 60; PHYS.world = world; PHYS.st = st; PHYS.acc = 0; PHYS.flagged = {}; PHYS.settleT = 0;
+  const fixed = (cx, cy, cz, hx, hy, hz, fr = .8) => { const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(cx, cy, cz)); world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(fr), b); };
+  fixed(0, -.5, 0, 80, .5, 80, .6);   /* the floor */
+  const pal = OBJ[st.pallet]; pal.updateMatrixWorld(true); fixed(pal.position.x, pal.position.y + .065, pal.position.z, .6, .065, .5, .9);   /* pallet deck, top at 0.13 m */
+  for (const s of (st.statics ? st.statics() : [])) {
+    let bb; if (Array.isArray(s)) bb = new THREE.Box3(v3(s[0], s[2], s[4]), v3(s[1], s[3], s[5])); else { s.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(s); }
+    const c = bb.getCenter(v3()), z = bb.getSize(v3()); fixed(c.x, c.y, c.z, z.x / 2, z.y / 2, z.z / 2);
+  }
+  PHYS.items = st.items.map(id => {
+    const o = OBJ[id]; scene.attach(o); o.updateMatrixWorld(true);
+    const [w, h, d] = o.userData.dims, q = o.quaternion, c = o.position.clone().add(v3(0, h / 2, 0).applyQuaternion(q));
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(.05).setAngularDamping(.4).setCcdEnabled(true));
+    const kg = o.userData.lb * LB; world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setDensity(kg / (w * h * d)).setFriction(.75).setRestitution(0), body);
+    return { id, o, body, h, start: { p: o.position.clone(), q: o.quaternion.clone() }, held: null };
+  });
+  for (const it of PHYS.items) it.o.userData.edge.visible = false;
+}
+function physEnd() {
+  if (!PHYS.world) return;
+  physReleaseAll(true);
+  for (const it of PHYS.items) it.o.userData.edge.visible = false;
+  try { PHYS.world.free(); } catch (e) { }
+  PHYS.world = null; PHYS.st = null; PHYS.items = []; PHYS.pc = null;
+}
+function physResetBoxes() { if (!PHYS.st) return; const st = PHYS.st; for (const it of PHYS.items) { it.o.position.copy(it.start.p); it.o.quaternion.copy(it.start.q); } physBegin(st); toast('Boxes are back where they started.', 'info', 1.6); }
+const itemOf = o => PHYS.items.find(it => it.o === o);
+const bodyPose = it => { const t = it.body.translation(), r = it.body.rotation(); return { p: v3(t.x, t.y, t.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w) }; };
+function syncItem(it) { const { p, q } = bodyPose(it); it.o.quaternion.copy(q); it.o.position.copy(p).sub(v3(0, it.h / 2, 0).applyQuaternion(q)); }
+function setKinematic(it, on) {
+  const R = PHYS.R; it.body.setBodyType(on ? R.RigidBodyType.KinematicPositionBased : R.RigidBodyType.Dynamic, true);
+  if (!on) it.body.wakeUp();
+}
+/* the gap under a case to the surface below, from the physics world */
+function dropHeight(it) {
+  const R = PHYS.R, { p, q } = bodyPose(it), [w, h, d] = it.o.userData.dims;
+  const lowY = Math.min(...[-1, 1].flatMap(a => [-1, 1].flatMap(b => [-1, 1].map(c => v3(a * w / 2, b * h / 2, c * d / 2).applyQuaternion(q).y))));
+  try { const hit = PHYS.world.castRay(new R.Ray({ x: p.x, y: p.y + lowY - .005, z: p.z }, { x: 0, y: -1, z: 0 }), 10, true, undefined, undefined, undefined, it.body); return hit ? (hit.toi ?? hit.timeOfImpact ?? 0) : 0; } catch (e) { return 0; }
+}
+function onRelease(it, vel) {
+  const sp = vel ? Math.max(vel.length(), vel.peak || 0) : 0, gap = dropHeight(it), key = it.id;
+  if (S.phase !== 'run') return;
+  const t = now(); if (PHYS.flagged[key] && t - PHYS.flagged[key] < 3) return;
+  PHYS.lastRel = { sp: +sp.toFixed(2), gap: +gap.toFixed(2) };
+  if (sp > 1.6) { PHYS.flagged[key] = t; mistake(`You threw the ${it.o.userData.name}. Set cases down; thrown cases break product inside.`); }
+  else if (gap > .2) { PHYS.flagged[key] = t; mistake(`You dropped the ${it.o.userData.name} from ${Math.round(gap * 39.37)} in. Lower it all the way, then let go.`); }
+}
+/* ---------- headset: grab with your hands ---------- */
+const handMat = e => new THREE.Matrix4().compose(e.at.clone(), e.q ? e.q.clone() : new THREE.Quaternion(), v3(1, 1, 1));
+const boxMat = it => { const { p, q } = bodyPose(it); return new THREE.Matrix4().compose(p, q, v3(1, 1, 1)); };
+function nearItem(at, pad = .07) {   /* the case your hand is in or touching */
+  let best = null, bd = 1e9;
+  for (const it of PHYS.items) {
+    const [w, h, d] = it.o.userData.dims, { p, q } = bodyPose(it), l = at.clone().sub(p).applyQuaternion(q.clone().invert());
+    const ox = Math.max(0, Math.abs(l.x) - w / 2), oy = Math.max(0, Math.abs(l.y) - h / 2), oz = Math.max(0, Math.abs(l.z) - d / 2), dd = Math.hypot(ox, oy, oz);
+    if (dd <= pad && dd < bd) { bd = dd; best = it; }
+  }
+  return best;
+}
+function twoHandFrame(a, b) {   /* a frame between both hands: x from hand 0 to hand 1, kept upright */
+  const x = b.clone().sub(a); x.y = 0; if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
+  const y = v3(0, 1, 0), z = v3().crossVectors(x, y);
+  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(a.clone().add(b).multiplyScalar(.5));
+}
+function teamLiftAsk(it, then) {
+  if (PHYS.teamOK[it.id] || it.o.userData.lb <= HEAVY_LB) return then();
+  if (S.sub) return;
+  S.sub = { title: `${it.o.userData.lb} lb case`, sub: 'Before you lift', text: `The label says ${it.o.userData.lb} lb. How do you lift it?`, btns: [
+    { label: 'Team lift: get a second person', fn: () => { PHYS.teamOK[it.id] = 1; S.sub = null; good('Team lift. ' + (renderer.xr.isPresenting ? 'Both hands on the case.' : 'Lift it together.')); showStep(); then(); } },
+    { label: 'Lift it by myself, carefully', fn: () => { S.sub = null; violation(`${it.o.userData.lb} lb is over 35 lb: test the weight and team lift it.`, 'team' + it.id); showStep(); } },
+    { label: 'Slide it along the floor', fn: () => { S.sub = null; mistake('Dragging damages product and backs. Over 35 lb is a team lift.'); showStep(); } }] };
+  setPanel(S.sub); placePanelVR('soft');
+}
+function physHands(dt) {
+  const tNow = now();
+  for (let i = 0; i < 2; i++) {
+    const H = HANDS[i], e = H && H.live ? H.info : null, G = PHYS.hands[i];
+    const str = e && !e.gun && !e.fist ? Math.max(e.pinch || 0, e.squeeze || 0) : 0, down = G.down ? str > .35 : str > .65;
+    const at = e ? e.at.clone() : null;
+    if (at) { (G.hist = G.hist || []).push({ t: tNow, p: at.clone() }); while (G.hist.length > 2 && tNow - G.hist[0].t > .15) G.hist.shift(); }
+    PHYS.near[i] = at && !G.it ? nearItem(at) : null;
+    if (down && !G.down && at) {   /* a new grip */
+      const it = nearItem(at);
+      if (it) {
+        G.it = it; G.e = e; plog('grip', i, it, at);
+        if (it.o.userData.lb > HEAVY_LB && !PHYS.teamOK[it.id]) { teamLiftAsk(it, () => { }); G.it = null; }
+        else physRegrip(it);
+      }
+    }
+    if (!down && G.down && G.it) { const it = G.it; G.it = null; const vel = handVel(G); plog('release', i, it, vel); physRegrip(it, vel); }
+    G.down = down; if (e) G.e = e;
+  }
+  /* move what is held */
+  for (const it of PHYS.items) if (it.held) {
+    const hs = it.held.hands; let M;
+    if (hs.length === 2) M = twoHandFrame(PHYS.hands[hs[0]].e.at, PHYS.hands[hs[1]].e.at);
+    else M = handMat(PHYS.hands[hs[0]].e);
+    const T = M.multiply(it.held.rel), p = v3(), q = new THREE.Quaternion(); T.decompose(p, q, v3());
+    it.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); it.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+  }
+}
+function handVel(G) {   /* average hand velocity over the last 0.15 s; .peak = the fastest moment in it (a flick before letting go) */
+  const h = G.hist || []; if (h.length < 2) return Object.assign(v3(), { peak: 0 }); const a = h[0], b = h[h.length - 1], dt = b.t - a.t, v = dt > 1e-3 ? b.p.clone().sub(a.p).divideScalar(dt) : v3();
+  let peak = 0; for (let k = 1; k < h.length; k++) { const d = h[k].t - h[k - 1].t; if (d > 1e-3) peak = Math.max(peak, h[k].p.distanceTo(h[k - 1].p) / d); }
+  return Object.assign(v, { peak });
+}
+/* work out who holds a case after a grip or a release, and re-anchor it so it does not jump */
+function physRegrip(it, relVel) {
+  const hs = [0, 1].filter(i => PHYS.hands[i].it === it);
+  const heavy = it.o.userData.lb > HEAVY_LB;
+  if (!hs.length || (heavy && hs.length < 2)) {
+    if (it.held) { it.held = null; setKinematic(it, false); const v = relVel || Object.assign(v3(), { peak: 0 }); it.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true); onRelease(it, v); }
+    if (heavy && hs.length === 1 && !it.hint) { it.hint = 1; toast(`${it.o.userData.lb} lb: grip it with both hands to lift (the team lift).`, 'info', 2.6); }
+    return;
+  }
+  const M = hs.length === 2 ? twoHandFrame(PHYS.hands[hs[0]].e.at, PHYS.hands[hs[1]].e.at) : handMat(PHYS.hands[hs[0]].e);
+  it.held = { hands: hs, rel: M.invert().multiply(boxMat(it)) }; setKinematic(it, true); buzz(.3, 30);
+}
+function physReleaseAll(quiet) { for (const G of PHYS.hands) G.it = null; for (const it of PHYS.items) if (it.held) { it.held = null; setKinematic(it, false); } if (PHYS.pc) { setKinematic(PHYS.pc.it, false); PHYS.pc = null; } }
+/* ---------- PC and phone: click to lift, aim, click to set down ---------- */
+const PRAY = new THREE.Raycaster();
+function physAim(src) {   /* where the held case would rest: aim with the crosshair (or the tap), then lower the case's real shape onto whatever is below */
+  const R = PHYS.R, it = PHYS.pc.it, [w, h, d] = it.o.userData.dims;
+  PRAY.setFromCamera(src === 'tap' ? TOUCH.tap : { x: 0, y: 0 }, camera);
+  const o = PRAY.ray.origin, dir = PRAY.ray.direction;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + PHYS.pc.turn, 0, 'YXZ'));
+  let pt = null;
+  try { const hit = PHYS.world.castRay(new R.Ray({ x: o.x, y: o.y, z: o.z }, { x: dir.x, y: dir.y, z: dir.z }), 3.2, true, undefined, undefined, undefined, it.body); if (hit) pt = PRAY.ray.at(hit.toi ?? hit.timeOfImpact, v3()); } catch (e) { }
+  if (!pt) return { p: camera.getWorldPosition(v3()).add(dir.clone().multiplyScalar(.9)), q, onSurface: false };
+  let y = pt.y + h / 2 + .01;
+  try {
+    const top = pt.y + 2.2, hit = PHYS.world.castShape({ x: pt.x, y: top, z: pt.z }, { x: q.x, y: q.y, z: q.z, w: q.w }, { x: 0, y: -1, z: 0 }, new R.Cuboid(w / 2, h / 2, d / 2), 0, 4, true, undefined, undefined, undefined, it.body);
+    if (hit) y = top - (hit.toi ?? hit.time_of_impact ?? hit.timeOfImpact) + .004;
+  } catch (e) { }
+  return { p: v3(pt.x, y, pt.z), q, onSurface: true };
+}
+function physClick(src, h) {
+  if (!PHYS.world) return false;
+  if (PHYS.pc) {   /* set it down */
+    const it = PHYS.pc.it, a = physAim(src);
+    if (!a.onSurface) { toast('Aim at the pallet or the floor where it goes, then click.', 'info', 1.6); return true; }
+    it.body.setTranslation({ x: a.p.x, y: a.p.y, z: a.p.z }, true); it.body.setRotation({ x: a.q.x, y: a.q.y, z: a.q.z, w: a.q.w }, true);
+    PHYS.pc = null; setKinematic(it, false); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); syncItem(it); onRelease(it, v3()); beep(500, .05); return true;
+  }
+  const o = h && h.iid && OBJ[h.iid], it = o && itemOf(o);
+  if (!it) return false;
+  if (h.dist > 2.6) { toast('Walk up to it first.', 'info', 1.4); return true; }
+  teamLiftAsk(it, () => {
+    const { q } = bodyPose(it), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+    PHYS.pc = { it, turn: Math.round((e.y - yaw) / (Math.PI / 2)) * Math.PI / 2, tip: Math.abs(e.x) > .8 }; setKinematic(it, true); beep(700, .04);
+    if (!PHYS.pcHint) { PHYS.pcHint = 1; toast(TOUCH.on ? 'Tap where it goes to set it down.' : 'Aim where it goes and click. R turns it.', 'info', 3.2); }
+  });
+  return true;
+}
+function physKey(code) { if (!PHYS.pc || code !== 'KeyR') return false; PHYS.pc.turn += Math.PI / 2; return true; }
+/* ---------- each frame ---------- */
+function updatePhys(dt) {
+  const st = cur(), want = S.phase === 'run' && st && st.type === 'place';
+  if (!want) { if (PHYS.world) physEnd(); return; }
+  if (!PHYS.world || PHYS.st !== st) {
+    if (PHYS.ready) physBegin(st);
+    else if (PHYS.failed && !st.fellBack) { st.fellBack = 1; toast('Physics did not load here; the boxes were placed for you.', 'info', 3); st.solve && st.solve(); }
+    if (!PHYS.world) return;
+  }
+  if (renderer.xr.isPresenting) physHands(dt);
+  if (PHYS.pc) { const a = physAim(TOUCH.on ? 'tap' : 'desk'), it = PHYS.pc.it, { p, q } = bodyPose(it), k = Math.min(1, dt * 14); p.lerp(a.p, k); q.slerp(a.q, k); it.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); it.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w }); }
+  PHYS.acc = Math.min(PHYS.acc + dt, 3 / 60);
+  while (PHYS.acc >= 1 / 60) { PHYS.world.step(); PHYS.acc -= 1 / 60; }
+  for (const it of PHYS.items) {
+    syncItem(it); const e = it.o.userData.edge;
+    e.visible = !!(it.held || (PHYS.pc && PHYS.pc.it === it) || PHYS.near.includes(it) || it.bad);
+    e.material.color.set(it.bad ? 0xff3030 : it.held || (PHYS.pc && PHYS.pc.it === it) ? 0x38d430 : 0xfddb33);
+  }
+  if (st.auto && !anyHeld()) { const r = placeResult(st, true); PHYS.settleT = r.ok && r.settled ? PHYS.settleT + dt : 0; if (PHYS.settleT > .3) { good(); next(); } }
+}
+const anyHeld = () => !!PHYS.pc || PHYS.items.some(it => it.held);
+function placeLayout(st, lay) {   /* put cases straight into a layout (pallet frame: x, height above the deck, z, turn) */
+  const pal = OBJ[st.pallet];
+  for (const id in lay) { const [x, y, z, r = 0] = lay[id], o = OBJ[id], h = o.userData.dims[1]; scene.attach(o); o.position.set(pal.position.x + x, pal.position.y + .13 + y + .002, pal.position.z + z); o.rotation.set(0, r, 0);
+    const it = PHYS.world && PHYS.items.find(i => i.o === o); if (it) { const c = o.position.clone().add(v3(0, h / 2, 0)), q = o.quaternion; it.body.setTranslation({ x: c.x, y: c.y, z: c.z }, true); it.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } }
+}
+function physSettle(n = 240) { for (let i = 0; i < n && PHYS.world; i++) PHYS.world.step(); for (const it of PHYS.items) syncItem(it); }   /* tests */
+/* ---------- grading a placement ---------- */
+function caseBox(it) {   /* corners of a case, in the pallet's frame */
+  const pal = OBJ[PHYS.st.pallet], inv = pal.matrixWorld.clone().invert(), [w, h, d] = it.o.userData.dims; it.o.updateMatrixWorld(true);
+  const pts = [-1, 1].flatMap(a => [0, 1].flatMap(b => [-1, 1].map(c => v3(a * w / 2, b * h, c * d / 2).applyMatrix4(it.o.matrixWorld).applyMatrix4(inv))));
+  const bb = new THREE.Box3().setFromPoints(pts), ctr = bb.getCenter(v3());
+  const up = v3(0, 1, 0).applyQuaternion(it.o.getWorldQuaternion(new THREE.Quaternion())), face = v3(0, 0, 1).applyQuaternion(it.o.getWorldQuaternion(new THREE.Quaternion()));
+  return { it, bb, ctr, pts, up, face, lb: it.o.userData.lb, name: it.o.userData.name };
+}
+function placeResult(st, quick) {
+  const R = st.rules || {}, out = [], top = .13, X = .6, Z = .5, tol = .03;
+  const B = PHYS.items.map(caseBox), settled = PHYS.items.every(it => { const v = it.body.linvel(); return Math.hypot(v.x, v.y, v.z) < .06; });
+  const add = (key, msg, cases) => out.push({ key, msg, cases });
+  for (const b of B) {
+    const on = Math.abs(b.ctr.x) < X && Math.abs(b.ctr.z) < Z && b.bb.min.y > top - .04;
+    if (!on) { add('off:' + b.it.id, `The ${b.name} is not on the pallet.`, [b]); continue; }
+    if (quick) continue;
+    if (R.upright !== false && b.up.y < .9) add('up:' + b.it.id, `The ${b.name} is on its side or upside down. Keep this side up.`, [b]);
+    if (R.overhang !== false && (b.bb.max.x > X + tol || b.bb.min.x < -X - tol || b.bb.max.z > Z + tol || b.bb.min.z < -Z - tol)) add('over:' + b.it.id, `The ${b.name} hangs off the pallet edge. Nothing hangs off: it gets crushed or snagged in the trailer.`, [b]);
+    if (R.labels !== false) {
+      /* out = the label is on the outside of the load: nothing else sits right in front of it */
+      const pal = OBJ[PHYS.st.pallet], fl = v3(b.face.x, 0, b.face.z).applyQuaternion(pal.getWorldQuaternion(new THREE.Quaternion()).invert());
+      let blocked = Math.abs(b.face.y) > .5 || fl.length() < .5;
+      if (!blocked) { fl.normalize(); const sz = b.bb.getSize(v3()), half = Math.abs(fl.x) * sz.x / 2 + Math.abs(fl.z) * sz.z / 2, y = (b.bb.min.y + b.bb.max.y) / 2;
+        for (let k = 1; k <= 10 && !blocked; k++) { const q = b.ctr.clone().add(fl.clone().multiplyScalar(half + k * .03)); q.y = y; blocked = B.some(o => o !== b && o.bb.clone().expandByScalar(.01).containsPoint(q)); } }
+      if (blocked) add('label:' + b.it.id, `The ${b.name} label faces in. Labels out, so it can be read without unwrapping.`, [b]);
+    }
+  }
+  if (!quick) {
+    if (R.heavy !== false) for (const a of B) for (const b of B) {
+      if (a === b || a.bb.min.y < b.bb.max.y - .06) continue;
+      const ox = Math.min(a.bb.max.x, b.bb.max.x) - Math.max(a.bb.min.x, b.bb.min.x), oz = Math.min(a.bb.max.z, b.bb.max.z) - Math.max(a.bb.min.z, b.bb.min.z);
+      if (ox > .05 && oz > .05 && a.lb > b.lb + 1) add('heavy:' + a.it.id + b.it.id, `The ${a.lb} lb case sits on the ${b.lb} lb case. Heavy on the bottom, light on top.`, [a, b]);
+    }
+    const maxY = Math.max(...B.map(b => b.bb.max.y));
+    if (R.maxH && maxY - top > R.maxH) add('height', `The load is ${Math.round((maxY - top) * 39.37)} in high. No higher than ${Math.round(R.maxH * 39.37)} in.`, B);
+  }
+  const seen = new Set(), list = out.filter(x => { const k = x.key + x.msg; if (seen.has(k)) return false; seen.add(k); return true; });
+  return { ok: !list.length, list, settled };
+}
+function placeCheck() {
+  const st = cur(); if (!st || st.type !== 'place' || !PHYS.world) return;
+  if (anyHeld()) return toast('Set it down first.', 'info', 1.4);
+  const r = placeResult(st);
+  if (!r.settled) return toast('Let it settle, then check.', 'info', 1.4);
+  for (const it of PHYS.items) it.bad = false;
+  if (r.ok) { good('Good pallet.'); return next(); }
+  S.placeSeen = S.placeSeen || {};
+  for (const x of r.list) { x.cases.forEach(c => c.it.bad = true); const k = S.i + ':' + x.key; if (!S.placeSeen[k]) { S.placeSeen[k] = 1; S.mistakes.push({ step: S.i + 1, title: st.title, msg: x.msg, area: 'Box placement', fix: stepFix(st), why: st.why || '' }); } }
+  beep(160, .25, 'sawtooth', .07); buzz(.9, 160);
+  S.sub = { title: 'Fix the pallet', sub: st.title, text: r.list.slice(0, 5).map(x => '- ' + x.msg).join('\n') + '\n\nThe cases outlined in red need moving.', btns: [{ icon: 'ok', label: 'Fix it', hot: true, fn: () => { S.sub = null; showStep(); } }] };
+  setPanel(S.sub); placePanelVR('soft');
+}
+
+/* the mixed cases for the pallet-build module, staged on the floor east of the PK10 pallet (shown only in that module) */
+const PB = { ids: [] };
+{
+  const ax = -2.6, az = 6.0, spec = [[52, .55, .4, .45], [40, .5, .35, .4], [30, .45, .35, .4], [22, .4, .3, .35], [15, .4, .25, .3], [10, .35, .25, .3], [6, .3, .2, .25]];
+  const at = [[1.45, -1.2], [2.15, -1.2], [1.45, -.6], [2.15, -.6], [1.45, 0], [2.15, 0], [1.45, .6]];
+  spec.forEach(([lb, w, h, d], i) => { const c = carton(w, h, d, C.cardboard, lb + ' LB'); c.position.set(ax + at[i][0], 0, az + at[i][1]); c.visible = false; scene.add(c); const id = 'pb_c' + lb; reg(c, id, lb + ' lb case'); movable(c); physItem(c, lb, w, h, d); PB.ids.push(id); });
+}
+physItem(TK.tk_c48, 48, .55, .4, .45); physItem(TK.tk_c20, 20, .5, .3, .4); physItem(TK.tk_c6, 6, .35, .25, .3);
 
 /* ============================================================
    MODULES (content from Andrew's SW; PIT is generic until Arden PIT SW exists)
@@ -1367,8 +1636,9 @@ MODS.ship = {
     choice('2. Totes on the way', 'Two totes still show in transit.', ['Wait for all of them. Tell your lead if one is missing', 'Start the pallet now', 'Ship what is here', 'Close the order'], 0, 'Don\'t start the pallet on a partial order.'),
     choice('3. Heavy item', 'Unpacking, a case feels well over 35 lb.', ['Test the weight first, lift it with two people', 'Lift it alone, quickly', 'Drag it off the tote', 'Leave it'], 0, 'SAFETY: over 35 lb or awkward, two people.', { critical: true, fb: ['', 'That is how backs go.', 'Dragging damages product and backs.', 'It still has to ship.'] }),
     rf('pk10', '4. Create the pallet HU', 'Create HU: packaging material PALLET_SSCC, number of HUs 1, then F8.', { head: 'PK10 - Create HU', lines: ['No. of HUs: 1', 'Packaging material:'], keys: ['PALLET_SSCC', 'CARTON_S', 'CARTON_L'] }, { seq: ['PALLET_SSCC', 'F8'], keyFb: { CARTON_S: 'A truck pallet is PALLET_SSCC.', CARTON_L: 'A truck pallet is PALLET_SSCC.' }, why: 'The BOL counts HUs, so the system has to match the dock.' }),
-    { type: 'order', title: '5. Build the pallet', text: 'Heavy on the bottom, light on top, labels out: the 48 lb case, then the 20 lb case, then the repack carton of loose parts.', seq: ['tk_c48', 'tk_c20', 'tk_c6'], fb: 'Heavy on the bottom, light on top. Small parts go on last.', why: 'A square pallet loads faster and arrives in one piece.', target: ['tk_c48', 'tk_c20', 'tk_c6'],
-      place(iid, k) { const c = OBJ[iid]; scene.attach(c); const p = TK.pallet.position; const ys = [.14, .54, .84]; c.position.set(p.x + [-.25, .2, -.2][k], ys[k], p.z + [0, 0, .1][k]); c.rotation.set(0, 0, 0); } },
+    { type: 'place', title: '5. Build the pallet', text: 'Build it on the empty pallet with your hands: heavy on the bottom, light on top, labels out, this side up, nothing hanging off. Then press "Check the pallet".', items: ['tk_c48', 'tk_c20', 'tk_c6'], pallet: 'tk_pallet', rules: { maxH: 1.27 }, statics: () => [OBJ.tk_wrap, OBJ.tk_printer, TK.totes],
+      why: 'A square pallet loads faster and arrives in one piece.', fixText: 'Do it: the 48 lb case (team lift) and the 20 lb case on the deck, the loose-parts carton on top of the 48, every label facing out.',
+      solve() { placeLayout(this, { tk_c48: [-.3, 0, 0], tk_c20: [.3, 0, 0], tk_c6: [-.3, .4, 0] }); } },
     choice('5. Height', 'How high can you build?', ['No higher than 50 in, stack square', 'As high as it stays up', '72 in', 'Up to the rack beam'], 0, 'SAFETY: no higher than 50 in.'),
     choice('6. Mixed carton', 'The repack carton has two different products in it.', ['Add a mixed-carton label', 'Nothing extra', 'Split it', 'Write "mixed" on it'], 0, 'Fewer pieces to track, clearly marked.'),
     act('7. Wrap it', 'Stretch wrap the center and top of the pallet.', 'tk_wrap', 'Wrap holds the load.', { onHit() { TK.wrapSkin.visible = true; } }),
@@ -1382,6 +1652,18 @@ MODS.ship = {
     choice('More pallets', 'A second pallet for the same order is done.', ['Same lane as the first', 'The next open lane', 'Anywhere near the dock', 'Leave it at the station'], 0, 'Same order, same lane. Lane full? Start a new one.'),
     act('Dock: check the trailer', 'Before any truck enters the trailer at Door 4, check the dock lock light.', 'dock_lock', 'A trailer that creeps away from the dock drops the forklift between dock and trailer.'),
     choice('Dock: red light', 'The light is red. The trailer is not locked or chocked.', ['Don\'t enter. Get it locked or chocked and the plate set, then check the trailer floor', 'Go in quickly', 'Go in, the driver is in the cab', 'Honk and go'], 0, 'Generic dock safety (OSHA). Replace with the Arden loading SW when written.', { critical: true, fb: ['', 'Never enter an unsecured trailer.', 'Drivers pull away.', 'A horn does not secure a trailer.'], onDone() { TK.lamp.material.color.set(0x20ff40); toast('Trailer locked. Light green.', 'good'); } })
+  ]
+};
+
+MODS.palletbuild = {
+  id: 'palletbuild', name: 'Build a pallet: box placement', start: { x: -2.6, z: 8.3, yaw: 0 }, target: 'A square, stable pallet, built right the first time.',
+  steps: [
+    info('Build a mixed pallet', 'Seven cases for one truck order, 6 lb to 52 lb, are staged next to the PK10 pallet. Build them onto the pallet by hand.\n\nThe rules: heavy on the bottom, light on top. Labels out. This side up. Nothing hanging off the edge. No higher than 50 in. Over 35 lb is a team lift. Set cases down, never drop or throw them.', 'Placement decides whether the pallet arrives in one piece, and whether the dock can read it without unwrapping.'),
+    { type: 'place', title: 'Build the pallet', text: 'Build all seven cases onto the pallet, then press "Check the pallet". Tip: big and heavy cases make the bottom layer, corners first, labels facing out.', items: PB.ids, pallet: 'tk_pallet', rules: { maxH: 1.27 }, statics: () => [OBJ.tk_wrap, OBJ.tk_printer, TK.totes],
+      why: 'Heavy on the bottom keeps it stable; labels out lets the dock read it; nothing hanging off stops crushed corners in the trailer.',
+      fixText: 'Do it: 52, 40, 30 and 22 lb make the bottom layer (back row turned so their labels face the back), then 15 on the 52, 10 on the 40, 6 on the 30.',
+      solve() { placeLayout(this, { pb_c52: [-.3, 0, -.24, Math.PI], pb_c40: [.3, 0, -.24, Math.PI], pb_c30: [-.3, 0, .24], pb_c22: [.3, 0, .24], pb_c15: [-.3, .4, -.27, Math.PI], pb_c10: [.3, .35, -.27, Math.PI], pb_c6: [-.3, .35, .27] }); } },
+    choice('Before you wrap', 'The pallet passed the check. What next?', ['Stretch wrap the center and top, then label it', 'Ship it as is', 'Band it 4 ways', 'Add more cases on top to fill the truck'], 0, 'Wrap holds the load; banding is only for UK, long product and cabinets.')
   ]
 };
 
@@ -1447,6 +1729,7 @@ function fxTargetPos(st) {   /* where the current step wants you: a world point,
   if (st.type === 'inspect') { const nx = INSP.find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; }
   if (st.type === 'rf') { const d = DEV[st.dev], f = d.scr.fields[d.scr.focus]; tgt = f && !f.ok && f.via === 'scan' && typeof f.expect === 'string' ? 'bc:' + f.expect : (st.dev === 'mc' || (S.riding && st.dev.startsWith('thor'))) ? null : 'dev:' + st.dev; }
   if (st.type === 'order') tgt = st.seq[S.k];
+  if (st.type === 'place') { const left = PHYS.world && !anyHeld() ? PHYS.items.find(it => { const b = caseBox(it); return !(Math.abs(b.ctr.x) < .6 && Math.abs(b.ctr.z) < .5 && b.bb.min.y > .09); }) : null; tgt = left ? left.id : st.pallet; }   /* the next case still off the pallet, else the pallet */
   if (Array.isArray(tgt)) tgt = tgt[0];
   if (!tgt) return null;
   if (TARGET_POS[tgt]) return TARGET_POS[tgt]();
@@ -1527,6 +1810,7 @@ const BRIEF = {
   pick: ['Pick a Pallet Land order from the THOR.', 'THOR check, 415 log-in, the zone, the tote, location and product scans, the count, building the pallet, a short pick (Non Conf), staging, F1 F1 Save.'],
   flow: ['Pick a hot order at the flow rack with a handheld.', 'The handheld, 415, zone D300, the red hot tote first, location and product scans, the poly bag, Order Pick Complete, the conveyor.'],
   pack: ['Pack a parcel order at PK04, Kaizen 03 rev 0.6.', 'The station screen, the scale, Move HU and a missing tote, Unpack HU, Create HU, the right box, labels and stickers, the conveyor.'],
+  palletbuild: ['Build a mixed pallet by hand with real weight and physics.', 'Seven cases from 6 to 52 lb: team lifts, heavy on the bottom, labels out, this side up, no overhang, 50 in max, set down gently. Checked case by case.'],
   ship: ['Build, weigh and ship a truck order at PK10, then stage it and check the dock.', 'PALLET_SSCC, a safe heavy-first build, wrap and banding rules, system weight plus pallet, the BOL, labels, the staging lane, the dock lock.']
 };
 function brief(id) {
@@ -1569,6 +1853,7 @@ const looked = { at: 0 };
 function lookingAt(p, deg) { const c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3()), to = p.clone().sub(c).normalize(); return f.dot(to) > Math.cos(deg * Math.PI / 180); }
 function heldFor(ok, secs) { if (!ok) { looked.at = 0; return false; } if (!looked.at) looked.at = now(); return now() - looked.at >= secs; }
 const how = (vr, pc, touch) => () => renderer.xr.isPresenting ? vr : TOUCH.on ? touch : pc;
+physItem(OBJ.cal_box, 10, .4, .3, .3);
 MODS.calib = {
   id: 'calib', name: 'Controls check', practice: true, start: { x: 12.2, z: 10.6, yaw: -Math.PI / 2 },
   steps: [
@@ -1580,7 +1865,9 @@ MODS.calib = {
     act('5. Touch a button', how('Reach out and press the yellow button with your fingertip.', 'Click the yellow button in front of you.', 'Tap the yellow button in front of you.'), 'cal_button', 'Up close you press buttons and keys by touch.', {
       enter() { const c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3()); f.y = 0; f.normalize(); CAL.button.position.copy(c).addScaledVector(f, renderer.xr.isPresenting ? .45 : 1.0); CAL.button.position.y = c.y - .3; CAL.button.lookAt(c.x, CAL.button.position.y, c.z); CAL.button.visible = true; },
       onHit() { CAL.button.visible = false; } }),
-    carry('6. Pick up and put down', how('Point at the box and pull the trigger to pick it up. Then point at the pallet and pull the trigger to set it down.', 'Click the box to pick it up, then click the pallet to set it down.', 'Tap the box, then tap the pallet.'), 'cal_box', 'cal_pallet', 'Cartons, totes and paperwork move this way.', { dropAt: () => OBJ.cal_pallet.position.clone().add(new THREE.Vector3(0, .14, 0)) }),
+    { type: 'place', auto: true, title: '6. Pick up and put down', text: how('Walk to the box. Reach out and grab it: squeeze the grip (or pinch with your hand). Carry it to the pallet, lower it onto the deck, then let go.', 'Click the box to lift it. Aim at the pallet and click to set it down. R turns it.', 'Tap the box to lift it, then tap the pallet.'), items: ['cal_box'], pallet: 'cal_pallet', rules: { upright: false, overhang: false, labels: false, heavy: false },
+      statics: () => [[14.85, 15.75, 0, .8, 11.45, 12.05]], why: 'Cases are real weight: set them down, never drop or throw them.', fixText: 'Do it: lift the box, lower it onto the pallet deck, let go.', target: 'cal_box',
+      solve() { placeLayout(this, { cal_box: [0, 0, 0] }); } },
     act('7. Take the scanner', how('Point at the scanner on the table and pull the trigger. It goes in your right hand.', 'Click the scanner on the table. It goes in your hand.', 'Tap the scanner on the table.'), 'cal_gun', 'With a scanner in hand, the red beam shows where it points.', { onHit() { OBJ.cal_gun.visible = false; equip('gun'); } }),
     rf('cal', '8. Scan a barcode', how('Aim the red beam at the barcode on the sign and pull the trigger.', 'Put the crosshair on the barcode on the sign and click.', 'Tap the barcode on the sign.'), { head: 'Practice', lines: ['Scan the code', 'on the sign'], fields: [{ label: 'Code', expect: 'CAL-001', err: 'Scan the practice code CAL-001.' }] }, { why: 'Every pick, tote and lane is scanned like this.' }),
     rf('cal', '9. Use the keys', how('On the practice keypad, press 1, 2, 3, then F8. Point and pull the trigger, or touch each key.', 'On the practice keypad press 1, 2, 3, then F8. Click the keys (copy below) or use the keyboard.', 'Tap 1, 2, 3, then F8 on the keypad (copy below).'), { head: 'Practice', lines: ['Type 123, then F8'], fields: [{ label: 'Code', via: 'type', expect: '123', err: 'Type 1, 2, 3.' }] }, { key: 'F8', why: 'The THOR, the handheld and the stations all work with keys like these.' }),
@@ -1874,6 +2161,7 @@ addEventListener('keydown', e => {
   }
   if (uiBlocked()) return;
   if (e.code === 'Tab') { e.preventDefault(); if (document.pointerLockElement === cvs) document.exitPointerLock(); else cvs.requestPointerLock && cvs.requestPointerLock(); return; }
+  if (physKey(e.code)) return;
   keyDown[e.code] = true; if (e.code === 'KeyE') selectFrom('desk'); if (e.code === 'KeyH' && F.onboard) honk(); });
 addEventListener('keyup', e => { keyDown[e.code] = false; });
 addEventListener('blur', () => { for (const k in keyDown) keyDown[k] = false; });
@@ -2172,7 +2460,7 @@ function updateHands() {
   PULL.d = null;
   if (PULL.on && !F.onboard) HANDS.forEach((H, i) => {
     const e = H.info, sq = !!e && !(e.gun || e.fist) && e.squeeze > .6, hit = HITS[i];
-    if (sq && !H.sq) H.pulling = !hit || (!hit.panel && hit.dist > REACH);   /* started on nothing you could use */
+    if (sq && !H.sq) H.pulling = (!hit || (!hit.panel && hit.dist > REACH)) && !(PHYS.world && (PHYS.near[i] || PHYS.hands[i].it));   /* started on nothing you could use */
     if (sq && H.pulling && H.prevP) { const [dx, dz] = rotXZ(H.c.position.x - H.prevP.x, H.c.position.z - H.prevP.z, rig.rotation.y); if (Math.hypot(dx, dz) < .3) PULL.d = [-dx, -dz]; }
     if (!sq) H.pulling = false;
     H.sq = sq; H.prevP = H.c.position.clone();
@@ -2200,6 +2488,8 @@ function selectFrom(src) {
   const h = HITS[src] || castFrom(src);
   if (h && h.panel) { const r = panelRectAt(h.uv); if (r) pressPanelButton(r.i); return; }
   if (S.phase === 'run' && cur() && cur().type === 'armark' && arMarkSpot(src)) return;
+  if (PHYS.world && typeof src === 'number' && (PHYS.hands[src].it || PHYS.near[src] || PHYS.hands[src].down)) return;   /* your hand is on a case: the grip handles it */
+  if (PHYS.world && (src === 'desk' || src === 'tap') && physClick(src, h)) return;
   if (!h) return;
   if (h.iid === 'wrist') return wristPress(h.uv);
   if (h.iid && h.iid.startsWith('ring:')) return ringPress(h.iid.slice(5));
@@ -2371,6 +2661,7 @@ function tick(dt) {
   }
   document.body.classList.toggle('driving', F.onboard);
   if (F.onboard) { driveTruck(dt); seatRig(); } else walk(dt);
+  updatePhys(dt);
   if (AMB.on) updateAmbience(dt);
   updateComfort(dt); updateAR();
   updateHover(); updateGuide(t);
@@ -2451,7 +2742,7 @@ if (!fullName(trainee()) && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>
