@@ -995,6 +995,8 @@ function showStep() {
   else if (st.type === 'choice') btns = st.opts.map((o, j) => ({ label: o, fn: () => answer(j) }));
   else if (st.type === 'keys') btns = st.pad.map(k => ({ label: k, fn: () => pressKey(k) }));
   else if (st.type === 'inspect') btns = [];
+  else if (st.type === 'armark' && st.opt) btns = [{ icon: 'skip', label: 'Skip: not at this station', fn: next }];
+  if (m && m.id === 'calib' && S.i <= 1 && !btns.length) btns = [{ icon: 'vr', label: 'AR at my real station (Quest)', fn: () => arStart('arpack') }];   /* AR is one tap from the first screen */
   else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
   const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: renderer.xr.isPresenting ? 'Hold the scanner, point it at the barcode and pull the trigger.' : 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? (renderer.xr.isPresenting ? 'Keep holding it. Take it to where it goes (yellow arrow) and let go there.' : 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse()) : renderer.xr.isPresenting ? 'Walk up and grab it (grip, or pinch with your hand), then carry it to where it goes (yellow arrow).' : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '', place: renderer.xr.isPresenting ? 'How: squat down to a low case (bend your knees, back straight), grab it with the grip or a pinch, hold it close and stand with your legs. Over 35 lb: both hands. Squat again to set it down low, lower it all the way, then let go.' : TOUCH.on ? 'How: tap a case to lift it, then tap where it goes.' : 'How: press C to crouch for low cases, click a case to lift it, aim where it goes (R turns it), click to set it down (crouch again if it goes low).',
@@ -1217,7 +1219,8 @@ function menu() {
     { icon: 'person', label: 'Busy floor (people, trucks, sound): ' + (AMB.on ? 'on' : 'off'), fn: () => { setBusy(!AMB.on); menu(); } },
     { icon: 'tour', label: 'Show the tour', fn: () => tour(0) }] });
   /* the setting: in the training room only its modules show; both settings can switch */
-  if (SETTING.cur === 'room') P.btns = P.btns.filter(b => /Pack: parcel|AR: pack|Controls check|Guide arrows|Show the tour/.test(b.label));
+  if (SETTING.cur === 'room') P.btns = P.btns.filter(b => /Pack: parcel|AR|Controls check|Guide arrows|Show the tour/.test(b.label));
+  P.btns = P.btns.filter(b => !/^AR: pack/.test(b.label)); P.btns.unshift({ icon: 'vr', label: 'AR at my real station (Quest)', hot: true, fn: () => arStart('arpack') }, { icon: 'vr', label: 'AR staged: virtual items on my bench', fn: () => arStart('arstaged') });   /* AR is button 1 */
   P.btns.unshift({ icon: SETTING.cur === 'room' ? 'box' : 'forklift', label: 'Setting: ' + (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + ' (change)', fn: () => pickSetting() });
   P.sub = (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + (fullName(trainee()) ? ' · Trainee: ' + trainee() : '');
   setPanel(P); placePanelVR('soft');
@@ -1847,7 +1850,7 @@ function fxTargetPos(st) {   /* where the current step wants you: a world point,
   if (Array.isArray(tgt)) tgt = tgt[0];
   if (!tgt) return null;
   if (TARGET_POS[tgt]) return TARGET_POS[tgt]();
-  if (tgt.startsWith('ar:')) { const q = AR.spots[tgt.slice(3)]; return q ? Object.assign(q.clone(), { base: q.y }) : null; }
+  if (tgt.startsWith('ar:')) { const q0 = AR.spots[tgt.slice(3)], q = q0 && arW(q0); return q ? Object.assign(q.clone(), { base: q.y }) : null; }
   const o = OBJ[tgt]; if (!o || !isVisible(o)) return null;
   const b = new THREE.Box3().setFromObject(o), p = b.getCenter(new THREE.Vector3()); p.y = b.max.y; p.base = b.min.y; return p;
 }
@@ -1864,7 +1867,7 @@ function pingAt(p) {   /* a soft two-note ping from the target's position */
   } catch (e) { }
 }
 function fxBurst(p) {   /* green ring that grows and fades where a step was finished */
-  if (!p) return; const m = new THREE.Mesh(new THREE.TorusGeometry(.24, .03, 10, 40), fx3(0x38d430)); m.position.copy(p); m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); FX.burst.push({ m, t0: now() });
+  if (!p) return; const m = new THREE.Mesh(new THREE.TorusGeometry(.24, .03, 10, 40), fx3(0x38d430)); m.position.copy(p); m.lookAt(camera.getWorldPosition(new THREE.Vector3())); m.userData.fx = true; scene.add(m); FX.burst.push({ m, t0: now() });
 }
 const guidesOn = () => S.guide && S.mode !== 'checkoff' && S.phase === 'run' && !S.sub;
 function updateFX(t) {
@@ -1999,7 +2002,12 @@ MODS.calib = {
    ============================================================ */
 const AR = { on: false, preview: false, spots: {}, marks: {}, hidden: [], saved: null, anchors: {}, g: new THREE.Group() };
 scene.add(AR.g);
-const AR_SPOTS = { bench: ['BENCH', 'the ball-top scale plate on your bench, where you build cartons'], infeed: ['TOTES IN', 'where totes arrive at your station (the chute or the lift table)'], outfeed: ['OUTFEED', 'the powered conveyor behind your bench, where finished cartons go'] };
+const AR_SPOTS = { bench: ['BENCH', 'the ball-top scale plate on your bench, where you build cartons'], infeed: ['TOTES IN', 'where totes arrive at your station (the chute or the lift table)'], outfeed: ['OUTFEED', 'the powered conveyor behind your bench, where finished cartons go'],
+  screen: ['SCREEN', 'the middle of the station screen'], keyboard: ['KEYBOARD', 'the keyboard'], scanner: ['SCANNER', 'where the scanner sits when it is put away'],
+  labelPrinter: ['LABEL PRINTER', 'where shipping labels come out of the label printer'], listPrinter: ['LIST PRINTER', 'where the packing list comes out of the laser printer'],
+  box2: ['#2 BOX', 'the #2 boxes on the shelf'], box3: ['#3 BOX', 'the #3 boxes on the shelf'], box4: ['#4 BOX', 'the #4 boxes on the shelf'], box6: ['#6 BOX', 'the #6 boxes on the shelf'], box8: ['#8 BOX', 'the #8 boxes on the shelf'] };
+const AR_OPTIONAL = ['keyboard', 'labelPrinter', 'listPrinter', 'box2', 'box3', 'box4', 'box6', 'box8'];
+const arW = p => AR.on ? rig.localToWorld(p.clone()) : p.clone();   /* marks are kept in room space; the staged version moves the rig, so convert */
 for (const k in AR_SPOTS) {
   const m = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(.09, .12, 32), new THREE.MeshBasicMaterial({ color: 0x38d430, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; m.add(ring);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .22, 8), new THREE.MeshBasicMaterial({ color: 0x38d430 })); post.position.y = .11; m.add(post);
@@ -2010,36 +2018,61 @@ AR.done = new THREE.Group();
 { const d = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .025, 28), new THREE.MeshBasicMaterial({ color: 0x38d430 })); d.rotation.x = Math.PI / 2; AR.done.add(d);
   const l = label('DONE', .1, .04, { bg: '#2E7D32', fg: '#fff', border: false }); l.position.set(0, 0, .014); AR.done.add(l); }
 AR.done.visible = false; AR.g.add(AR.done); reg(AR.done, 'ar_done', 'Done');
-const arSpot = st => { const t = (st.title + ' ' + stxt(st)).toLowerCase(); return /conveyor|outfeed|send it/.test(t) ? 'outfeed' : /tote|move hu|hu8|second tote|infeed/.test(t) ? 'infeed' : 'bench'; };
+const arSpots = st => { const t = (st.title + ' ' + stxt(st)).toLowerCase(), box = (t.match(/#\s?(\d)/) || [])[1];   /* where on the real station a step happens, best first */
+  if (/conveyor|outfeed|send it/.test(t)) return ['outfeed'];
+  if (/tote|move hu|hu8|second tote|infeed/.test(t)) return ['infeed', 'bench'];
+  if (/packing list/.test(t)) return ['listPrinter', 'bench'];
+  if (/label|sticker/.test(t)) return ['labelPrinter', 'bench'];
+  if (/\bbox\b|carton size|right box|pick the box/.test(t)) return [box ? 'box' + box : 'box3', 'box3', 'box4', 'box2', 'bench'];
+  if (/scan|scanner/.test(t)) return ['scanner', 'bench'];
+  if (/screen|ewm|f8|create hu|unpack|move to hu|work center|type /.test(t)) return ['screen', 'keyboard', 'bench'];
+  return ['bench']; };
+const arPick = list => list.find(k => AR.spots[k]) || 'bench';
+const arSpot = st => arPick(arSpots(st));
+const AR_MARKS = () => [armark('bench', 'Mark the bench'), armark('infeed', 'Mark where totes arrive'), armark('outfeed', 'Mark the outfeed'), armark('screen', 'Mark the screen'), armark('keyboard', 'Mark the keyboard'), armark('scanner', 'Mark the scanner'),
+  armark('labelPrinter', 'Mark the label printer'), armark('listPrinter', 'Mark the packing list printer'), armark('box2', 'Mark the #2 boxes'), armark('box3', 'Mark the #3 boxes'), armark('box4', 'Mark the #4 boxes'), armark('box6', 'Mark the #6 boxes'), armark('box8', 'Mark the #8 boxes')];
 function arStepsFromPack() {
   const out = [];
   for (const st of MODS.pack.steps) {
     if (st.type === 'info' || st.type === 'choice') { out.push(st); continue; }   /* reading and knowledge checks stay as they are */
     const real = stxt(st).replace(/\s*\(Box sizes here are placeholders\.\)/, '').replace(/ Use the highlighted item\.?/, ''), fix = stepFix(st), spot = arSpot(st);
-    out.push({ type: 'info', ar: true, area: 'Hands-on at the station', title: st.title, btn: 'Done',
-      text: () => `${real}${fix ? '\n' + fix.replace(/^Right (way|one|order|answer): /, 'Do it: ') : ''}\n\nAt the ${AR_SPOTS[spot][0].toLowerCase()} (green arrow). Do it for real, then press Done.`, why: st.why || '', target: 'ar:' + spot });
+    const spots = arSpots(st), ns = { type: 'info', ar: true, area: 'Hands-on at the station', title: st.title, btn: 'Done', spots, target: 'ar:' + spot,
+      enter() { ns.target = 'ar:' + arPick(spots); },
+      text: () => `${real}${fix ? '\n' + fix.replace(/^Right (way|one|order|answer): /, 'Do it: ') : ''}\n\nAt the ${AR_SPOTS[ns.target.slice(3)][0].toLowerCase()} (green arrow). Do it for real, then press Done.`, why: st.why || '' };
+    out.push(ns);
   }
   return out;
 }
-const armark = (k, title) => ({ type: 'armark', title, key: k, area: 'Setting up', skipIf: () => !!AR.spots[k],
+const armark = (k, title) => ({ type: 'armark', title, key: k, area: 'Setting up', opt: AR_OPTIONAL.includes(k), skipIf: () => !!AR.spots[k],
   text: () => AR.preview ? `Click ${AR_SPOTS[k][1]} at PK04 to mark it (${AR_SPOTS[k][0]}).` : `Walk to the real station. Touch ${AR_SPOTS[k][1]} with the tip of your controller or your index fingertip, then pull the trigger (or pinch). That marks ${AR_SPOTS[k][0]}.`,
   why: 'The headset cannot see the bench by itself; marking it once lets every arrow and highlight land on the real thing.' });
 MODS.arpack = {
   id: 'arpack', name: 'AR: parcel pack at a real station', ar: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target,
   steps: [
     info('AR safety', 'You will see the real room. Use this only at a training station, never in live aisles where forklifts or THORs run. Clear the space around you. If a vehicle or a person comes near, stop and lift the headset.', 'The headset narrows what you notice. The station has to be a safe place to train.', { btn: 'I am at a training station' }),
-    armark('bench', 'Mark the bench'), armark('infeed', 'Mark where totes arrive'), armark('outfeed', 'Mark the outfeed'),
+    ...AR_MARKS(),
     ...arStepsFromPack()
   ]
 };
-BRIEF.arpack = ['Pack a real parcel order at a real station, with the steps and guides over your real bench.', 'Mark the bench, the tote spot and the outfeed once, then do the Kaizen 03 parcel steps for real and confirm each one; the knowledge checks are questions.'];
+BRIEF.arpack = ['Pack a real parcel order at a real station, with the steps and guides over your real bench.', 'Mark your station once (bench, totes, outfeed, screen, keyboard, scanner, printers, the numbered boxes on the shelf; skip what your station does not have), then do the Kaizen 03 parcel steps for real and confirm each one; the knowledge checks are questions.'];
+/* the staged version: the same station marks, then the virtual PK04 kit (tote, product, boxes, scanner, screen, packing list,
+   labels) is lined up with your real bench and put on the spots you marked, and you work it with your hands */
+MODS.arstaged = {
+  id: 'arstaged', name: 'AR: staged pack with virtual items', ar: true, staged: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target,
+  steps: [
+    MODS.arpack.steps[0], ...AR_MARKS(),
+    info('Your virtual items', 'The tote, the product, the boxes, the scanner and the screen are now on your real station, where you marked them. Grab them with your hands (grip or pinch), touch the screen keys with a fingertip, and scan with the virtual scanner in your hand.', 'A staged run lets you practise with no real order at risk.', { enter() { arAlign(); } }),
+    ...MODS.pack.steps.slice(1)
+  ]
+};
+BRIEF.arstaged = ['Practise a parcel pack on your real bench with virtual items you grab with your hands.', 'Mark your station once, then the virtual tote, product, boxes, scanner and screen appear on it and you run the Kaizen 03 parcel steps with them.'];
 function arMarkSpot(src) {   /* the point to mark: the controller tip or fingertip in the headset, the clicked surface in the preview */
   const st = cur(); if (!st || st.type !== 'armark') return false;
   let p = null;
   if (AR.on && src !== 'desk' && src !== 'tap') { const H = HANDS[src]; if (H && H.live) p = H.tipW.clone(); else if (ctrls[src]) p = ctrls[src].getWorldPosition(new THREE.Vector3()); }
   else { const rc = new THREE.Raycaster(); rc.setFromCamera(src === 'tap' ? TOUCH.tap : { x: 0, y: 0 }, camera); const hit = rc.intersectObjects(scene.children, true).find(h => h.object.visible && isVisible(h.object) && h.object.material && !h.object.material.transparent && h.distance < 8); if (hit) p = hit.point.clone(); }
   if (!p) { toast('Point at the spot, then try again.', 'info'); return true; }
-  AR.spots[st.key] = p; arSaveAnchor(st.key, p); good('Marked: ' + AR_SPOTS[st.key][0]); next(); return true;
+  AR.spots[st.key] = AR.on ? rig.worldToLocal(p.clone()) : p; arSaveAnchor(st.key, AR.spots[st.key]); good('Marked: ' + AR_SPOTS[st.key][0]); next(); return true;
 }
 async function arSaveAnchor(k, p) {   /* on the Quest, an anchor keeps the spot fixed to the real room, and a persistent one survives the next visit */
   try {
@@ -2057,10 +2090,30 @@ function updateAR() {
   const f = renderer.xr.getFrame(), ref = renderer.xr.getReferenceSpace();
   if (AR.on && f && ref) for (const k in AR.anchors) { try { const pose = f.getPose(AR.anchors[k].anchorSpace, ref); if (pose) { const q = pose.transform.position; AR.spots[k] = new THREE.Vector3(q.x, q.y, q.z); } } catch (e) { } }
   const head = camera.getWorldPosition(new THREE.Vector3());
-  for (const k in AR.marks) { const m = AR.marks[k], p = AR.spots[k]; m.visible = !!p; if (p) { m.position.copy(p); m.userData.label.lookAt(head.x, p.y + .25, head.z); } }
-  const st = cur(), k = st && st.ar && S.phase === 'run' ? st.target.slice(3) : null, p = k && AR.spots[k];
+  for (const k in AR.marks) { const m = AR.marks[k], p = AR.spots[k] && arW(AR.spots[k]); m.visible = !!p && !AR.staged; if (p) { m.position.copy(p); m.userData.label.lookAt(head.x, p.y + .25, head.z); } }
+  const st = cur(), k = st && st.ar && st.target && S.phase === 'run' ? st.target.slice(3) : null, p = k && AR.spots[k] && arW(AR.spots[k]);
+  arEnforce();
   AR.done.visible = !!p;
   if (p) { AR.done.position.set(p.x, p.y + .32, p.z); AR.done.lookAt(head); }
+}
+const ARKEEP = () => new Set([rig, panel, AR.g, RING.g, reticle, laserLine, laserDot, halo, halo2, beam, arrow, ...chevs]);
+function arEnforce() {   /* in AR nothing of the virtual building shows, even if a step turns it back on; the staged version keeps its kit */
+  if (!AR.on) return; const keep = AR.keepSet || (AR.keepSet = ARKEEP());
+  for (const c of scene.children) if (c.visible && !keep.has(c) && c.parts === undefined && !(c.userData && c.userData.fx) && !c.isLight && !(AR.staged && AR.kit && AR.kit.has(c))) { c.visible = false; if (!AR.hidden.includes(c)) AR.hidden.push(c); }
+  if (!AR.staged) { if (TOOL.gun.visible) TOOL.gun.visible = false; if (DEV.mc.group.parent !== scene && DEV.mc.group.visible) DEV.mc.group.visible = false; }
+}
+function arAlign() {   /* staged: line the virtual PK04 up with the real bench (bench to outfeed is the bench's back), then put the kit on the marked spots */
+  if (!AR.on || !AR.spots.bench) return;
+  const vb = PK.scale.getWorldPosition(new THREE.Vector3()), vo = OBJ.pk_outfeed.getWorldPosition(new THREE.Vector3()), rb = AR.spots.bench, ro = AR.spots.outfeed || rb.clone().add(new THREE.Vector3(0, 0, -.6));
+  const vd = vo.clone().sub(vb).setY(0).normalize(), rd = ro.clone().sub(rb).setY(0).normalize(), q = new THREE.Quaternion().setFromUnitVectors(rd, vd);
+  rig.quaternion.copy(q); rig.position.copy(vb).sub(rb.clone().applyQuaternion(q)); rig.position.y = vb.y - rb.y; rig.updateMatrixWorld(true); yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
+  const kitIds = /^(pk_|box\d|bc:HU)/; AR.kit = new Set(scene.children.filter(c => { let k = false; c.traverse(o => { const id = o.userData.iidOwner; if (id && kitIds.test(id) && id !== 'pk_outfeed') k = true; }); return k; }));
+  AR.kit.add(DEV.pack.mesh); AR.saved.kit = [];
+  const put = (o, k, dy = 0, face) => { const sp = AR.spots[k]; if (!o || !sp) return; AR.saved.kit.push([o, o.parent, o.position.clone(), o.quaternion.clone()]); scene.attach(o); o.position.copy(arW(sp)).add(new THREE.Vector3(0, dy, 0)); if (face) { const h = camera.getWorldPosition(new THREE.Vector3()); o.lookAt(h.x, o.position.y, h.z); } };
+  put(DEV.pack.mesh, 'screen', .05, true); put(OBJ.pk_gun, 'scanner', .02); put(PK.plist, 'listPrinter', .01);
+  for (const n of [2, 3, 4, 6]) put(PK['box' + n], 'box' + n, .02);
+  for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items); }   /* those three appear when their step comes */
+  toast('Your virtual kit is on your station.', 'good', 2);
 }
 function arHideWorld(hide) {
   if (hide) {
@@ -2068,24 +2121,25 @@ function arHideWorld(hide) {
     AR.hidden.forEach(c => c.visible = false); AR.bg = scene.background; scene.background = null; renderer.setClearColor(0x000000, 0);
     AR.busy = AMB.on; if (AMB.on) setBusy(false);
   } else {
-    AR.hidden.forEach(c => c.visible = true); AR.hidden = []; scene.background = AR.bg || new THREE.Color(0xd9dee2); renderer.setClearColor(0x000000, 1);
+    AR.hidden.forEach(c => c.visible = true); AR.hidden = []; AR.keepSet = null; scene.background = AR.bg || new THREE.Color(0xd9dee2); renderer.setClearColor(0x000000, 1);
+    if (AR.saved && AR.saved.kit) { for (const [o, par, pos, q] of AR.saved.kit) { par.add(o); o.position.copy(pos); o.quaternion.copy(q); } AR.saved.kit = null; } AR.kit = null; AR.staged = false;
     if (AR.busy) setBusy(true);
   }
 }
-async function arStart() {
+async function arStart(kind = 'arpack') {
   const supported = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false));
-  if (!supported) { AR.preview = true; AR.spots = {}; brief('arpack'); toast('AR preview: on the Quest this shows your real room.', 'info', 4); return; }
-  if (renderer.xr.getSession()) { await renderer.xr.getSession().end(); setPanel({ title: 'Start AR', text: 'Tap "Start AR" on the page to open the passthrough view.', btns: [] }); arPrompt(); return; }
+  if (!supported) { AR.preview = true; AR.spots = {}; brief(kind); toast('AR preview: on the Quest this shows your real room.', 'info', 4); return; }
+  if (renderer.xr.getSession()) { await renderer.xr.getSession().end(); setPanel({ title: 'Start AR', text: 'Tap "Start AR" on the page to open the passthrough view.', btns: [] }); arPrompt(kind); return; }
   try {
     const s = await navigator.xr.requestSession('immersive-ar', { optionalFeatures: ['local-floor', 'hand-tracking', 'anchors', 'hit-test', 'plane-detection'] });
-    AR.on = true; AR.preview = false; AR.spots = {}; AR.anchors = {}; arHideWorld(true);
+    AR.on = true; AR.preview = false; AR.staged = kind === 'arstaged'; AR.spots = {}; AR.anchors = {}; AR.keepSet = null; arHideWorld(true);
     AR.saved = { p: rig.position.clone(), r: rig.rotation.y }; rig.position.set(0, 0, 0); rig.rotation.y = 0; yaw = 0;   /* the room is the world: the rig stays at the origin */
     await renderer.xr.setSession(s); arRestoreAnchors(s);
     s.addEventListener('end', () => { const was = AR.on; AR.on = false; arHideWorld(false); if (AR.saved) { rig.position.copy(AR.saved.p); rig.rotation.y = yaw = AR.saved.r; } if (was && (S.phase === 'run' || S.phase === 'brief') && S.mod && S.mod.ar) menu(); });
-    brief('arpack');
+    brief(kind);
   } catch (e) { toast('Could not start AR: ' + e.message, 'bad', 5); }
 }
-function arPrompt() { modal('<h2>Start AR</h2><p>The headset view has closed. Tap below to open the passthrough view at your station.</p><button id="arGo">Start AR</button><button id="arNo">Not now</button>'); $('#arGo').onclick = () => { closeModal(); arStart(); }; $('#arNo').onclick = () => { closeModal(); menu(); }; }
+function arPrompt(kind) { modal('<h2>Start AR</h2><p>The headset view has closed. Tap below to open the passthrough view at your station.</p><button id="arGo">Start AR</button><button id="arNo">Not now</button>'); $('#arGo').onclick = () => { closeModal(); arStart(kind); }; $('#arNo').onclick = () => { closeModal(); menu(); }; }
 
 /* ============================================================
    A BUSY FLOOR: things are solid, people and trucks move, and the building sounds like a shift in progress.
@@ -2602,7 +2656,7 @@ function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return 
 const REACH = 4.5;
 function panelRectAt(uv) { const px = uv.x * PW, py = (1 - uv.y) * PH; return panelRects.find(r => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h); }
 function selectFrom(src) {
-  if (typeof src === 'number' && renderer.xr.isPresenting && !AR.on && !TOOL_HAND(src)) {   /* a bare hand: grab what it is on (the board, wrist and ring are pressed by touch) */
+  if (typeof src === 'number' && renderer.xr.isPresenting && (!AR.on || AR.staged) && !TOOL_HAND(src)) {   /* a bare hand: grab what it is on (the board, wrist and ring are pressed by touch) */
     if (PHYS.world && (PHYS.hands[src].it || PHYS.near[src] || PHYS.hands[src].down)) return;
     if (S.phase === 'run' && cur() && cur().type === 'armark') return arMarkSpot(src);
     return handGrab(src);
@@ -2652,7 +2706,7 @@ const TARGET_POS = {
 };
 function updateGuide(t) { updateFX(t); updateBoardPop(); }
 /* VR panel placement */
-const BOARD = { dist: .55, side: .3, drop: .22, scale: .375, goal: null };   /* Andrew: within arm's reach (0.55 m) so the buttons can be poked, 0.3 m wide, a little left and below where you look. It never backs away when you reach for it */
+const BOARD = { follow: false, pinned: false, dist: .55, side: .3, drop: .22, scale: .375, goal: null };   /* Andrew: within arm's reach (0.55 m) so the buttons can be poked, 0.3 m wide, a little left and below where you look. It never backs away when you reach for it */
 function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it within reach and in view, gliding over only when you walk away from it or turn your back on it */
   if (!renderer.xr.isPresenting) { panel.visible = false; return; }
   panel.visible = !S.boardOff;
@@ -2661,6 +2715,15 @@ function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = k
     BOARD.goal = null; panel.position.set(-.55, 1.65, .55); panel.rotation.set(0, Math.PI + .5, 0); panel.scale.setScalar(BOARD.scale); return;   /* 1.1 m from the seat */
   }
   const par = S.riding ? rig : scene;   /* on a THOR the board rides along */
+  { const li = ctrls.findIndex(c => c.userData.hand === 'left'), L = li >= 0 ? HANDS[li] : null, e = L && L.live ? L.info : null;
+    const fist = !!e && (e.fist || (e.kind === 'controller' && (e.squeeze || 0) > .8 && (e.pinch || 0) < .3)) && !(PHYS.hands[li] && PHYS.hands[li].it) && S.heldHand !== li;
+    if (fist && (wrist.visible || BOARD.follow)) {   /* raise your wrist, close your fist: the board snaps above the wrist menu and follows */
+      BOARD.follow = BOARD.pinned = true; BOARD.goal = null; if (panel.parent !== par) par.attach(panel); panel.scale.setScalar(BOARD.scale);
+      const w = wrist.getWorldPosition(new THREE.Vector3()), head = camera.getWorldPosition(new THREE.Vector3()); panel.position.copy(par.worldToLocal(w.add(new THREE.Vector3(0, .52, 0)))); panel.lookAt(head); return;
+    }
+    BOARD.follow = false;   /* fist open: it stays where it is */
+    if (mode === true) BOARD.pinned = false;
+    if (BOARD.pinned) return; }
   if (panel.parent !== par) par.attach(panel);
   panel.scale.setScalar(BOARD.scale);
   const head = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3()); dir.y = 0; dir.normalize();
@@ -2947,7 +3010,7 @@ SETTING.room.visible = false; scene.add(SETTING.room);
   /* a big appliance carton by the entry, like the photo */
   box(.8, .95, .7, M(C.cardboard), 7.0, 0, 13.4, g);
 }
-const ROOM_MODS = ['pack', 'arpack'];
+const ROOM_MODS = ['pack', 'arpack', 'arstaged'];
 function setSetting(k) {
   if (SETTING.cur === 'room' && k !== 'room') { SETTING.hidden.forEach(c => c.visible = true); SETTING.hidden = []; SETTING.room.visible = false; }
   if (k === 'room' && SETTING.cur !== 'room') {
@@ -2962,7 +3025,9 @@ function setSetting(k) {
 function pickSetting(then) {
   setPanel({ title: 'Where are you training?', sub: 'Pick the setting', text: 'Warehouse: the full Arden floor, every module.\n\nTraining room: the training space and its pack station, quiet, for parcel pack (and AR at the real station).', btns: [
     { icon: 'forklift', label: 'Warehouse', hot: SETTING.cur !== 'room', fn: () => { setSetting('warehouse'); (then || menu)(); } },
-    { icon: 'box', label: 'Training room', hot: SETTING.cur === 'room', fn: () => { setSetting('room'); (then || menu)(); } }] });
+    { icon: 'box', label: 'Training room', hot: SETTING.cur === 'room', fn: () => { setSetting('room'); (then || menu)(); } },
+    { icon: 'vr', label: 'AR at my real station (Quest)', fn: () => arStart('arpack') },
+    { icon: 'vr', label: 'AR staged: virtual items on my bench', fn: () => arStart('arstaged') }] });
   placePanelVR('soft');
 }
 
@@ -2976,7 +3041,7 @@ function tick(dt) {
   if (renderer.xr.isPresenting) { const x = !!(XRIN.left && XRIN.left.buttons[4] && XRIN.left.buttons[4].pressed); if (x && !xBtnPrev) placePanelVR(true); xBtnPrev = x; placePanelVR(false); }
   if (S.tool) attachTool();
   if (renderer.xr.isPresenting) {
-    updateHands(); updateWrist(); updatePoke(); if (!AR.on) updateHandsOn();
+    updateHands(); updateWrist(); updatePoke(); if (!AR.on || AR.staged) updateHandsOn();
     const yb = !!((XRIN.left && XRIN.left.buttons[5] && XRIN.left.buttons[5].pressed) || (XRIN.right && XRIN.right.buttons[5] && XRIN.right.buttons[5].pressed)); if (yb && !ybPrev) ringToggle(); ybPrev = yb;
   }
   document.body.classList.toggle('driving', F.onboard);
@@ -3293,7 +3358,13 @@ bake(scene); bake(HP);
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { const tr = o.material && o.material.transparent; o.castShadow = !tr && o.geometry !== undefined && !(o.geometry.type === 'PlaneGeometry'); o.receiveShadow = true; } });
   sun.castShadow = true;
 }
+function roomEnforce() {
+  if (SETTING.cur !== 'room' || AR.on) return;
+  const keep = roomEnforce.keep || (roomEnforce.keep = new Set([rig, panel, AR.g, RING.g, reticle, laserLine, laserDot, halo, halo2, beam, arrow, ...chevs, SETTING.room]));
+  for (const c of scene.children) if (c.visible && !keep.has(c) && !c.isLight && c.parts === undefined && !(c.userData && (c.userData.roomKeep || c.userData.fx))) { c.visible = false; if (!SETTING.hidden.includes(c)) SETTING.hidden.push(c); }
+}
 function updateLight() {
+  roomEnforce();
   const xr = renderer.xr.isPresenting, want = !xr && !AR.on && (!TESTING || /shadows/.test(location.search));   /* automated tests run on a software GPU: shadows only when asked */
   if (sun.castShadow !== want) sun.castShadow = want;
   scene.fog = SETTING.cur === 'room' || AR.on ? null : scene.fog || new THREE.Fog(0xd9dee2, 22, 75);
@@ -3310,7 +3381,7 @@ else { const go = () => startModule('calib'); if (!fullName(trainee())) askName(
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, LIFT, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

@@ -314,6 +314,27 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - On PC, real shadows from the overhead light around you. In the headset they are off to keep the frame rate; the contact shadows and light pools still show.
   - Automated tests run without real shadows (software GPU) unless the page is opened with `?test&shadows`.
 
+## AR round 2 and the board on the fist (Andrew, 2026-11-30)
+- **AR is one tap from the start:**
+  - "AR at my real station (Quest)" is on the first screen of the controls check, on the setting picker, and is button 1 of the menu.
+  - "AR staged: virtual items on my bench" is next to it.
+- **The board rides on your left wrist when you want it:** raise your left wrist (the wrist dock shows) and close your fist (a tracked fist, or the grip held on a controller). The board snaps about 0.5 m above the wrist, above the wrist menu, and follows your fist around. Open your fist and it stays where it is. X brings it back to the usual spot in front of you. It does not trigger while that hand holds a case.
+- **Mark your whole station in AR:** the bench, where totes arrive and the outfeed, then:
+  - the screen, keyboard and scanner
+  - the label printer and the packing list printer
+  - the numbered boxes on the shelf (#2, #3, #4, #6, #8)
+
+  The keyboard, printers and boxes can be skipped ("Skip: not at this station"). Each step's green arrow and Done button go to the right marked spot (the label printer for labels, the #3 boxes for the box, the scanner for scans, the screen for EWM). If a spot was skipped, they fall back to the bench.
+- **Nothing virtual shows in AR unless it is yours:** the warehouse, the training room, trucks, cartons and scanners stay hidden, every frame, even when a step would turn them back on. Before, starting a module re-showed some of them. The virtual scanner in your hand is hidden too (you hold the real one).
+- **The training room** had the same leak (starting a module could re-show warehouse props such as a scanner or cartons). It now keeps them hidden.
+- **AR staged:** mark the station the same way. The virtual PK04 kit is then lined up with your real bench (bench to outfeed is the back of the bench) and placed on your marked spots: the scanner, the screen, the packing list at the list printer, and the boxes on their shelf marks. The tote, product, boxes and scanner are grabbed with your hands, the screen keys are touched, and the virtual scanner scans. It runs the full Kaizen 03 parcel steps.
+- Tested in the Quest 3 emulator (`test/ar2.mjs`):
+  - **Buttons:** AR is on the first screen, the picker and the top of the menu.
+  - **Hiding:** in AR nothing of the building or room shows. In the training room, warehouse props stay hidden after a module start.
+  - **Staged:** the virtual scale plate lands on the marked bench (0 cm off), the scanner on its mark (2 cm) and the screen on its mark (5 cm).
+  - **Board:** it followed the fist 0.52 m above the wrist and stayed put when the fist opened.
+  - **Not yet tried on a real Quest 3.**
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

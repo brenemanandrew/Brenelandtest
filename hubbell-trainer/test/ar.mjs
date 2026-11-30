@@ -9,8 +9,8 @@ const out = {}, errs = [];
   await p.addInitScript(() => { try { localStorage.setItem('arden.trainer.name', 'Jordan Mitchell'); localStorage.setItem('arden.trainer.calibDone', '1'); } catch (e) { } });
   await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction(() => window.TR); await p.waitForTimeout(600);
   const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), title = () => ev(() => window.TR.panelState().title);
-  out.menuHasAR = await ev(() => window.TR.panelState().btns.some(b => /AR: pack/.test(b.label)));
-  await ev(() => window.TR.panelState().btns.find(b => /AR: pack/.test(b.label)).fn()); await w(400);
+  out.menuHasAR = await ev(() => window.TR.panelState().btns.some(b => /AR at my real station/.test(b.label)));
+  await ev(() => window.TR.panelState().btns.find(b => /AR at my real station/.test(b.label)).fn()); await w(400);
   out.preview = await ev(() => ({ preview: window.TR.AR.preview, title: window.TR.panelState().title, btns: window.TR.panelState().btns.map(b => b.label) }));
   await ev(() => window.TR.panelState().btns[0].fn()); await w(300); out.step0 = await title();
   await ev(() => window.TR.panelState().btns[0].fn()); await w(300); out.step1 = await title();
@@ -25,6 +25,7 @@ const out = {}, errs = [];
   for (let i = 0; i < 60; i++) {
     const s = await ev(() => { const T = window.TR, st = T.S.mod && T.S.mod.steps[T.S.i]; return { phase: T.S.phase, type: st && st.type, ar: st && st.ar, done: T.AR.done.visible }; });
     if (s.phase !== 'run') break; steps++;
+    if (s.type === 'armark') { await ev(() => { const T = window.TR, st = T.cur(); if (st.opt) T.panelState().btns[0].fn(); else { T.setLook(T.getYaw(), -.4); T.arMarkSpot('desk'); } }); await w(250); continue; }
     if (s.ar) { if (s.done) doneSeen++;
       await ev(() => { const T = window.TR, q = T.AR.done.position; T.placePlayer(q.x, q.z + .6, 0); }); await w(150);
       haloGreenSeen = haloGreenSeen || await ev(() => window.TR.halo.visible && window.TR.halo.material.color.getHex() === 0x38d430);
