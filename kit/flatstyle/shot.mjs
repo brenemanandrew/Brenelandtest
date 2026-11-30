@@ -33,7 +33,7 @@ export async function openPage(viewport = { width: 1400, height: 820 }, scale = 
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = process.argv[2] || HERE;
-  const { page, errors, close } = await openPage();
+  const { page, browser, errors, close } = await openPage();
   const snap = async (name, view, yaw, pitch = 0.06, zoom = 1, ty = null) => {
     await page.evaluate(([v, y, p, z, t]) => { window.__flat.freeze(1.2); window.__flat.setView(v, true); window.__flat.setAngle(y, p, z, t); }, [view, yaw, pitch, zoom, ty]);
     await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, name) }); console.log('saved', name);
@@ -41,6 +41,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await snap('shot-front.png', 'all', 0);
   await snap('shot-angle.png', 'all', 0.62, 0.16, 1.18);
   if (process.env.ALL_SHOTS) for (const k of ['grace', 'theo', 'mia']) { await snap(`shot-${k}.png`, k, 0); await snap(`shot-${k}-side.png`, k, 1.2); await snap(`shot-${k}-face.png`, k, 0, 0.05, 0.22, 1.5); await snap(`shot-${k}-face34.png`, k, 0.7, 0.1, 0.22, 1.5); }
+  // side view: each person alone at 90 degrees, laid side by side in one picture
+  const sides = [];
+  for (const k of ['grace', 'theo', 'mia']) {
+    await page.evaluate((v) => { window.__flat.freeze(1.2); window.__flat.setView(v, true); window.__flat.setAngle(Math.PI / 2, 0.06); }, k);
+    await page.waitForTimeout(400); sides.push((await page.screenshot({ type: 'png' })).toString('base64'));
+  }
+  const vp = page.viewportSize(), comp = await browser.newPage({ viewport: vp, deviceScaleFactor: 2 });
+  await comp.setContent(`<body style="margin:0;display:flex;background:#f3eee6">${sides.map(b => `<div style="flex:1;overflow:hidden;height:${vp.height}px;display:flex;justify-content:center"><img src="data:image/png;base64,${b}" style="height:100%;width:auto;max-width:none"></div>`).join('')}</body>`);
+  await comp.waitForTimeout(300); await comp.screenshot({ path: path.join(out, 'shot-side.png') }); await comp.close(); console.log('saved shot-side.png');
+  if (process.env.ANGLES) for (const k of ['grace', 'theo', 'mia']) for (const d of [0, 45, 90, 135, 180]) await snap(`ang-${k}-${d}.png`, k, d * Math.PI / 180, 0.08);
+  if (process.env.HANDS) { await snap('hand-theo.png', 'theo', 0.5, 0.1, 0.2, 0.75); await snap('hand-mia.png', 'mia', -0.2, 0.05, 0.25, 1.3); await snap('hand-grace.png', 'grace', 0.9, 0.1, 0.22, 0.72); }
   if (process.env.PHONE) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); await snap('shot-phone.png', 'all', 0); await snap('shot-phone-mia.png', 'mia', 0.3); }
   if (errors.length) console.log('page errors:', errors);
   await close();

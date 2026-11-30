@@ -34,6 +34,14 @@ try {
   ok(s.colours > 40, `canvas is not blank (${s.colours} colour bins)`);
   ok(s.ink > 20 && s.green > 100 && s.purple > 100 && s.red > 100, `all three people drawn (dark ${s.ink}, green ${s.green}, purple ${s.purple}, red ${s.red})`);
   ok((await page.evaluate(() => window.__flat.visible())).length === 3, 'starts on all three');
+  const fingers = await page.evaluate(() => window.__flat.fingers());
+  ok(fingers.every(n => n === 10), `every hand has four fingers and a thumb (${fingers.join(', ')} per person)`);
+  await page.evaluate(() => { window.__flat.freeze(1.0); window.__flat.setAngle(0, 0.06, 0.55, 1.35); }); await page.waitForTimeout(300);
+  const f1 = await page.screenshot();
+  await page.evaluate(() => window.__flat.freeze(7.0)); await page.waitForTimeout(300);
+  const f2 = await page.screenshot();
+  ok(!f1.equals(f2), 'idle animation moves the people');
+  await page.evaluate(() => { window.__flat.freeze(null); window.__flat.setView('all', true); });
 
   await page.click('button[data-view="theo"]'); await settle(page);
   ok(await page.evaluate(() => window.__flat.view === 'theo' && window.__flat.visible().join() === 'theo'), 'Theo button shows Theo alone');

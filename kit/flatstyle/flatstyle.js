@@ -185,7 +185,7 @@ export function makePerson(THREE, spec = {}) {
     const { p, n } = surf(yaw, pitch, lift);
     m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(roll); head.add(m); return m;
   };
-  buildFace(THREE, S, head, place, surf, skinShade, male);
+  const FACE = buildFace(THREE, S, head, place, surf, skinShade, male);
   buildHair(THREE, S, head, HR, male);
   if (S.glasses) buildGlasses(THREE, S.glasses, head, surf, HR);
   if (S.earrings) for (const s of [-1, 1]) ellipsoid(THREE, 0.007, 0.007, 0.007, toonMat(THREE, S.earrings), head, s * HR.x * 1.0, -0.035, 0.0);
@@ -199,7 +199,7 @@ export function makePerson(THREE, spec = {}) {
       ? (y) => (y > 1.29 ? (y - 1.29) * 4.6 : 0)
       : (y) => (y > 1.415 ? (y - 1.415) * 7 : 0);
   const tucked = top.type === 'shirt' || (S.bottom && S.bottom.type === 'skirt');
-  const topY0 = tucked ? 0.99 : 0.9;
+  const topY0 = tucked ? 1.008 : 0.9;
   const topTop = male ? 1.47 : 1.452;
   U(mesh(THREE, ringShell(THREE, { y0: topY0, y1: topTop, rings: 56, segs: 56, shape: torsoShape(tucked ? 0.005 : 0.011), gap: neckGap }), topMat));
   if (top.type === 'shirt') { // open collar points
@@ -269,10 +269,9 @@ export function makePerson(THREE, spec = {}) {
     mesh(THREE, new THREE.CapsuleGeometry(ru, Lu, 8, 18), skin, sh, 0, -Lu / 2, 0);
     const el = new THREE.Group(); el.rotation.order = 'YXZ'; el.position.y = -Lu; sh.add(el);
     mesh(THREE, new THREE.CapsuleGeometry(rf, Lf, 8, 18), skin, el, 0, -Lf / 2, 0);
-    const hand = new THREE.Group(); hand.position.y = -Lf - 0.01; el.add(hand);
-    ellipsoid(THREE, male ? 0.036 : 0.032, male ? 0.07 : 0.064, 0.02, skin, hand, 0, -0.055, 0);
-    const thumb = mesh(THREE, new THREE.CapsuleGeometry(0.011, 0.035, 4, 10), skin, hand, s * -0.0, -0.04, 0.022);
-    thumb.rotation.x = 0.5;
+    const hand = new THREE.Group(); hand.position.y = -Lf - 0.004; el.add(hand);
+    const raised = S.pose.raiseHand === side;
+    const H = buildHand(THREE, skin, s, male ? 1.1 : 1, raised ? 0.08 : 0.42); hand.add(H.group);
     if (sleeveMat && sleeveLen !== 'none') {
       const o = outerMat ? 0.016 : 0.008;
       ellipsoid(THREE, ru + o, ru + o, ru + o, sleeveMat, sh, 0, -0.004, 0);
@@ -290,14 +289,14 @@ export function makePerson(THREE, spec = {}) {
       cap.rotation.z = s * 0.3;
     }
     // relaxed rest: arms down, a little out, elbows slightly bent
-    const rest = { sx: bot.type === 'skirt' ? 0.1 : 0.06, sz: s * (bot.type === 'skirt' ? 0.2 : 0.07), ex: -0.22, ey: 0, hx: 0.1, hy: -s * 0.25, hz: 0 };
-    arms[side] = { sh, el, hand, rest, s };
+    const rest = { sx: bot.type === 'skirt' ? 0.1 : 0.06, sz: s * (bot.type === 'skirt' ? 0.2 : 0.07), ex: -0.22, ey: 0, hx: 0.08, hy: -s * (Math.PI / 2 + 0.15), hz: 0 };
+    arms[side] = { sh, el, hand, rest, s, fingers: H.fingers, raised, shY: sh.position.y };
   }
   const raise = S.pose.raiseHand;
   if (raise && arms[raise]) {
     const a = arms[raise];
     // upper arm down and a little forward, forearm up across the chest, palm out
-    Object.assign(a.rest, { sx: -0.45, sz: -a.s * 0.12, ex: -2.1, ey: -a.s * 0.75, hx: 0.25, hy: -a.s * 0.6, hz: 0 });
+    Object.assign(a.rest, { sx: -0.42, sz: -a.s * 0.04, ex: -1.9, ey: -a.s * 0.35, hx: 0.25, hy: -a.s * 0.6, hz: 0 });
   }
 
   // --- legs ---
@@ -312,31 +311,107 @@ export function makePerson(THREE, spec = {}) {
     if (bot.type !== 'skirt') leg.add(mesh(THREE, ringShell(THREE, { y0: -0.76, y1: 0.06, rings: 30, segs: 28, shape: (y) => ({ r: pantP(y), sz: 0.95 }) }), botMat));
     const shoe = ellipsoid(THREE, male ? 0.05 : 0.044, 0.038, male ? 0.125 : 0.11, toonMat(THREE, S.shoes), hips, s * (hipX + 0.004), 0.036, 0.035);
     shoe.rotation.y = s * 0.08;
-    hips.add(mesh(THREE, new THREE.CylinderGeometry(male ? 0.052 : 0.046, male ? 0.052 : 0.046, 0.012, 20), toonMat(THREE, S.shoes), null, s * (hipX + 0.004), 0.004, 0.035)).scale.z = 2.3;
+    const sole = mesh(THREE, new THREE.CylinderGeometry(1, 1, 0.012, 20), toonMat(THREE, darken(THREE, S.shoes, 0.8)), hips, s * (hipX + 0.004), 0.006, 0.035);
+    sole.scale.set(male ? 0.048 : 0.042, 1, male ? 0.118 : 0.104); sole.rotation.y = s * 0.08;
   }
 
   // --- pose and idle animation ---
   body.rotation.y = S.pose.turn || 0;
   root.scale.setScalar(S.height || 1);
   const phase = (spec.seed ?? Math.random() * 10);
-  function applyArms(t) {
+  const A = Object.assign({ blink: true, listen: true }, spec.anim || {});
+  const qP = new THREE.Quaternion(), qD = new THREE.Quaternion(), eD = new THREE.Euler(0, 0, 0, 'YXZ');
+  function applyArms(t, g) {
     for (const k in arms) {
       const a = arms[k], r = a.rest, w = Math.sin(t * 1.1 + phase + (k === 'left' ? 0 : 1.3)) * 0.02;
-      a.sh.rotation.set(r.sx + w, 0, r.sz + w * 0.5 * a.s);
-      a.el.rotation.set(r.ex - Math.abs(w) * 0.5, r.ey, 0);
-      a.hand.rotation.set(r.hx, r.hy, r.hz);
+      const shrug = g.shrug || 0;
+      a.sh.position.y = a.shY + shrug * 0.03;
+      a.sh.rotation.set(r.sx + w - shrug * 0.1, 0, r.sz + w * 0.5 * a.s + shrug * a.s * 0.12);
+      a.el.rotation.set(r.ex - Math.abs(w) * 0.5 - shrug * 0.55 + (a.raised ? g.talkE : 0), r.ey + (a.raised ? g.talkY : 0), 0);
+      if (a.raised) {
+        // keep the raised hand open, fingers up, palm out, whatever the arm does
+        qP.copy(upper.quaternion).multiply(a.sh.quaternion).multiply(a.el.quaternion).invert();
+        eD.set(-0.12 + g.talkW * 0.6, -a.s * 0.25 + g.talkW * 0.4, Math.PI - a.s * 0.12 + g.talkW);
+        a.hand.quaternion.copy(qP.multiply(qD.setFromEuler(eD)));
+      } else {
+        a.hand.rotation.set(r.hx + shrug * 0.4, r.hy + shrug * a.s * 0.9, r.hz);
+      }
     }
   }
+  const eyes = FACE.eyes;
   function update(t) {
     const br = Math.sin(t * 1.6 + phase);
     upper.scale.set(1 + br * 0.006, 1 + br * 0.004, 1 + br * 0.01);
-    upper.rotation.z = Math.sin(t * 0.5 + phase) * 0.012;
-    body.rotation.z = Math.sin(t * 0.5 + phase + 0.6) * 0.006;
-    head.rotation.set(Math.sin(t * 0.7 + phase) * 0.025 - 0.02, (S.face.look || 0) + Math.sin(t * 0.33 + phase) * 0.05, Math.sin(t * 0.45 + phase) * 0.02);
-    applyArms(t);
+    // weight shift: hips drift a little side to side, the upper body leans back over them
+    const ws = Math.sin(t * 0.42 + phase) * 0.7 + Math.sin(t * 0.17 + phase * 2) * 0.3;
+    body.position.x = ws * 0.008; hips.rotation.z = ws * 0.008;
+    upper.rotation.z = -ws * 0.014 + Math.sin(t * 0.5 + phase) * 0.006;
+    upper.rotation.y = Math.sin(t * 0.21 + phase) * 0.03;
+    // gestures
+    const g = { shrug: 0, talkE: 0, talkY: 0, talkW: 0 };
+    if (A.shrug) g.shrug = pulse(t, A.shrug.period || 9, phase, 1.5);
+    if (A.talk) {
+      const env = 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.45 + phase));
+      g.talkE = env * (Math.sin(t * 2.6) * 0.1 + Math.sin(t * 4.1 + 1) * 0.04);
+      g.talkY = env * Math.sin(t * 1.7 + 0.5) * 0.08;
+      g.talkW = env * Math.sin(t * 3.2 + 2) * 0.12;
+    }
+    // head: slow listening turns, small nods, an occasional glance
+    let hy = (S.face.look || 0), hx = -0.02, hz = Math.sin(t * 0.45 + phase) * 0.02;
+    if (A.listen) { hy += Math.sin(t * 0.23 + phase) * 0.09 + Math.sin(t * 0.61 + phase * 3) * 0.03; hx += Math.sin(t * 0.7 + phase) * 0.02; }
+    hx += pulse(t, A.nodPeriod || 5.5, phase * 1.7, 0.9) * 0.13;
+    if (A.glance) { const gl = pulse(t, A.glance.period || 11, phase + 3, 2.4, 0.25); hy += gl * A.glance.yaw; hx += gl * A.glance.pitch; }
+    if (g.shrug) { hz += g.shrug * 0.08; hx -= g.shrug * 0.05; }
+    head.rotation.set(hx, hy, hz);
+    // blinks: a quick squash every few seconds (a double blink now and then)
+    if (A.blink && eyes.length) {
+      const per = 3.7 + (phase % 1.3), u = (t + phase * 2.3) % (per * 2);
+      const bl = Math.max(blinkAt(u, 0.0), blinkAt(u, per), blinkAt(u, per + 0.32));
+      for (const e of eyes) e.scale.y = e.userData.sy * (1 - 0.9 * bl);
+    }
+    applyArms(t, g);
   }
   update(0);
-  return { group: root, update, spec: S, head, arms, height: (male ? 1.78 : 1.73) * (S.height || 1) };
+  const fingers = Object.values(arms).reduce((n, a) => n + a.fingers, 0);
+  return { group: root, update, spec: S, head, arms, fingers, height: (male ? 1.78 : 1.73) * (S.height || 1) };
+}
+
+// smooth 0..1..0 bump of length dur at the start of every period (ease sets the in/out share for holds)
+function pulse(t, period, off, dur, hold = 0) {
+  const u = ((t + off) % period + period) % period;
+  if (u > dur) return 0;
+  const x = u / dur;
+  if (hold > 0) { const e = hold; if (x < e) return smooth(x / e); if (x > 1 - e) return smooth((1 - x) / e); return 1; }
+  return Math.sin(Math.PI * x) ** 2;
+}
+function smooth(x) { return x * x * (3 - 2 * x); }
+function blinkAt(u, at) { const d = u - at; return d >= 0 && d < 0.16 ? Math.sin(Math.PI * d / 0.16) : 0; }
+
+// ---------- hands ----------
+// A stylised hand: a soft palm, four two-part fingers and a two-part thumb, all capsules.
+// Built with the fingers down (-Y), the palm facing +Z and the thumb on the +X side for s = 1 (mirrored for s = -1).
+export function buildHand(THREE, mat, s = 1, k = 1, curl = 0.4) {
+  const group = new THREE.Group(); let fingers = 0;
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat);
+  palm.scale.set(0.031 * k, 0.04 * k, 0.0135 * k); palm.position.set(0, -0.038 * k, 0); group.add(palm);
+  const wrist = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat);
+  wrist.scale.set(0.024 * k, 0.02 * k, 0.014 * k); wrist.position.y = -0.006 * k; group.add(wrist);
+  const seg = (r, L) => { const g = new THREE.CapsuleGeometry(r, L, 4, 10); g.translate(0, -L / 2, 0); return g; };
+  const F = [[0.021, 0.041, -0.068], [0.007, 0.046, -0.072], [-0.007, 0.043, -0.07], [-0.02, 0.034, -0.064]];
+  F.forEach(([x, len, y], i) => {
+    const base = new THREE.Group(); base.position.set(s * x * k, y * k, 0.002); group.add(base);
+    base.rotation.set(-curl * (0.8 + i * 0.12), 0, s * (i - 1.5) * -0.035);
+    const r = (i === 3 ? 0.0066 : 0.0074) * k, L1 = len * 0.52 * k, L2 = len * 0.4 * k;
+    base.add(new THREE.Mesh(seg(r, L1), mat));
+    const tip = new THREE.Group(); tip.position.y = -L1; tip.rotation.x = -curl * 1.1; base.add(tip);
+    tip.add(new THREE.Mesh(seg(r * 0.95, L2), mat)); fingers++;
+  });
+  const th = new THREE.Group(); th.position.set(s * 0.026 * k, -0.02 * k, 0.006 * k); group.add(th);
+  th.rotation.set(-0.3 - curl * 0.6, s * -0.25, s * (0.14 + 0.45 * curl));
+  const r = 0.0082 * k; th.add(new THREE.Mesh(seg(r, 0.022 * k), mat));
+  const tt = new THREE.Group(); tt.position.y = -0.022 * k; tt.rotation.set(-curl * 0.5, 0, -s * 0.25); th.add(tt);
+  tt.add(new THREE.Mesh(seg(r * 0.95, 0.02 * k), mat)); fingers++;
+  return { group, fingers };
 }
 
 // ---------- face ----------
@@ -344,7 +419,7 @@ function buildFace(THREE, S, head, place, surf, skinShade, male) {
   const F = S.face, ink = F.ink || '#2a201d';
   const inkM = flatMat(THREE, ink), browM = flatMat(THREE, F.brows || darken(THREE, S.hair.color, 0.75));
   const ex = F.expression;
-  const eyeYaw = male ? 0.34 : 0.33, eyeP = 0.02;
+  const eyeYaw = male ? 0.34 : 0.33, eyeP = 0.02, eyes = [];
   for (const s of [-1, 1]) {
     if (ex === 'wince' || ex === 'closed') {
       // closed eyes: little arcs, squeezed for a wince
@@ -353,7 +428,7 @@ function buildFace(THREE, S, head, place, surf, skinShade, male) {
       arc.scale.z = 0.3;
     } else {
       const e = new THREE.Mesh(new THREE.CircleGeometry(1, 20), inkM);
-      place(e, s * eyeYaw + (F.look || 0) * 0.0, eyeP, 0.0012); e.scale.set(0.0078, 0.0105, 1);
+      place(e, s * eyeYaw, eyeP, 0.0012); e.scale.set(0.0078, 0.0105, 1); e.userData.sy = 0.0105; eyes.push(e);
       if (F.lashes) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.008, 0.0022), inkM); place(l, s * (eyeYaw + 0.09), eyeP + 0.05, 0.0014, s * 0.5); }
     }
     // brows
@@ -379,6 +454,7 @@ function buildFace(THREE, S, head, place, surf, skinShade, male) {
     place(m, 0, -0.45, 0.0015, smile ? Math.PI * 1.5 - arcA / 2 : Math.PI * 0.5 - arcA / 2);
     m.scale.set(1, smile ? 0.7 : 0.3, 0.3); if (!smile) m.position.y -= 0.0;
   }
+  return { eyes };
 }
 
 function darken(THREE, c, k) { return new THREE.Color(c).multiplyScalar(k).getStyle(); }
@@ -509,6 +585,7 @@ export const REFERENCE_PEOPLE = {
     necklace: { type: 'pearls', color: '#f7f3ec' }, earrings: '#f7f3ec',
     face: { expression: 'neutral', lips: '#8a3540', brows: '#3a2c2a', look: 0.25 },
     pose: { turn: 0.28 },
+    anim: { glance: { yaw: 0.5, pitch: 0.22, period: 10 }, nodPeriod: 6.5 }, // nods, glances at the cup
   },
   theo: {
     name: 'Theo', sex: 'm', build: 0.35, height: 1.0, seed: 2, skin: '#f1cdb5',
@@ -519,6 +596,7 @@ export const REFERENCE_PEOPLE = {
     glasses: { shape: 'round', color: '#4a3e38' },
     face: { expression: 'wince', blush: true, blushColor: '#e7a08e' },
     pose: { turn: 0 },
+    anim: { shrug: { period: 8 } },
   },
   mia: {
     name: 'Mia', sex: 'f', build: 0.25, height: 1.0, seed: 3, skin: '#f2c8a8',
@@ -529,5 +607,6 @@ export const REFERENCE_PEOPLE = {
     necklace: { type: 'chain', color: '#e2b23e' }, earrings: '#5aa7d6',
     face: { expression: 'concerned', lips: '#c84f58', brows: '#b98a3c', look: -0.2 },
     pose: { raiseHand: 'right', turn: -0.32 },
+    anim: { talk: true },
   },
 };
