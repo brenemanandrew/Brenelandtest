@@ -375,7 +375,7 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - X still brings it in front of you.
   - This replaces the closed-fist version.
 - **The wristband shows when the back of your left hand is up** (and you look at it). It has your step and the Menu button for the round menu.
-- **On controllers,** the drawn left hand's palm is used: roll the controller palm up for the board, a firm grip with the trigger loose is a closed hand, and back up is the wristband.
+- **On controllers** (matching Brenai): roll the left controller a quarter turn either way for the board. A firm grip with the trigger loose is a closed hand. Hold it normally and look at your wrist for the wristband.
 - **The round wrist menu is trimmed:**
   - **Removed:** Board here (the palm does that), Pull to move (retired: walk with the stick or for real), and Comfort vignette (now always off, so the view looks like real life).
   - **Left:** Hide board, Busy floor, Guide arrows, Screenshot, Record, Voice, Leave module (Main menu outside a module), Close.

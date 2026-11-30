@@ -2912,7 +2912,9 @@ function palmState() {   /* the left hand's palm: which way it faces, open or cl
   const n = (e.kind === 'hand' ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(1, 0, 0)).applyQuaternion(e.q).normalize();   /* tracked hands: -Y of the wrist joint leaves the palm; on a controller the drawn left palm faces +X */
   const fist = !!(e.fist || (e.kind === 'controller' && (e.squeeze || 0) > .8 && (e.pinch || 0) < .3));
   const center = e.kind === 'hand' && e.wrist ? e.wrist.clone().lerp(e.at, .5) : e.at.clone();
-  return { n, up: n.y > .55, down: n.y < -.55, open: !fist && (e.pinch || 0) < .5, fist, center, busy: !!(PHYS.hands[li] && PHYS.hands[li].it) || S.heldHand === li };
+  /* controllers, as in Brenai: rolled a quarter turn either way counts as palm up; the wristband then shows when you look at your wrist */
+  const ctl = e.kind === 'controller';
+  return { n, ctl, up: ctl ? Math.abs(n.y) > .55 : n.y > .55, down: !ctl && n.y < -.55, open: !fist && (e.pinch || 0) < .5, fist, center, busy: !!(PHYS.hands[li] && PHYS.hands[li].it) || S.heldHand === li };
 }
 function updateWrist() {
   const c = ctrls.find(q => q.userData.hand === 'left') || ctrls[0];
@@ -2921,7 +2923,7 @@ function updateWrist() {
   const head = camera.getWorldPosition(new THREE.Vector3()), wp = wrist.getWorldPosition(new THREE.Vector3()), to = wp.clone().sub(head), d = to.length();
   const n = new THREE.Vector3(0, 0, 1).transformDirection(wrist.matrixWorld);
   const L = palmState();   /* the wristband shows when the back of your hand is up and you look at it */
-  wrist.visible = renderer.xr.isPresenting && d < .75 && to.normalize().dot(camera.getWorldDirection(new THREE.Vector3())) > .5 && (L ? L.down : n.dot(to) < -.15);
+  wrist.visible = renderer.xr.isPresenting && d < .75 && to.normalize().dot(camera.getWorldDirection(new THREE.Vector3())) > .5 && (L && !L.ctl ? L.down : n.dot(to) < -.15 && !(L && L.up));
 }
 
 /* ============================================================
@@ -3629,7 +3631,7 @@ else { const go = () => LS.getItem('arden.trainer.skipCal') === '1' ? pickSettin
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arSetupFromSpots, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arSetupFromSpots, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>

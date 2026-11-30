@@ -29,4 +29,12 @@ out.tut1 = await ev(() => window.TR.cur().title);
 await hand([-.15, 1.0, -.35], true, false); await w(900); out.tut2 = await ev(() => window.TR.cur().title);
 await hand([-.15, 1.0, -.35], true, true); await w(600); out.tut3 = await ev(() => window.TR.cur().title);
 await hand([-.05, 1.3, -.3], false, false); await w(900); out.tut4 = await ev(() => window.TR.cur().title);
+/* controllers: a quarter roll either way brings the board (as in Brenai); held normally it does not */
+const ctl = (roll) => ev(roll => { const T = window.TR, V = a => T.rig.localToWorld(new T.THREE.Vector3(...a)), q = new T.THREE.Quaternion().setFromAxisAngle(new T.THREE.Vector3(0, 0, 1), roll); T.rig.updateMatrixWorld(true); const wq = T.rig.getWorldQuaternion(new T.THREE.Quaternion()).multiply(q);
+  T.FAKE_HANDS.list = [{ side: 'left', kind: 'controller', at: V([-.15, 1.0, -.35]), q: wq, pinch: 0, squeeze: 0, tip: V([-.15, 1.0, -.45]) }]; }, roll);
+await ev(() => { window.TR.menu(); });
+await ctl(0); await w(1500); out.ctlHeldNormally = await ev(() => window.TR.BOARD.follow);
+await ctl(Math.PI / 2); await w(1500); out.ctlRollOneWay = await ev(() => window.TR.BOARD.follow);
+await ctl(0); await w(1500); out.ctlBackToNormal = await ev(() => window.TR.BOARD.follow);
+await ctl(-Math.PI / 2); await w(1500); out.ctlRollOtherWay = await ev(() => window.TR.BOARD.follow);
 console.log(JSON.stringify(out, null, 1)); console.log('ERRORS', JSON.stringify(errs)); await b.close();
