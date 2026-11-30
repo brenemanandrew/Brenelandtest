@@ -44,7 +44,7 @@ function whereIs(S, who, day = S.day, slot = S.slot) {
     /* from the "present" stage on she is sometimes "just passing" wherever he is */
     if (stageOf(S) >= 2 && slot < 3 && S.place !== 'flat' && hash('pass', S.seed, day, slot) % 10 < stageOf(S)) return S.place;
     if (slot === 3) return 'flat'; if (slot === 2) return dow === 3 ? 'library' : 'flat';
-    if (slot === 1 && (f.hired || f.fan) && (dow === 1 || dow === 3)) return 'cabin';
+    if (slot === 1 && (f.hired || f.casual) && (dow === 1 || dow === 3)) return 'cabin';
     return dow === 6 ? 'trail' : 'library';
   }
   if (who === 'zoe') { if (slot === 0) return dow === 0 ? 'street' : 'pizza'; if (slot === 1) return seasonOf(day) === 'summer' ? 'lake' : 'street'; return dow === 0 && slot === 2 ? 'lodge' : 'pizza'; }
@@ -58,7 +58,7 @@ const here = S => WOMEN.concat('margo').filter(w => whereIs(S, w) === S.place);
 export function start(name, old) {
   const S = { v: 1, on: true, seed: (old && old.seed || 0) + 1, name: String(name || 'Sam').trim().slice(0, 24) || 'Sam', day: 1, slot: 0, place: 'cabin',
     cast: { wizra: { rapport: 0, level: 0, mood: 'giddy' }, zoe: { rapport: 0, level: 0, mood: 'flat' }, belinda: { rapport: 0, level: 0, mood: 'happy' }, margo: { rapport: 0, level: 0, mood: 'flat' } },
-    hid: { devotion: 10, mask: 90, susp: { wizra: 0, zoe: 0, belinda: 0 } },
+    hid: { devotion: 0, mask: 95, susp: { wizra: 0, zoe: 0, belinda: 0 } },
     book: { chapter: 1, words: 0, total: 0, missed: 0, mix: {}, done: [] }, insp: { mystery: 1, heart: 0, wit: 0, drama: 0, dread: 0 },
     flags: {}, done: [], pending: null, talk: {}, lastTalk: {}, texts: [], selfies: [], note: '', gained: {}, ending: null, log: [], openings: [{ season: 'autumn', day: 1, text: '' }] };
   S.pending = pendingOf(S, TP.tp1); return S;
@@ -90,12 +90,12 @@ const three = (verb, fn) => WOMEN.map(w => [w, `${verb} ${NAME[w]}`, ...fn(w)]);
 const TP = {
   tp1: { day: 1, place: 'cabin', who: 'margo', phone: true, question: 'Margo\'s voicemail: "One year. One book. I\'ve booked you a research assistant service, so use it." The laptop opens on TownHire: what kind of research help do you need?', answers: [
     ['a', 'Someone who knows the old stories', { insp: 'mystery', wizra: 2, flag: 'want_lore' }], ['b', 'Someone organised, because I am not', { wizra: 2, flag: 'want_order' }], ['c', 'Someone to talk the plot through with', { wizra: 3, flag: 'want_talk' }], ['d', 'Honestly, just some company', { wizra: 3, dev: 3, flag: 'want_company' }]],
-    after: S => [['wizra', 'Hi!! Yes. I\'m free. I am so free. Coffee tomorrow? Peak Pizza, 9? I\'ll bring notes. Not too many notes. A normal amount.', 'answers in under four seconds', 'giddy']],
+    after: S => [['wizra', 'Hi. Yes, I can do research for you. I\'m free most afternoons. Coffee tomorrow, Peak Pizza, 9? I\'ll bring a notebook.', 'replies an hour later', 'shy']],
     note: 'TownHire searches. Every other assistant is booked, moved away or removed. One profile is left: Wizra.' },
-  tp2: { day: 2, place: 'pizza', who: 'wizra', question: 'Wizra has a binder with your name on the spine. "So... am I hired?"', answers: [
-    ['hire', 'You\'re hired. Research assistant, officially', { wizra: 6, flag: 'hired', mood: { wizra: 'giddy' } }, [['wizra', 'Officially. Okay. Okay! I won\'t let you down, Mr... {name}. Can I call you {name}?', 'knocks over a chair standing up', 'giddy']]],
-    ['fan', 'Let\'s call it a fan helping out', { wizra: 3, dev: 2, flag: 'fan', mood: { wizra: 'shy' } }, [['wizra', 'A fan helping out. Right. That\'s... that\'s what I am. I can do that.', 'smiles a little too carefully', 'shy']]],
-    ['think', 'Let me think about it', { dev: 5, flag: ['hired', 'cv_visit'], mood: { wizra: 'sad' } }, [['wizra', 'Of course. Take your time. I\'ll just... I printed my CV, in case.', 'folds the binder shut', 'sad']]]] },
+  tp2: { day: 2, place: 'pizza', who: 'wizra', question: 'Wizra has a notebook already half full of questions about your book. She looks up. "So. Am I hired?"', answers: [
+    ['hire', 'You\'re hired. Research assistant, officially', { wizra: 6, flag: 'hired', mood: { wizra: 'giddy' } }, [['wizra', 'Officially. Okay. Good. I\'ll need a list of what you\'re stuck on, {name}. Is it {name}?', 'knocks over a chair standing up', 'happy']]],
+    ['casual', 'Let\'s keep it casual: help out when you can', { wizra: 2, flag: 'casual', mood: { wizra: 'flat' } }, [['wizra', 'Casual. Sure. I can do casual.', 'shrugs, and writes it down anyway', 'flat']]],
+    ['think', 'Let me think about it', { dev: 2, flag: ['hired', 'cv_visit'], mood: { wizra: 'flat' } }, [['wizra', 'Fine. Take your time. I printed my CV, in case.', 'slides it across the table', 'flat']]]] },
   tp3: { day: 2, place: 'pizza', if: S => S.done.includes('tp2'), who: 'zoe', all: false, question: 'The girl behind the counter slides over a coffee that is mostly charcoal. "Order up. I burnt it. Character study."', answers: [
     ['laugh', 'Laugh', { zoe: 5, insp: 'wit', mood: { zoe: 'happy' } }, [['zoe', 'Huh. He laughs. Zoe. I make the pizza and the bad decisions.', 'almost smiles', 'happy']]],
     ['complain', 'Ask for a new one', { zoe: -1, insp: 'wit', mood: { zoe: 'flat' } }, [['zoe', 'A critic. Great. One coffee, unburnt, for the author.', 'deadpan', 'flat']]],
@@ -104,7 +104,7 @@ const TP = {
     ['style', 'Let her restyle you', { belinda: 6, insp: 'drama', flag: ['boutique', 'styled'], mood: { belinda: 'giddy' } }, [['belinda', 'Better! Now you look like a man with a secret. I am Belinda. Everyone here will tell you about me. Believe the good parts.', 'spins you toward the mirror', 'giddy']]],
     ['decline', 'Politely decline', { belinda: 1, flag: 'boutique', mood: { belinda: 'flat' } }, [['belinda', 'You will come back. They always come back. Casa Belinda, the red door.', 'lets go of your arm', 'flat']]],
     ['flirt', 'Flirt back', { belinda: 5, insp: 'heart', flag: 'boutique', susp: { wizra: 5 }, mood: { belinda: 'happy' } }, [['belinda', 'Oh, he has a tongue! Careful, writer. I collect interesting men.', 'laughs loudly enough for the street to hear', 'happy']]]] },
-  tp5: { day: 20, place: 'cabin', if: S => S.flags.hired || S.flags.fan, who: 'wizra', question: 'Wizra is holding a dusty folder from the bottom drawer: your abandoned first draft. "Can I read it? Please?"', answers: [
+  tp5: { day: 20, place: 'cabin', if: S => S.flags.hired || S.flags.casual, who: 'wizra', question: 'Wizra is holding a dusty folder from the bottom drawer: your abandoned first draft. "Can I read it? Please?"', answers: [
     ['yes', 'Yes', { wizra: 8, dev: -3, insp: 'mystery', flag: 'draft_shared', mood: { wizra: 'tender' } }, [['wizra', 'I\'ll be careful with it. I\'m careful with everything of yours.', 'holds it against her chest', 'tender']]],
     ['no', 'Not yet', { wizra: -1, dev: 4, flag: 'draft_taken', mood: { wizra: 'shy' } }, [['wizra', 'Not yet. Okay. That\'s fair. Not yet.', 'puts it back exactly where it was', 'shy']]]] },
   tp6: { day: 48, place: 'boutique', who: 'belinda', all: true, question: 'Halloween at Casa Belinda. Everyone is here, the music is loud, and three people are looking at you. Who do you dance with?', answers: S => [
@@ -184,13 +184,13 @@ export function choose(S, id, answer) {
   S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
   for (const l of lines) if (S.cast[l.who]) { S.cast[l.who].mood = l.mood; S.lastTalk[l.who] = S.day; }
   if (!tp.phone) { const stay = [...new Set([val(tp.who, S), ...lines.map(l => l.who)])].filter(w => w !== 'margo'); const prev = S.linger && S.linger.day === S.day && S.linger.slot === S.slot ? S.linger.who : []; S.linger = { day: S.day, slot: S.slot, place: tp.place || S.place, who: [...new Set([...prev, ...stay])] }; }
-  if (id === 'tp2' && S.flags.cv_visit) text(S, 'wizra', 'I\'m outside the cabin. I brought the CV. And references. And soup. No pressure!!');
+  if (id === 'tp2' && S.flags.cv_visit) text(S, 'wizra', 'Left my CV in your mailbox. References on the back.');
   openScene(S); return { lines, state: view(S) };
 }
 
 // ---------- time ----------
 const NOTES = [
-  ['You are over-prepared and thrilled to be near him. You quote his books back to him.', 'You brought something small he might need today.'],
+  ['You are professional and a little awkward. You are curious about him, not starstruck.', 'You found one useful thing for his research today, and you are quietly pleased about it.'],
   ['You already know his coffee order and what he lost last week. If he lost something, an identical new one has turned up.', 'You answer him at once, whatever the hour, and never mention being tired.'],
   ['You happen to be wherever he is today, and you have a reason ready. You know one thing about his day he has not told you; you do not explain how.', 'You have read a page he threw away. You may quote it, kindly.'],
   ['If another woman comes up, you are warm about her and change the subject within one sentence. You mention, lightly, a small thing that went wrong for her this week.', 'You offer to handle his email and his calendar, so he can focus.'],
@@ -213,14 +213,20 @@ function newDay(S, sum) {
   S.day++; S.slot = 0; S.gained = {}; if (S.day <= LAST_DAY && seasonOf(S.day) !== seasonOf(S.day - 1)) { (S.openings || (S.openings = [])).push({ season: seasonOf(S.day), day: S.day, text: '' }); sum.season = seasonOf(S.day); } if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
   if (S.day > LAST_DAY) return end(S);
   /* neglect: an assistant he has not spoken to in three days minds it */
-  { const gap = S.day - (S.lastTalk.wizra || 1); if ((f.hired || f.fan) && gap >= 4 && gap % 4 === 0 && S.hid.devotion < 59) S.hid.devotion++; }   /* (neglect alone stops short of the possessive stage) */
+  /* her attachment grows out of how he treats her. Each day it drifts up toward where his treatment points: closeness (rapport) a little, romance with her more,
+     romance with her while he is seeing someone else more again, and getting close then disappearing (three days without a word) most of all; honesty and kind
+     boundaries pull the target down. It only drifts up: the big moments (turning points) move it both ways. */
+  { const w = S.cast.wizra, gap = S.day - (S.lastTalk.wizra || 1), others = partners(S).filter(x => x !== 'wizra').length;
+    if (f.hired || f.casual) { if (w.rapport >= 20 && gap === 3) S.flags.wz_dropped = (S.flags.wz_dropped || 0) + 1;
+      const target = Math.min(22, w.rapport * 0.25) + (w.level >= 2 ? 10 : 0)   /* (closeness alone stays in the first, harmless stages) */ + (w.level >= 2 && others ? 15 : 0) + Math.min(20, (S.flags.wz_dropped || 0) * 4) - (f.draft_shared ? 4 : 0) - (f.storm_kind ? 4 : 0) - (f.honest ? 6 : 0) - (f.help ? 20 : 0);
+      if (S.hid.devotion < target) S.hid.devotion = clamp(S.hid.devotion + (target - S.hid.devotion) * 0.04, 0, 100); } }
   if (f.help && S.day % 5 === 0) S.hid.devotion = clamp(S.hid.devotion - 2, 0, 100);
   if (f.ghost && chaptersDone(S) < CHAPTERS) { sum.words += addWords(S, 300).words; if (S.day % 6 === 0) S.hid.devotion = clamp(S.hid.devotion + 1, 0, 100); }
   /* two at once, in secret: suspicion grows on its own */
   const p = partners(S); if (p.length >= 2 && !f.known) for (const w of p) S.hid.susp[w] = clamp(S.hid.susp[w] + 2, 0, 100);
   S.hid.mask = clamp(100 - S.hid.devotion * 0.8 - (f.wall ? 15 : 0), 0, 100);
   S.note = pick(NOTES[st], 'note', S.seed, S.day);
-  for (const w of WOMEN) { const lv = S.cast[w].level, every = w === 'wizra' ? Math.max(1, 4 - st) : lv >= 2 ? 2 : lv >= 1 ? 4 : 9; if ((w !== 'wizra' || f.hired || f.fan) && (S.done.includes('tp4') || w === 'wizra') && hash('txt', S.seed, w, S.day) % every === 0) { text(S, w, pick(TEXTS[w], 't', S.seed, w, S.day)); sum.texts[w] = (sum.texts[w] || 0) + 1; } }
+  for (const w of WOMEN) { const lv = S.cast[w].level, every = w === 'wizra' ? Math.max(1, 4 - st) : lv >= 2 ? 2 : lv >= 1 ? 4 : 9; if ((w !== 'wizra' || f.hired || f.casual) && (S.done.includes('tp4') || w === 'wizra') && hash('txt', S.seed, w, S.day) % every === 0) { text(S, w, pick(TEXTS[w], 't', S.seed, w, S.day)); sum.texts[w] = (sum.texts[w] || 0) + 1; } }
   if (S.day % 7 === 0) { text(S, 'margo', pick(TEXTS.margo, 'm', S.seed, S.day).replace('{ch}', S.book.chapter)); sum.lines.push(S.day % 28 === 0 ? 'Margo called twice.' : 'Margo checked in.'); if (S.day % 28 === 0) { const s = unlock(S, 'checkin'); if (s) sum.selfies.push(s); } }
   if (st >= 1 && hash('sign', S.seed, S.day) % Math.max(2, 9 - st * 2) === 0) { const s = pick(SIGNS[st], 's', S.seed, S.day); S.insp.dread = Math.min(9, S.insp.dread + 1); sum.notices.push(s); }
   const dl = DEADLINES.find(d => d.day === S.day - 1);
@@ -309,7 +315,7 @@ export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, capti
 
 // ---------- talking ----------
 const WHO = {
-  wizra: n => `You are Wizra, 22. You work at the Little Shepersville library, run the Thursday D&D club and write Ward Notes, a fan blog about The Lantern Ward Mysteries. You are a goth nerd: awkward at first, brilliant at research, eager to please, a little too much. ${n} wrote those books. He is your favourite author, and you are helping him research book 3. You are warm, quick, over-prepared and honest about being a fan.`,
+  wizra: n => `You are Wizra, 22. You work at the Little Shepersville library, run the Thursday D&D club and are doing an online degree. You are a goth nerd: awkward at first, dry, brilliant at research, a little lonely in this town. ${n} is a novelist who hired you through TownHire to help research his book. You had never read his books before you met him, and you are not easily impressed; you are good at your job and honest. How you feel about him comes only from how he treats you.`,
   zoe: n => `You are Zoe, 23, chef and delivery driver at Peak Pizza in Little Shepersville. Very dry, ironic about everything, including how much you like someone. Pink and blonde split hair, ear cuffs. You dropped out of art school and still draw comics on pizza boxes, which you do not tell people. You work late and text at 1 a.m. Earnestness makes you squirm; you answer it with a joke. ${n} is the novelist renting the cabin.`,
   belinda: n => `You are Belinda, 29, from Seville, owner of Casa Belinda: a boutique with the town's only massage spa in the back (a real, proper spa). Vivacious, a diva, generous, loud, and you know every secret in town. You drop a Spanish word now and then ("mi amor", "madre mía"). You want to be in a book, ideally as the glamorous villain. The shop is struggling and you are lonelier than you let anyone see. ${n} is the novelist renting the cabin, and you have decided to fix how he dresses.`,
   margo: n => `You are Margo Vance, 41, literary agent, in the city. Terrifyingly organised, dry, fond of ${n} under the steel. You call him "darling". You want pages, not feelings. You are his agent only: not a romance, and you turn any flirting into a deadline. You are on a video call or texting with him.` };
@@ -332,7 +338,7 @@ export function sayPrompt(S, who, said) {
 }
 function facts(S, who) { const f = S.flags, n = S.name, out = [];
   const add = (k, t) => { if (f[k]) out.push(t); };
-  if (who === 'wizra') { add('hired', 'He hired you as his research assistant.'); add('fan', 'He calls you "a fan helping out", which stings a little, though you would never say so.'); add('draft_shared', 'He let you read his abandoned first draft. It meant a great deal.'); add('danced_wizra', 'He danced with you at Halloween.'); add('kiss_wizra', 'You have kissed.'); add('help', 'You have started talking to a counsellor, because he asked you to, kindly. You are trying.'); }
+  if (who === 'wizra') { add('hired', 'He hired you as his research assistant.'); add('casual', 'He wants you to help "casually". You would have liked something more definite, and you have not said so.'); add('draft_shared', 'He let you read his abandoned first draft. It meant a great deal.'); add('danced_wizra', 'He danced with you at Halloween.'); add('kiss_wizra', 'You have kissed.'); add('help', 'You have started talking to a counsellor, because he asked you to, kindly. You are trying.'); }
   if (who === 'zoe') { add('tp3_laugh', 'He laughed when you burnt his coffee. Good sign.'); add('zoe_stayed', 'He let you sleep on his couch the night your car died.'); add('danced_zoe', 'He danced with you at Halloween.'); add('kiss_zoe', 'You have kissed. You are being normal about it. Mostly.'); add('zoe_art', 'You are illustrating his book. For real.'); add('zoe_boards', 'You storyboarded a chapter with him on pizza boxes.'); }
   if (who === 'belinda') { add('styled', 'You restyled him the day you met. He looks much better.'); add('danced_belinda', 'He danced with you at your Halloween party.'); add('kiss_belinda', 'You have kissed, and you made sure people saw.'); add('cleaned', 'He helped you clean up when the shop was vandalised.'); add('left_belinda', 'He walked away the morning your shop was vandalised. You have not forgotten.'); }
   if (who === 'margo') { add('ghost', 'His pages got suspiciously tidy this winter.'); if (S.book.missed) out.push('He has already missed a deadline. One more and you have to drop him.'); }

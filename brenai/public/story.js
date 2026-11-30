@@ -1,4 +1,4 @@
-// Little Shepersville: the story mode screen (WizraStory.open()). It plays the story the server runs (shepersville.mjs and the
+// Off Season (the story set in Little Shepersville): the story mode screen (WizraStory.open()). It plays the story the server runs (shepersville.mjs and the
 // /api/story/... routes in server.mjs): the day and time, who is here, talking to them, the scenes where you choose, the town map,
 // waiting and sleeping, texts, Margo's selfies, writing chapters at the cabin, and a page of the book at each new season.
 // A separate save: free-play Wizra is untouched. Zoe, Belinda and Margo are shown as portraits until they have 3D models.
@@ -58,7 +58,7 @@
     top = $('div', { id: 'lsTop' }); scene = $('div', { id: 'lsScene' }); thread = $('div', { id: 'lsThread', 'aria-live': 'polite' }); input = $('input', { placeholder: 'Say something, or *do something*', maxLength: 600 });
     const send = $('button', { textContent: 'Say', className: 'hot', onclick: () => say() }); input.onkeydown = e => { if (e.key === 'Enter') say(); };
     bar = $('div', { id: 'lsBar' });
-    wrap = $('div', { id: 'lsWrap', role: 'dialog', 'aria-label': 'Little Shepersville' }, top, $('div', { id: 'lsStage' }, scene, $('div', { id: 'lsSide' }, thread, $('div', { id: 'lsSay' }, input, send))), bar);
+    wrap = $('div', { id: 'lsWrap', role: 'dialog', 'aria-label': 'Off Season' }, top, $('div', { id: 'lsStage' }, scene, $('div', { id: 'lsSide' }, thread, $('div', { id: 'lsSay' }, input, send))), bar);
     castEl = $('div', { id: 'lsCast' }); placeEl = $('div', { id: 'lsPlace' }); document.body.append(wrap, castEl, placeEl); addEventListener('resize', fit3d); }
   const sysLine = t => { thread.append($('div', { className: 'lsLine sys', textContent: t })); thread.scrollTop = 1e9; };
   function line(who, text, actions) { const d = $('div', { className: 'lsLine' + (who === 'you' ? ' you' : '') }); d.append($('span', { className: 'nm', textContent: who === 'you' ? (S && S.name || 'You') : NAME[who] || who, style: 'color:' + (COLOR[who] || '#fff') }));
@@ -67,7 +67,7 @@
   async function speak(who, text) { if (!voiceOn || !text || text === '...') return; try { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, cast: who === 'wizra' ? '' : who }) }); if (!r.ok) return; const b = await r.blob(); if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(b)); await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); }); } catch {} }
   function render() { if (!S) return; const P = PLACE[S.place] || PLACE.cabin; top.textContent = '';
     const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0);
-    top.append($('b', { textContent: 'Little Shepersville' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: S.season }),
+    top.append($('b', { textContent: 'Off Season' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: S.season }),
       $('span', { className: 'chip', textContent: `📖 Ch. ${S.book.chapter} · ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()}` }), $('span', { className: 'sp' }),
       $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '☰', title: 'Menu', onclick: menu }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
     scene.style.background = `linear-gradient(180deg, ${P[2]} 0%, ${P[1]} 75%)`; scene.textContent = ''; scene.append($('div', { className: 'where', textContent: P[3] + ' ' + P[0] }));
@@ -92,7 +92,7 @@
   function mkCard(...kids) { closeCard(); card = $('div', { className: 'lsCard xr-show', role: 'dialog' }, ...kids); wrap.append(card); return card; }
   async function load() { try { S = await api('state'); } catch (e) { S = null; sysLine(e.status === 401 ? 'Sign in first.' : 'The story could not load: ' + e.message); return; } if (!S.on && !S.ending) return menu(); render(); }
   function startCard() { const nm = $('input', { value: (S && S.name) || '', placeholder: 'Your name', maxLength: 24, style: 'font:18px Fredoka,sans-serif;padding:10px 12px;border-radius:12px;border:0;min-height:44px' });
-    mkCard($('h3', { textContent: 'Little Shepersville' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to a small mountain town for one year to finish it.\n\nA year of seasons, a town full of people, and an assistant who would do anything for you.' }),
+    mkCard($('h3', { textContent: 'Off Season' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to Little Shepersville, a small mountain town in its quiet months, for one year to finish it.\n\nA year of seasons, a town full of people, and whoever you let close.' }),
       $('p', { textContent: 'What should people call you?' }), nm, $('button', { className: 'hot', textContent: 'Arrive in town ▶', onclick: async () => { try { S = await api('start', { name: nm.value.trim() || 'Sam', again: true }); closeCard(); thread.textContent = ''; sysLine('You arrive at the cabin at dusk. The car is still packed. One bar of signal. A voicemail is waiting.'); render(); } catch (e) { sysLine(e.message); } } })); nm.focus(); }
   function sceneCard(p) { const ans = $('div', { className: 'opts' }); for (const a of p.answers) ans.append($('button', { textContent: a.text, onclick: () => choose(p.id, a.id) }));
     mkCard($('div', { className: 'who' }, $('img', { src: portrait(p.who), alt: '' }), $('h3', { textContent: (PLACE[p.place] || PLACE.cabin)[0] })), $('p', { textContent: p.question }), ans); }
@@ -140,7 +140,7 @@
     if (her !== herShown) { herShown = her; try { keep.presence(her ? 'return' : 'gone'); } catch {} } }
   /* ---- the main menu ---- */
   function menu() { const has = S && S.on, b = (t, fn, hot) => $('button', { textContent: t, className: hot ? 'hot' : '', onclick: fn });
-    const c = mkCard($('h2', { textContent: 'Little Shepersville' }), $('p', { className: 'sub', textContent: has ? `${S.name} · ${S.date} · ${TIME[S.time] || S.time} · ${(PLACE[S.place] || PLACE.cabin)[0]}` : 'A year. A book. A town. An assistant who would do anything for you.' }),
+    const c = mkCard($('h2', { textContent: 'Off Season' }), $('p', { className: 'sub', textContent: has ? `${S.name} · ${S.date} · ${TIME[S.time] || S.time} · ${(PLACE[S.place] || PLACE.cabin)[0]}` : 'A year in Little Shepersville. A book to finish, a town to get to know, and the people you let in.' }),
       $('div', { className: 'opts' }, has ? b('▶ Continue', () => { closeCard(); render(); }, true) : null, b(has ? '✨ Start a new year' : '✨ Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has),
         S && (S.pages || []).length ? b('📖 Your book so far', bookCard) : null, b(voiceOn ? '🔊 Voices: on' : '🔇 Voices: off', () => { voiceOn = !voiceOn; menu(); }), b('↩ Back to Brenai', close))); c.classList.add('lsMenu'); }
   let armed = 0; const confirmNew = () => { if (Date.now() - armed < 4000) return true; armed = Date.now(); sysLine('Starting a new year keeps the old one as a backup. Press it again to start over.'); return false; };
