@@ -612,6 +612,7 @@
 <script src="sound.js"></script>
 <script src="intro.js"></script>
 <script src="facecam.js"></script>
+<script src="story.js"></script>
 <script src="hang.js"></script>
 <script src="minigame.js"></script>
 <script src="dnd.js"></script>
@@ -1410,7 +1411,7 @@ $('mePick').onchange = async e => {
 $('actBtn').onclick = ev => { ev.stopPropagation(); WizraHang.start(); };
 $('agreeBtn').onclick = async ev => { ev.stopPropagation(); if (visitInfo.keyable && window.WizraRobot) return WizraRobot.open(); try { const r = await api('/api/agree', {}), d = await r.json(); if (d.error) addSys(d.error); setPlace(d); WizraSound.fx(d.agree ? 'pop' : 'click'); } catch {} };
 // the games made in the Studio: a controller on the dock opens a row of them (only those her level allows, and only while she is here)
-{ const gb = el('button', { id: 'gameBtn', textContent: '\ud83c\udfae', title: 'Play a game with her' }); $('dock').insertBefore(gb, $('senseBtn')); const row = el('div', { id: 'gameRow', hidden: true }); document.body.append(row);
+{ const gb = el('button', { id: 'gameBtn', textContent: '\ud83c\udfae', title: 'Play a game with her' }); $('dock').insertBefore(gb, $('senseBtn')); { const sb = el('button', { id: 'storyBtn', textContent: '\ud83c\udfd4\ufe0f', title: 'Little Shepersville: story mode' }); sb.onclick = ev => { ev.stopPropagation(); if (window.WizraStory) WizraStory.open(); }; $('dock').insertBefore(sb, $('senseBtn')); } const row = el('div', { id: 'gameRow', hidden: true }); document.body.append(row);
   const gamesNow = () => (dev.games || []).filter(g => visitInfo.key || (g.minLevel | 0) <= (visitInfo.level | 0));
   gb.onclick = ev => { ev.stopPropagation(); if (!row.hidden) { row.hidden = true; return; } const list = gamesNow(); if (away) return addSys('She is out. Games need her here.'); row.textContent = '';
     { const b = el('button', { title: 'Water fight: chase her down the beach with a water pistol' }, el('i', { textContent: '🔫' }), el('span', { textContent: 'Water fight' })); b.onclick = e => { e.stopPropagation(); row.hidden = true; WizraSound.fx('click'); heartGame.chase(); }; row.append(b); }

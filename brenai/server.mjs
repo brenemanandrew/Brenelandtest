@@ -134,7 +134,9 @@ const ttsCache = new Map(); const ttsKey = t => String(t).toLowerCase().replace(
 // A character in a story she is telling is still her voice, doing a voice. The page plays the clip faster or slower with the pitch
 // following (that is what makes it higher or lower), so the clip is made slower or faster here to cancel that out and leave only a
 // small change of pace that belongs to the character.
-function castVoice(name, pitch) { let h = 0; for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const p = Math.max(0.7, Math.min(1.3, +pitch || 1)), pace = 0.94 + ((h >>> 5) % 5) * 0.03; return { voice: db.settings.ttsVoice || 'af_heart', speed: Math.max(0.6, Math.min(1.6, pace / p)) }; }
+/* Little Shepersville's women each get their own voice from the PC's voice set when it has one (first match wins); otherwise the usual voice at their own pace */
+const STORY_VOICES = { zoe: ['af_nicole', 'af_sky', 'af_jessica', 'af_river'], belinda: ['ef_dora', 'af_kore', 'af_aoede', 'af_sarah'], margo: ['bf_emma', 'bf_isabella', 'bf_alice', 'af_alloy'], wizra: [] };
+function castVoice(name, pitch) { const want = STORY_VOICES[String(name).toLowerCase()]; if (want) { const have = new Set((brain.voices || []).map(v => v.id)), id = want.find(v => have.has(v)); if (id) return { voice: id, speed: String(name).toLowerCase() === 'margo' ? 1.04 : 1 }; } let h = 0; for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const p = Math.max(0.7, Math.min(1.3, +pitch || 1)), pace = 0.94 + ((h >>> 5) % 5) * 0.03; return { voice: db.settings.ttsVoice || 'af_heart', speed: Math.max(0.6, Math.min(1.6, pace / p)) }; }
 // Sounds, for the voice only. A speech engine reads "Mmmmmm" or "Aaaah" as letters ("em em em"). Before a line is spoken, the
 // noises people write are turned into spellings a voice says as a sound, and stretched words ("sooooo", "nooo") are pulled back
 // to the real word. The text on screen is not changed.
@@ -784,7 +786,7 @@ async function comeBack(onDelta) {
 
 // ---------- http ----------
 // changes whenever a new version is deployed: pages left open use it to reload themselves
-const BUILD = String(Math.round(Math.max(...['server.mjs', 'away.mjs', 'persona.mjs', 'public/index.html', 'public/avatar.js', 'public/avatar-vrm.js', 'public/bonecloth.js', 'public/meshcloth.js', 'public/xrhands.js', 'public/places.js', 'public/sound.js', 'pics.mjs', 'public/mapkit.js', 'public/uiedit.js'].map(f => { try { return fs.statSync(path.join(here, f)).mtimeMs; } catch { return 0; } }))));
+const BUILD = String(Math.round(Math.max(...['server.mjs', 'away.mjs', 'persona.mjs', 'public/index.html', 'public/avatar.js', 'public/avatar-vrm.js', 'public/bonecloth.js', 'public/meshcloth.js', 'public/xrhands.js', 'public/story.js', 'public/places.js', 'public/sound.js', 'pics.mjs', 'public/mapkit.js', 'public/uiedit.js'].map(f => { try { return fs.statSync(path.join(here, f)).mtimeMs; } catch { return 0; } }))));
 // Sending text-like files (code, JSON clips) compressed when the browser accepts it: gzip once, kept in memory by file and change time.
 const GZ = new Map();
 function sendFile(req, res, file, type, cache) { let st; try { st = fs.statSync(file); } catch { res.writeHead(404); return res.end('not found'); }
@@ -1586,7 +1588,7 @@ async function handle(req, res) {
     }
 
     /* Little Shepersville: Margo's selfies and call frames, for someone signed in */
-    { const m = /^\/story\/margo\/(selfies|call)\/([a-z0-9-]+\.webp)$/.exec(url.pathname); if (m) { if (!authed(req)) return json(res, 401, { error: 'login' }); return sendFile(req, res, path.join(STORY_DIR, 'margo', m[1], m[2]), 'image/webp', 'private, max-age=86400'); } }
+    { const m = /^\/story\/(margo\/selfies|margo\/call|portraits)\/([a-z0-9-]+\.webp)$/.exec(url.pathname); if (m) { if (!authed(req)) return json(res, 401, { error: 'login' }); return sendFile(req, res, path.join(STORY_DIR, ...m[1].split('/'), m[2]), 'image/webp', 'private, max-age=86400'); } }
     // static files
     let p = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     if (!p) p = 'index.html';

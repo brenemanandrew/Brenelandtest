@@ -37,6 +37,8 @@ function whereIs(S, who, day = S.day, slot = S.slot) {
   { const p = S.pending && TP[S.pending.id]; if (p && !p.phone && (who === S.pending.who || (p.all && who !== 'margo'))) return S.pending.place; }
   if (who === 'margo') return day >= 235 && day <= 237 ? 'lodge' : 'city';
   if (S.guest && S.guest.who === who && S.guest.day === day) return S.place;
+  /* the people in a scene that just played stay where it happened until the time of day changes */
+  if (S.linger && S.linger.day === day && S.linger.slot === slot && S.linger.who.includes(who)) return S.linger.place;
   if (day === 2 && !S.done.includes('tp3') && (who === 'wizra' || who === 'zoe') && S.done.includes('tp1')) return 'pizza';
   if (who === 'wizra') {
     /* from the "present" stage on she is sometimes "just passing" wherever he is */
@@ -181,6 +183,7 @@ export function choose(S, id, answer) {
   fx(S, e); if (e.words) addWords(S, e.words);
   S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
   for (const l of lines) if (S.cast[l.who]) { S.cast[l.who].mood = l.mood; S.lastTalk[l.who] = S.day; }
+  if (!tp.phone) { const stay = [...new Set([val(tp.who, S), ...lines.map(l => l.who)])].filter(w => w !== 'margo'); const prev = S.linger && S.linger.day === S.day && S.linger.slot === S.slot ? S.linger.who : []; S.linger = { day: S.day, slot: S.slot, place: tp.place || S.place, who: [...new Set([...prev, ...stay])] }; }
   if (id === 'tp2' && S.flags.cv_visit) text(S, 'wizra', 'I\'m outside the cabin. I brought the CV. And references. And soup. No pressure!!');
   openScene(S); return { lines, state: view(S) };
 }

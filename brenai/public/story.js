@@ -1,0 +1,121 @@
+// Little Shepersville: the story mode screen (WizraStory.open()). It plays the story the server runs (shepersville.mjs and the
+// /api/story/... routes in server.mjs): the day and time, who is here, talking to them, the scenes where you choose, the town map,
+// waiting and sleeping, texts, Margo's selfies, writing chapters at the cabin, and a page of the book at each new season.
+// A separate save: free-play Wizra is untouched. Zoe, Belinda and Margo are shown as portraits until they have 3D models.
+// In the headset the screen is not drawn yet (it is a page overlay); the season page and scene cards are marked xr-show so the
+// headset bridge shows them as floating pictures.
+(function () {
+  const NAME = { wizra: 'Wizra', zoe: 'Zoe', belinda: 'Belinda', margo: 'Margo' };
+  const COLOR = { wizra: '#b48cff', zoe: '#ff8fb8', belinda: '#7ed6a5', margo: '#ffd166', you: '#9fd0ff' };
+  const PLACE = { cabin: ['The cabin', '#3b2a22', '#7a5636', '🏡'], pizza: ['Peak Pizza', '#4a1c18', '#c8412f', '🍕'], boutique: ['Casa Belinda', '#3a1f33', '#b5578a', '👗'], spa: ['The spa', '#1f3a37', '#5aa598', '💆'],
+    street: ['Main Street', '#1d2b3a', '#5f7f9e', '🏘️'], library: ['The library', '#2a2238', '#6b5a9a', '📚'], flat: ["Wizra's flat", '#241c2e', '#5b3f78', '🕯️'], lodge: ['The lodge', '#2e2016', '#9a6a3a', '🔥'],
+    trail: ['The mountain trail', '#1b2c22', '#4f7a5a', '🌲'], lake: ['Shepers Lake', '#16283a', '#4a86b5', '🌊'], city: ['The city', '#222', '#666', '🏙️'] };
+  const TIME = { morning: '🌅 Morning', afternoon: '☀️ Afternoon', evening: '🌆 Evening', night: '🌙 Night' };
+  const BEATS = [['clue', '🔍', 'A clue'], ['chase', '🏃', 'A chase'], ['confession', '💌', 'A confession'], ['twist', '🌀', 'A twist'], ['quiet', '☕', 'A quiet scene']];
+  const $ = (t, p = {}, ...kids) => { const e = document.createElement(t); for (const k in p) { if (k === 'style') e.style.cssText = p[k]; else if (k.startsWith('on')) e[k] = p[k]; else e[k] = p[k]; } for (const c of kids) if (c != null) e.append(c); return e; };
+  const api = async (path, body) => { const r = await fetch('/api/story/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); let d = {}; try { d = await r.json(); } catch {} if (!r.ok) throw Object.assign(new Error(d.error || ('error ' + r.status)), { status: r.status }); return d; };
+  const css = `
+  #lsWrap { position:fixed; inset:0; z-index:90; display:none; flex-direction:column; color:#f4eefc; font:16px/1.45 "Fredoka",system-ui,sans-serif; background:#140f1d; }
+  #lsWrap.on { display:flex; } #lsWrap * { box-sizing:border-box; min-width:0; }
+  #lsTop { display:flex; align-items:center; gap:10px; padding:10px 14px; background:rgba(0,0,0,.35); flex-wrap:wrap; }
+  #lsTop b { font:400 22px "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#ffd166; } #lsTop .sp { flex:1; }
+  #lsTop .chip { padding:4px 10px; border-radius:999px; background:rgba(255,255,255,.1); font-size:14px; white-space:nowrap; }
+  #lsWrap button { font:600 15px "Fredoka",sans-serif; color:#fff; background:rgba(255,255,255,.12); border:0; border-radius:14px; padding:10px 14px; min-height:44px; cursor:pointer; }
+  #lsWrap button:hover, #lsWrap button:focus-visible { background:rgba(255,255,255,.22); outline:none; } #lsWrap button.hot { background:#ff7ab8; color:#21102a; } #lsWrap button:disabled { opacity:.45; cursor:default; }
+  #lsStage { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:12px; padding:12px; overflow:hidden; }
+  @media (max-width:760px) { #lsStage { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); overflow:auto; } }
+  #lsScene { position:relative; border-radius:20px; overflow:hidden; display:flex; align-items:flex-end; justify-content:center; gap:10px; min-height:260px; padding:14px; }
+  #lsScene .where { position:absolute; left:14px; top:12px; font:400 26px "Bangers","Fredoka",sans-serif; letter-spacing:.04em; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  #lsScene .nobody { position:absolute; inset:0; display:grid; place-items:center; opacity:.7; font-size:15px; text-align:center; padding:20px; }
+  .lsWho { display:flex; flex-direction:column; align-items:center; gap:4px; background:none !important; padding:0 !important; min-height:0 !important; }
+  .lsWho img { height:min(34vh,260px); max-width:30vw; object-fit:contain; border-radius:16px; filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)); transition:transform .15s; } .lsWho.sel img { transform:translateY(-6px); outline:3px solid currentColor; outline-offset:2px; }
+  .lsWho span { font-size:14px; padding:2px 10px; border-radius:999px; background:rgba(0,0,0,.45); }
+  #lsSide { display:flex; flex-direction:column; gap:10px; min-height:0; }
+  #lsThread { flex:1; min-height:160px; overflow:auto; border-radius:18px; background:rgba(255,255,255,.06); padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .lsLine { max-width:92%; padding:8px 12px; border-radius:14px; background:rgba(255,255,255,.08); } .lsLine.you { align-self:flex-end; background:rgba(159,208,255,.16); } .lsLine .nm { font-weight:600; margin-right:6px; } .lsLine i { opacity:.8; }
+  .lsLine.sys { align-self:center; background:none; opacity:.7; font-size:14px; text-align:center; }
+  #lsSay { display:flex; gap:8px; } #lsSay input { flex:1; font:16px "Fredoka",sans-serif; padding:10px 12px; border-radius:14px; border:0; background:rgba(255,255,255,.1); color:#fff; min-height:44px; }
+  #lsBar { display:flex; gap:8px; flex-wrap:wrap; padding:10px 14px; background:rgba(0,0,0,.35); }
+  #lsBar .sp { flex:1; }
+  .lsCard { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:95; width:min(560px,94vw); max-height:88vh; overflow:auto; background:#21172e; border-radius:22px; padding:20px; box-shadow:0 20px 60px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:10px; }
+  .lsCard h3 { margin:0; font:400 26px "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#ffd166; } .lsCard p { margin:0; white-space:pre-wrap; }
+  .lsCard .who { display:flex; align-items:center; gap:10px; } .lsCard .who img { width:56px; height:56px; object-fit:cover; object-position:top; border-radius:50%; }
+  .lsCard .opts { display:flex; flex-direction:column; gap:8px; } .lsCard .opts button { text-align:left; }
+  .lsCard .page { font:17px/1.6 Georgia,serif; background:#f4ecd8; color:#2a1d12; border-radius:12px; padding:16px; }
+  .lsCard .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; } .lsCard .grid img { width:100%; border-radius:12px; }
+  #lsMeter { position:relative; height:44px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; } #lsMeter .zone { position:absolute; top:0; bottom:0; left:42%; width:16%; background:rgba(255,209,102,.5); } #lsMeter .mark { position:absolute; top:4px; bottom:4px; width:8px; border-radius:4px; background:#fff; }
+  .lsBadge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:#ff7ab8; color:#21102a; font-size:13px; text-align:center; }`;
+  let S = null, asked = '', wrap, top, scene, thread, input, bar, sel = '', busy = false, card = null, audio = null, voiceOn = true;
+  const portrait = who => '/story/portraits/' + who + '.webp';
+  function build() { if (wrap) return; document.head.append($('style', { textContent: css }));
+    top = $('div', { id: 'lsTop' }); scene = $('div', { id: 'lsScene' }); thread = $('div', { id: 'lsThread', 'aria-live': 'polite' }); input = $('input', { placeholder: 'Say something, or *do something*', maxLength: 600 });
+    const send = $('button', { textContent: 'Say', className: 'hot', onclick: () => say() }); input.onkeydown = e => { if (e.key === 'Enter') say(); };
+    bar = $('div', { id: 'lsBar' });
+    wrap = $('div', { id: 'lsWrap', role: 'dialog', 'aria-label': 'Little Shepersville' }, top, $('div', { id: 'lsStage' }, scene, $('div', { id: 'lsSide' }, thread, $('div', { id: 'lsSay' }, input, send))), bar);
+    document.body.append(wrap); }
+  const sysLine = t => { thread.append($('div', { className: 'lsLine sys', textContent: t })); thread.scrollTop = 1e9; };
+  function line(who, text, actions) { const d = $('div', { className: 'lsLine' + (who === 'you' ? ' you' : '') }); d.append($('span', { className: 'nm', textContent: who === 'you' ? (S && S.name || 'You') : NAME[who] || who, style: 'color:' + (COLOR[who] || '#fff') }));
+    for (const a of actions || []) d.append($('i', { textContent: '*' + a + '* ' })); if (text) d.append(document.createTextNode(text)); thread.append(d); thread.scrollTop = 1e9; }
+  /* her voice: the server's /api/tts with the character's own voice; quietly nothing if the PC is offline */
+  async function speak(who, text) { if (!voiceOn || !text || text === '...') return; try { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, cast: who === 'wizra' ? '' : who }) }); if (!r.ok) return; const b = await r.blob(); if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(b)); await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); }); } catch {} }
+  function render() { if (!S) return; const P = PLACE[S.place] || PLACE.cabin; top.textContent = '';
+    const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0);
+    top.append($('b', { textContent: 'Little Shepersville' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: S.season }),
+      $('span', { className: 'chip', textContent: `📖 Ch. ${S.book.chapter} · ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()}` }), $('span', { className: 'sp' }),
+      $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
+    scene.style.background = `linear-gradient(180deg, ${P[2]} 0%, ${P[1]} 75%)`; scene.textContent = ''; scene.append($('div', { className: 'where', textContent: P[3] + ' ' + P[0] }));
+    const here = Object.entries(S.cast).filter(([w, c]) => c.here && w !== 'margo').map(([w]) => w); if (sel && !here.includes(sel) && sel !== 'margo' && !textable(sel)) sel = '';
+    if (!sel && here.length) sel = here[0];
+    for (const w of here) scene.append($('button', { className: 'lsWho' + (w === sel ? ' sel' : ''), style: 'color:' + COLOR[w], title: 'Talk to ' + NAME[w], onclick: () => { sel = w; render(); input.focus(); } }, $('img', { src: portrait(w), alt: NAME[w] }), $('span', { textContent: NAME[w] + ' · ' + S.cast[w].mood })));
+    if (!here.length) scene.append($('div', { className: 'nobody', textContent: S.next ? 'Nobody here right now.\n' + S.next : 'Nobody here right now.' }));
+    bar.textContent = ''; const B = (t, fn, o = {}) => bar.append($('button', { textContent: t, onclick: fn, ...o }));
+    B('🗺️ Go somewhere', mapCard, { disabled: !!S.pending || !S.on }); B('⏳ Wait', () => act('rest', { until: 'next' }), { disabled: !!S.pending || !S.on }); B('🛏️ Sleep', () => act('rest', { until: 'sleep' }), { disabled: !!S.pending || !S.on }); B('⏩ Skip quiet days', () => act('rest', { until: 'skip' }), { disabled: !!S.pending || !S.on });
+    if (S.place === 'cabin' && S.on) B('✍️ Write', writeCard, { disabled: !!S.pending });
+    bar.append($('span', { className: 'sp' })); B('💬 Texts', textsCard, unread ? { title: unread + ' unread' } : {}); if (unread) bar.lastChild.append($('span', { className: 'lsBadge', textContent: unread }));
+    B('🤳 Margo', selfiesCard); B('📞 Call Margo', () => { sel = 'margo'; sysLine('You call Margo.'); input.focus(); });
+    input.placeholder = sel ? (S.cast[sel] && S.cast[sel].here ? `Say something to ${NAME[sel]}, or *do something*` : `Text ${NAME[sel]}`) : 'Nobody to talk to here. Text someone from 💬 Texts.';
+    if (card) return; if (S.opening && !S.opening.ready && asked !== S.opening.season + S.day) return openingCard(S.opening.season);   /* a new season opens with its page of the book first */
+    if (S.pending) sceneCard(S.pending); else if (S.ending) endCard(S.ending); }
+  const textable = w => w === 'wizra' || w === 'margo' || (S && (S.inbox || []).some(t => t.who === w));
+  function closeCard() { if (card) card.remove(); card = null; }
+  function mkCard(...kids) { closeCard(); card = $('div', { className: 'lsCard xr-show', role: 'dialog' }, ...kids); wrap.append(card); return card; }
+  async function load() { try { S = await api('state'); } catch (e) { S = null; sysLine(e.status === 401 ? 'Sign in first.' : 'The story could not load: ' + e.message); return; } if (!S.on && !S.ending) return startCard(); render(); }
+  function startCard() { const nm = $('input', { value: (S && S.name) || '', placeholder: 'Your name', maxLength: 24, style: 'font:18px Fredoka,sans-serif;padding:10px 12px;border-radius:12px;border:0;min-height:44px' });
+    mkCard($('h3', { textContent: 'Little Shepersville' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to a small mountain town for one year to finish it.\n\nA year of seasons, a town full of people, and an assistant who would do anything for you.' }),
+      $('p', { textContent: 'What should people call you?' }), nm, $('button', { className: 'hot', textContent: 'Arrive in town ▶', onclick: async () => { try { S = await api('start', { name: nm.value.trim() || 'Sam', again: true }); closeCard(); thread.textContent = ''; sysLine('You arrive at the cabin at dusk. The car is still packed. One bar of signal. A voicemail is waiting.'); render(); } catch (e) { sysLine(e.message); } } })); nm.focus(); }
+  function sceneCard(p) { const ans = $('div', { className: 'opts' }); for (const a of p.answers) ans.append($('button', { textContent: a.text, onclick: () => choose(p.id, a.id) }));
+    mkCard($('div', { className: 'who' }, $('img', { src: portrait(p.who), alt: '' }), $('h3', { textContent: (PLACE[p.place] || PLACE.cabin)[0] })), $('p', { textContent: p.question }), ans); }
+  async function choose(id, answer) { if (busy) return; busy = true; closeCard(); try { const r = await api('choose', { id, answer }); S = r.state; render(); for (const l of r.lines || []) { line(l.who, l.text, l.actions); await speak(l.who, l.text); } } catch (e) { sysLine(e.message); } busy = false; render(); }
+  function show(r) { if (r.state) S = r.state; if (r.summary && (r.summary.days || (r.summary.lines || []).length)) { const t = r.summary, bits = []; if (t.days) bits.push(t.days === 1 ? 'A day passes.' : t.days + ' days pass.'); if (t.words) bits.push(t.words.toLocaleString() + ' words written.'); for (const w in t.texts || {}) bits.push(`${NAME[w]} texted ${t.texts[w]} time${t.texts[w] > 1 ? 's' : ''}.`); sysLine(bits.concat(t.lines || []).join(' ')); }
+    for (const e of r.events || []) { if (e.kind === 'text') sysLine(`💬 ${NAME[e.who]}: ${e.text}`); else if (e.kind === 'selfie') sysLine(`🤳 Margo sent a selfie: "${e.caption}"`); else if (e.kind === 'notice') sysLine('… ' + e.text); else if (e.kind === 'arrives') sysLine(NAME[e.who] + ' arrives.'); else if (e.kind === 'leaves') sysLine(NAME[e.who] + ' leaves.'); }
+    if (r.arrived && r.arrived.length) sysLine('Here: ' + r.arrived.map(a => NAME[a.who]).join(', ') + '.'); render(); }
+  async function act(path, body) { if (busy) return; busy = true; try { show(await api(path, body)); } catch (e) { sysLine(e.message); } busy = false; }
+  async function say() { const text = input.value.trim(); if (!text || busy) return; if (!sel) return sysLine('Pick someone to talk to first.'); input.value = ''; line('you', text); busy = true;
+    try { const r = await api('say', { who: sel, text }); line(r.who, r.text, r.actions); if (r.choice) S.pending = r.choice; show({ events: r.events }); S = await api('state'); render(); busy = false; await speak(r.who, r.text); }
+    catch (e) { busy = false; sysLine(e.status === 503 ? `${NAME[sel]} is not here right now (her mind on your PC is offline).` : e.message); } }
+  function mapCard() { const g = $('div', { className: 'opts' }); for (const k of ['cabin', 'pizza', 'street', 'boutique', 'spa', 'library', 'flat', 'lodge', 'trail', 'lake']) { const P = PLACE[k], who = Object.entries(S.cast).filter(([w, c]) => c.where === k && w !== 'margo').map(([w]) => NAME[w]);
+      g.append($('button', { textContent: `${P[3]} ${P[0]}${k === S.place ? ' (here)' : ''}${who.length ? '  ·  ' + who.join(', ') : ''}`, disabled: k === S.place, onclick: () => { closeCard(); act('go', { place: k }); } })); }
+    mkCard($('h3', { textContent: 'Where to?' }), $('p', { textContent: 'Going somewhere takes you to the next time of day, except between the boutique and the spa, which share a building.' }), g, $('button', { textContent: 'Stay here', onclick: closeCard })); }
+  function textsCard() { const list = $('div', { className: 'opts' }); for (const t of (S.inbox || []).slice().reverse()) list.append($('div', { className: 'lsLine', style: 'max-width:100%' }, $('span', { className: 'nm', textContent: NAME[t.who] + ' · ' + t.date, style: 'color:' + COLOR[t.who] }), document.createTextNode(t.text)));
+    if (!(S.inbox || []).length) list.append($('p', { textContent: 'No texts yet.' }));
+    const reply = $('div', { className: 'opts' }); for (const w of ['wizra', 'zoe', 'belinda', 'margo']) if (w === 'wizra' || (S.inbox || []).some(t => t.who === w)) reply.append($('button', { textContent: `Text ${NAME[w]}${S.unread && S.unread[w] ? ' (' + S.unread[w] + ' new)' : ''}`, onclick: () => { sel = w; closeCard(); render(); input.focus(); } }));
+    mkCard($('h3', { textContent: 'Texts' }), list, reply, $('button', { textContent: 'Close', onclick: closeCard })); }
+  async function selfiesCard() { let list = []; try { list = await api('selfies'); } catch {} const g = $('div', { className: 'grid' }); for (const s of list) g.append($('figure', { style: 'margin:0' }, $('img', { src: s.file, alt: s.caption }), $('figcaption', { textContent: s.caption, style: 'font-size:13px;opacity:.85' })));
+    mkCard($('div', { className: 'who' }, $('img', { src: portrait('margo'), alt: '' }), $('h3', { textContent: 'From Margo' })), list.length ? g : $('p', { textContent: 'Nothing yet. Margo sends a selfie when you finish a chapter.' }), $('button', { textContent: 'Close', onclick: closeCard })); }
+  /* writing: pick the chapter's beat, then stop the moving mark inside the gold zone three times; how close you get sets the words */
+  function writeCard() { const g = $('div', { className: 'opts' }); for (const [k, ico, label] of BEATS) g.append($('button', { textContent: `${ico} ${label}`, onclick: () => rhythm(k) }));
+    const insp = Object.entries(S.inspiration || {}).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(' · ') || 'none (writer\'s block)';
+    mkCard($('h3', { textContent: 'Write' }), $('p', { textContent: `Chapter ${S.book.chapter}: ${S.book.words.toLocaleString()} of ${S.book.chapterWords.toLocaleString()} words.\nInspiration you have: ${insp}.\nWhat does this scene need?` }), g, $('button', { textContent: 'Not now', onclick: closeCard })); }
+  function rhythm(beat) { const mark = $('div', { className: 'mark' }), meter = $('div', { id: 'lsMeter' }, $('div', { className: 'zone' }), mark), info = $('p', { textContent: 'Tap when the mark is in the gold. 3 times.' }), hits = [];
+    let t0 = performance.now(), raf = 0, x = 0; const tick = now => { const k = ((now - t0) / 1100) % 2; x = k < 1 ? k : 2 - k; mark.style.left = `calc(${(x * 100).toFixed(2)}% - 4px)`; raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick);
+    const hit = async () => { hits.push(Math.max(0, 1 - Math.abs(x - 0.5) / 0.5)); info.textContent = `${hits.length} of 3`; if (hits.length < 3) return; cancelAnimationFrame(raf); const score = hits.reduce((a, b) => a + b, 0) / 3; closeCard(); busy = true;
+      try { const r = await api('write', { beat, score: +score.toFixed(2) }); sysLine(`You write ${r.words.toLocaleString()} words${r.block ? ' (writer\'s block: no inspiration left)' : ''}${r.inspiration.used.length ? ', drawing on ' + r.inspiration.used.join(' and ') : ''}.`); if (r.finished) sysLine('Chapter ' + r.finished.join(', ') + ' finished!'); if (r.selfie) sysLine(`🤳 Margo sent a selfie: "${r.selfie.caption}"`); busy = false; show(r); } catch (e) { busy = false; sysLine(e.message); } };
+    mkCard($('h3', { textContent: 'Writing' }), info, meter, $('button', { className: 'hot', textContent: 'Now!', onclick: hit })); }
+  async function openingCard(season) { asked = season + S.day; const body = $('div', { className: 'page', textContent: 'Writing the first page of the ' + season + '...' });
+    mkCard($('h3', { textContent: 'The Quiet Hour · ' + season[0].toUpperCase() + season.slice(1) }), body, $('div', { className: 'opts' }, $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', body.textContent) }), $('button', { className: 'hot', textContent: 'Continue', onclick: async () => { closeCard(); try { S = await api('state'); } catch {} render(); } })));
+    try { const r = await api('opening', { season }); body.textContent = r.text; } catch (e) { body.textContent = e.status === 503 ? 'The page will be written when her mind on your PC is online.' : 'The page could not be written: ' + e.message; } }
+  function endCard(e) { mkCard($('h3', { textContent: e.title }), $('p', { textContent: e.text }), $('p', { textContent: `The book: ${e.book.chapters} of 12 chapters, ${e.book.words.toLocaleString()} words.` }), $('button', { className: 'hot', textContent: 'Start a new year', onclick: () => { S.on = false; startCard(); } }), $('button', { textContent: 'Close', onclick: closeCard })); }
+  function open() { build(); wrap.classList.add('on'); load(); }
+  function close() { closeCard(); if (audio) audio.pause(); if (wrap) wrap.classList.remove('on'); }
+  window.WizraStory = { open, close, get state() { return S; } };
+})();
