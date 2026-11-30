@@ -158,7 +158,7 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
   function xrHandsFrame(xf) {
     const now = performance.now(), dt = Math.min(0.1, XR.lastT ? (now - XR.lastT) / 1000 : 0); XR.lastT = now;
     if (XR.ar) { XR.arT += dt; if (XR.arFace && XR.st && XR.st.frames > 12 && xrHead(xf, xrA)) { XR.arFace = 0; xrFaceHer(xf, 1.25); }
-      if (XR.arT > 2) { XR.arT = 0; try { if (!XR.arSit && rt.act !== 'up' && rt.act !== 'gone' && !ph.on && !rt.leaving) plan('with you', [go(STAND_AT), run(() => { XR.arFace = 1; })], '', true); } catch {}   /* she stays on her feet with you; her chair is not in your room */
+      if (XR.arT > 2) { XR.arT = 0; try { if (!XR.arSit && !bh.on && (rt.act === 'sit' || rt.act === 'sitdown') && !ph.on && !rt.leaving) plan('with you', [go(STAND_AT)], '', true); } catch {}   /* she stays on her feet with you; her chair is not in your room */
         try { if (XR.st && xf.detectedPlanes) { const ref = renderer.xr.getReferenceSpace(); XR.st.planes = [...xf.detectedPlanes].slice(0, 30).map(pl => { const po = xf.getPose(pl.planeSpace, ref); return (pl.semanticLabel || pl.orientation || '?') + (po ? '@' + po.transform.position.y.toFixed(2) : ''); }); XR.arN = (XR.arN || 0) + 1; if (XR.arN === 10) navigator.sendBeacon('/api/clientlog', JSON.stringify({ xrRoom: XR.st.planes, seat: (xrSeat(xf) || {}).label || null, ua: navigator.userAgent })); } } catch {} }   /* about 20 s in: what the headset says your room has, for working out a room we cannot see */
       if (XR.arSit) xrSitApply(); }
     const hs = xrh.update(xf, renderer.xr.getReferenceSpace(), XR.rig.matrixWorld, XR.session.inputSources), live = new Set(); XR.hs = hs; try { xmFrame(hs, xf, now); } catch (e) { if (XR.st && XR.st.errs.length < 8) XR.st.errs.push('menu: ' + e.message); } try { xdFrame(hs); } catch (e) { if (XR.st && XR.st.errs.length < 8) XR.st.errs.push('bridge: ' + e.message); }
@@ -324,10 +324,11 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
     if (hit && XM.in !== hit.it.t + hit.it.ico && now - XM.at > 350) { XM.at = now; const it = hit.it; try { const hp = hit.h.src.gamepad && hit.h.src.gamepad.hapticActuators; if (hp && hp[0]) hp[0].pulse(0.7, 50); } catch {}
       if (it.close) { xmClose(); return; } if (it.back) { xmShut(); XM.stack = 'main'; XM.page = 0; xmBuild(); } else if (it.sub) { XM.stack = it.sub; XM.page = 0; xmBuild(); } else { try { it.run(); } catch {} if (it.stay) xmBuild(); else xmClose(); } }
     XM.in = hit ? hit.it.t + hit.it.ico : null; }
-  function renderView() { if (XR.on) { const par = camera.parent; XR.p.copy(camera.position); XR.q.copy(camera.quaternion); XR.e.setFromQuaternion(XR.q, 'YXZ'); XR.e.x = XR.e.z = 0; XR.e.y += XR.yaw;
-      XR.rig.position.copy(XR.p).add(XR.off); if (XR.ar) { XR.rig.position.set(XR.arBase.x + XR.off.x, floorY, XR.arBase.z + XR.off.z); XR.e.set(0, XR.arYaw + XR.yaw, 0); }   /* mixed reality: you are not carried by the game's camera, and your floor is hers */
+  function renderView() { if (XR.on) { const par = camera.parent; XR.p.copy(camera.position); XR.q.copy(camera.quaternion); XR.e.setFromQuaternion(XR.q, 'YXZ'); XR.e.x = XR.e.z = 0; XR.e.y += XR.yaw; const arRoom = XR.ar && !bh.on;   /* a beach game shows the beach even in mixed reality, and carries you along it */
+      if (bh.on && bh.mode === 'chase') XR.e.y = -Math.PI / 2 + XR.yaw;   /* the chase: you face down the course and are carried behind her; your own head does the looking (the game's camera swinging to follow her made you turn) */
+      XR.rig.position.copy(XR.p).add(XR.off); if (arRoom) { XR.rig.position.set(XR.arBase.x + XR.off.x, floorY, XR.arBase.z + XR.off.z); XR.e.set(0, XR.arYaw + XR.yaw, 0); } else if (XR.ar) XR.rig.position.set(XR.p.x + XR.off.x, floorY, XR.p.z + XR.off.z);   /* (mixed reality measures your head from your real floor, so the game's eye height is not added) */ /* mixed reality: you are not carried by the game's camera, and your floor is hers */
       XR.rig.quaternion.setFromEuler(XR.e); XR.rig.updateMatrixWorld(true); XR.rig.add(camera);
-      if (XR.ar) { const hid = [], bg = scene.background; scene.background = null; for (const o of scene.children) if (o.visible && !o.isLight && o !== vrm.scene && o !== XR.rig && !o.userData.xr && !o.userData.cream) { o.visible = false; hid.push(o); }
+      if (arRoom) { const hid = [], bg = scene.background; scene.background = null; for (const o of scene.children) if (o.visible && !o.isLight && o !== vrm.scene && o !== XR.rig && !o.userData.xr && !o.userData.cream) { o.visible = false; hid.push(o); }
         if (!XR.blob) { const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128); XR.blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); XR.blob.rotation.x = -Math.PI / 2; XR.blob.userData.xr = 1; scene.add(XR.blob); }
         XR.blob.visible = vrm.scene.visible; B('hips').getWorldPosition(xrP); XR.blob.position.set(xrP.x, floorY + 0.004, xrP.z);   /* a soft shadow under her: the floor that took her real shadow is not drawn */
         renderer.render(scene, camera); XR.blob.visible = false; scene.background = bg; for (const o of hid) o.visible = true; }
@@ -908,7 +909,7 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
       const st = rt.steps[rt.i];
       if (st && st.lie) { rt.stepT += dt; if (rt.stepT < st.lie) rt.lieWant = 1; else if (rt.lie < 0.02) { rt.stepT = 0; rt.i++; } } // on her bed for a while, then up again
       else if (rt.lie > 0.02) { /* still getting up off the bed */ }
-      else if (!st) { rt.act = 'sitdown'; }
+      else if (!st) { if (!(XR.on && XR.ar && !XR.arSit && !bh.on)) rt.act = 'sitdown'; }   /* in your own room with no seat found she stays standing where she is (sitting down on nothing, then walking back, every two seconds, was the stutter) */
       else if (attending) turnTo(Math.atan2(camera.position.x - rt.x, camera.position.z - rt.z), dt, 4);
       else if (st.go) {
         if (!st.path) { st.path = route([rt.x, rt.z], st.go, st.tries > 4) || [st.go]; st.stuck = 0; }
