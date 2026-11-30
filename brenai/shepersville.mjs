@@ -164,10 +164,20 @@ const TP = {
 };
 const TP_ORDER = Object.keys(TP);
 const val = (v, S) => typeof v === 'function' ? v(S) : v;
-function pendingOf(S, tp) { const id = TP_ORDER.find(k => TP[k] === tp); return { id, who: val(tp.who, S), place: tp.place || S.place, question: val(tp.question, S).replace(/\{name\}/g, S.name), answers: val(tp.answers, S).map(a => ({ id: a[0], text: a[1] })) }; }
+function pendingOf(S, tp, callId) { const id = callId || TP_ORDER.find(k => TP[k] === tp); return { id, who: val(tp.who, S), place: tp.place || S.place, question: val(tp.question, S).replace(/\{name\}/g, S.name), answers: val(tp.answers, S).map(a => ({ id: a[0], text: a[1] })) }; }
 const ready = (S, k) => !S.done.includes(k) && S.day >= TP[k].day && (!TP[k].if || TP[k].if(S));
 /* the next scene that can open right where he stands; sets S.pending */
-function openScene(S) { if (S.pending || !S.on) return null; const k = TP_ORDER.find(k => ready(S, k) && (!TP[k].place || TP[k].place === S.place || (k === 'tp4' && S.place === 'boutique'))); if (k) S.pending = pendingOf(S, TP[k]); return S.pending; }
+/* Margo's weekly video call (every week from the second, on a morning): she asks for the word count, and he tells her the truth, rounds up, or lies.
+   She remembers: lies make her warmer now and harder later (and colder in the Dropped ending); the truth when he is behind makes her stern. */
+const pace = S => Math.round(S.day / LAST_DAY * CHAPTERS * 10) / 10;
+function callTP(S) { const done = chaptersDone(S), behind = done + S.book.words / CHAPTER_WORDS < pace(S) - 0.5, words = S.book.total, dl = DEADLINES.find(x => x.day >= S.day) || DEADLINES[3];
+  return { who: 'margo', phone: true, call: true, question: `Margo's weekly video call. She looks at you over her glasses. "Word count, darling."\n\nThe truth: ${words.toLocaleString('en-US')} words, ${done} of ${CHAPTERS} chapters done. Her next deadline is ${dl.chapters} chapters by ${dateOf(dl.day).text}.`,
+    answers: [
+      ['truth', `Tell her the truth: ${words.toLocaleString('en-US')} words`, { flag: 'margo_truth', mood: { margo: behind ? 'stern' : 'delighted' }, calls: { truth: 1 } }, [['margo', behind ? 'Thank you for not lying to me. Now go and fix it. I want a chapter by next week, and I want it to hurt.' : 'Well. Look at you. Keep going exactly like this and I will start being nice to people.', behind ? 'sets her coffee down very gently' : 'almost smiles', behind ? 'stern' : 'delighted']]],
+      ['round', 'Round it up a little', { mood: { margo: 'skeptical' }, calls: { round: 1 } }, [['margo', 'Mm. "A little." I can hear rounding, darling. I raised two teenagers and a novelist.', 'raises an eyebrow', 'skeptical']]],
+      ['lie', 'Tell her the next chapter is nearly done', { mood: { margo: 'smiling' }, calls: { lie: 1 } }, [['margo', 'Nearly done! Wonderful. Send it Friday, then. I will be watching my inbox like a hawk with a grudge.', 'beams, and writes Friday on a sticky note', 'smiling']]]] }; }
+function openScene(S) { if (S.pending || !S.on) return null;
+  if (S.slot === 0 && S.day >= 8 && S.day % 7 === 3 && !S.done.includes('call' + S.day) && S.done.includes('tp2')) { S.pending = pendingOf(S, callTP(S), 'call' + S.day); return S.pending; } const k = TP_ORDER.find(k => ready(S, k) && (!TP[k].place || TP[k].place === S.place || (k === 'tp4' && S.place === 'boutique'))); if (k) S.pending = pendingOf(S, TP[k]); return S.pending; }
 const waiting = S => TP_ORDER.find(k => ready(S, k));
 function nextHint(S) {
   if (!S.on) return ''; if (S.pending) return 'A choice is waiting.';
@@ -178,7 +188,8 @@ function nextHint(S) {
 
 export function choose(S, id, answer) {
   if (!S.pending || S.pending.id !== id) return { error: 'That choice is not waiting.', code: 409 };
-  const tp = TP[id], a = val(tp.answers, S).find(x => x[0] === answer); if (!a) return { error: 'No such answer.', code: 400 };
+  const tp = /^call\d+$/.test(id) ? callTP(S) : TP[id], a = val(tp.answers, S).find(x => x[0] === answer); if (!a) return { error: 'No such answer.', code: 400 };
+  if (a[2] && a[2].calls) { const c = S.calls || (S.calls = { truth: 0, round: 0, lie: 0 }); for (const k in a[2].calls) c[k] = (c[k] || 0) + a[2].calls[k]; }
   const e = a[2] || {}, lines = (a[3] || []).concat(tp.after ? tp.after(S) : []).map(([who, text, action, mood]) => ({ who, text: text.replace(/\{name\}/g, S.name), actions: action ? [action] : [], mood: mood || S.cast[who].mood }));
   fx(S, e); if (e.words) addWords(S, e.words);
   S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
@@ -229,7 +240,9 @@ function newDay(S, sum) {
   S.note = pick(NOTES[st], 'note', S.seed, S.day);
   for (const w of WOMEN) { const lv = S.cast[w].level, every = w === 'wizra' ? Math.max(1, 4 - st) : lv >= 2 ? 2 : lv >= 1 ? 4 : 9; if ((w !== 'wizra' || f.hired || f.casual) && (S.done.includes('tp4') || w === 'wizra') && hash('txt', S.seed, w, S.day) % every === 0) { text(S, w, pick(TEXTS[w], 't', S.seed, w, S.day)); sum.texts[w] = (sum.texts[w] || 0) + 1; } }
   if (S.day % 7 === 0) { text(S, 'margo', pick(TEXTS.margo, 'm', S.seed, S.day).replace('{ch}', S.book.chapter)); sum.lines.push(S.day % 28 === 0 ? 'Margo called twice.' : 'Margo checked in.'); if (S.day % 28 === 0) { const s = unlock(S, 'checkin'); if (s) sum.selfies.push(s); } }
-  if (st >= 1 && hash('sign', S.seed, S.day) % Math.max(2, 9 - st * 2) === 0) { const s = pick(SIGNS[st], 's', S.seed, S.day); S.insp.dread = Math.min(9, S.insp.dread + 1); sum.notices.push(s); }
+  S.sign = '';
+  /* a sign: most days it is only something she did, which she keeps to herself unless he asks (she has an innocent answer ready); one in three he notices for himself */
+  if (st >= 1 && hash('sign', S.seed, S.day) % Math.max(2, 9 - st * 2) === 0) { const s = pick(SIGNS[st], 's', S.seed, S.day); S.sign = s; if (hash('seen', S.seed, S.day) % 3 === 0) { S.insp.dread = Math.min(9, S.insp.dread + 1); sum.notices.push(s); } }
   const dl = DEADLINES.find(d => d.day === S.day - 1);
   if (dl) { if (chaptersDone(S) >= dl.chapters) { const s = unlock(S, 'milestone'); sum.lines.push(`Margo's deadline met: ${dl.chapters} chapters.`); if (s) sum.selfies.push(s); } else { S.book.missed++; const s = unlock(S, 'warning'); if (s) sum.selfies.push(s); sum.lines.push(`Margo's deadline missed: ${chaptersDone(S)} of ${dl.chapters} chapters.`); text(S, 'margo', S.book.missed >= 2 ? 'That is two. I\'m sorry, darling. I can\'t sell a book that doesn\'t exist.' : 'You missed it. One more and I can\'t protect you. Pages.'); if (S.book.missed >= 2) return end(S); } }
   sum.days++;
@@ -281,7 +294,7 @@ function end(S) {
   const f = S.flags, c = S.cast, st = stageOf(S), fin = chaptersDone(S) >= CHAPTERS, p = partners(S), top = best(S), mix = Object.entries(S.book.mix).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const E = (id, title, text) => ({ id, title, text });
   let e;
-  if (S.book.missed >= 2 || !fin) e = E('dropped', 'Dropped', 'Margo drops you. The book stays in the drawer, and the cabin goes back on the rental site.');
+  if (S.book.missed >= 2 || !fin) e = E('dropped', 'Dropped', ((S.calls && S.calls.lie) || 0) >= 3 ? 'Margo drops you by email, two lines long. She does not call. You lied to her too many Fridays.' : 'Margo drops you on a video call, gently, and tells you to call her when you are ready to write again. The book stays in the drawer, and the cabin goes back on the rental site.');
   else if (f.always_yes) e = E('forever', 'Forever Reader', 'You said yes to "always". The book is a hit. You never do find out where your car keys went.');
   else if (st >= 5 && f.always_no) e = E('season', 'Closed for the Season', 'Nobody locks a door. She just quietly takes over: your phone, Margo\'s emails, the lease on the cabin, a town that thinks the two of you are engaged. By the time you notice, there is nowhere left that expects you back.');
   else if (st >= 5) e = E('final', 'The Final Chapter', 'A fire at Casa Belinda. An accident on Zoe\'s delivery route. A storm, the cabin, and Wizra in the doorway with the last page.');
@@ -316,6 +329,12 @@ export function view(S) {
 export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, caption: s.caption, at: s.at.date }));
 
 // ---------- talking ----------
+/* how each one talks, what she wants and fears (story/cast.md has the longer version); added under her description in every prompt */
+const VOICE = {
+  wizra: 'How you talk: in bursts; you overshare, catch yourself, go quiet; you laugh at the wrong moment; precise about facts and sources; dry once you are comfortable; you restart sentences with "okay". You want to be useful to someone who matters, and to be noticed. You fear being "just staff", being forgotten, cancelled plans. Private: your parents moved away two years ago; you say staying was your choice.',
+  zoe: 'How you talk: deadpan and short; lowercase in texts; you joke instead of answering; when you mean something you say it fast and change the subject. You want to draw for a living and would never say so. You fear trying for real and failing, and pity. Private: art-school dropout, nine years of comics on pizza boxes in your car.',
+  belinda: 'How you talk: big, warm, theatrical; "mi amor", "madre mía", "cariño"; you give orders as compliments and tell gossip with love in it. You want to be seen, to be in his book (as the glamorous villain), and for the shop to survive. You fear the shop closing, being boring, a lonely winter. Private: the shop is three months from closing.',
+  margo: 'How you talk: brisk, dry, fond under the steel; "darling"; numbers, not feelings. You want the book, then the next one. You fear him burning out like your last author. Your cat is called Biscuit.' };
 const WHO = {
   wizra: n => `You are Wizra, 22. You work at the Little Shepersville library, run the Thursday D&D club and are doing an online degree. You are a goth nerd: awkward (you overshare, then go quiet; you laugh at the wrong moment), but capable, dry and brilliant at research, and a little lonely in this town. ${n} is a novelist who hired you through TownHire to help research his book. You had not read his books before you met him; now you are reading all of them, for the job, and his work interests you more than you expected. You care about getting things right for him.`,
   zoe: n => `You are Zoe, 23, chef and delivery driver at Peak Pizza in Little Shepersville. Very dry, ironic about everything, including how much you like someone. Pink and blonde split hair, ear cuffs. You dropped out of art school and still draw comics on pizza boxes, which you do not tell people. You work late and text at 1 a.m. Earnestness makes you squirm; you answer it with a joke. ${n} is the novelist renting the cabin.`,
@@ -326,12 +345,13 @@ const ACT = /\*([^*]{1,160})\*/g;
 export function canSay(S, who) { if (!S || !S.on) return 'The story is over.'; if (!CAST.includes(who)) return 'No such person.'; if (who !== 'margo' && who !== 'wizra' && !S.done.includes(who === 'zoe' ? 'tp3' : 'tp4') && whereIs(S, who) !== S.place) return `You have not met ${NAME[who]} yet.`; if (who === 'wizra' && !S.done.includes('tp1')) return 'You have not met Wizra yet.'; return ''; }
 export function sayPrompt(S, who, said) {
   const present = here(S), near = whereIs(S, who) === S.place, c = S.cast[who], others = present.filter(w => w !== who).map(w => NAME[w]);
-  const lines = [WHO[who](S.name), '',
+  const lines = [WHO[who](S.name), VOICE[who] || '', '',
     `It is ${dateOf(S.day).text}, ${SLOTS[S.slot]}, ${seasonOf(S.day)} in Little Shepersville, a small mountain town.`,
     who === 'margo' ? `He is at ${PLACE_NAME[S.place]}. You are talking by phone.` : near ? `You are both at ${PLACE_NAME[S.place]}.${others.length ? ' Also here, and able to hear: ' + others.join(' and ') + '.' : ' Nobody else is listening.'}` : `You are at ${PLACE_NAME[whereIs(S, who)]}; he is somewhere else. You are texting: keep it short, like a text.`,
     who === 'margo' ? `Book 3, "The Quiet Hour": he is on chapter ${Math.min(S.book.chapter, CHAPTERS)} of ${CHAPTERS}, with ${chaptersDone(S)} finished. Your next deadline for him is ${(DEADLINES.find(x => x.day >= S.day) || DEADLINES[3]).chapters} chapters by ${dateOf((DEADLINES.find(x => x.day >= S.day) || DEADLINES[3]).day).text}.` : LEVEL_TEXT[c.level],
     ...facts(S, who),
     who === 'wizra' && S.note ? `Today: ${S.note}` : '',
+    who === 'wizra' && S.sign ? `Something that happened today because of you, from his side: "${S.sign}" You do not bring it up. If he asks about it, you have a plain, innocent explanation, and you give it lightly.` : '',
     S.pending && S.pending.who === who ? `Right now: ${S.pending.question} You are waiting for his answer; do not answer for him.` : '',
     '', `Answer as ${NAME[who]} only, in one to three sentences. Put anything you do in asterisks, like *leans on the counter*. Never write ${S.name}'s lines or actions. Never describe yourself from outside or mention being an AI, a game or a story.`,
     'Romance in this story goes as far as kissing and waking up together; nothing explicit. If he pushes past that, turn it aside in character.'];

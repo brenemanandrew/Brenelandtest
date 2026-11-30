@@ -18,13 +18,15 @@ const cookies = fs.readFileSync(JAR, 'utf8').split('\n').filter(l => l && (!l.st
   await shot('1-start');
   await p.waitForTimeout(1500); log.push('after arrive: ' + (await cardText()).replace(/\n/g, ' | ')); await shot('2-opening');
   if (/Quiet Hour/.test(await cardText())) { await p.waitForFunction(() => !/Writing the first page/.test(document.querySelector('.lsCard').innerText), null, { timeout: 20000 }).catch(() => {}); await shot('2b-opening-written'); await clickCard(/Continue/); }
-  log.push('scene: ' + (await cardText()).replace(/\n/g, ' | ')); await shot('3-townhire'); await clickCard(/talk the plot/);
+  log.push('scene: ' + (await cardText()).replace(/\n/g, ' | ')); await shot('3-townhire'); await clickCard(/talk the plot/); await p.waitForTimeout(3800); await shot('3b-search'); log.push('search: ' + (await cardText()).replace(/\n/g, ' | ')); await clickCard(/Message her/);
   await p.waitForTimeout(1500); await clickBar(/Sleep/); await shot('4-morning');
   await clickBar(/Go somewhere/); await clickCard(/Peak Pizza/); await p.waitForTimeout(1500); log.push('scene: ' + (await cardText()).replace(/\n/g, ' | ')); await shot('5-coffee');
   await clickCard(/hired/); await p.waitForTimeout(2000); log.push('scene: ' + (await cardText()).replace(/\n/g, ' | ')); await clickCard(/Laugh/); await p.waitForTimeout(1500);
   await p.fill('#lsSay input', 'So what do you know about fog signals?'); await p.click('#lsSay button'); await p.waitForTimeout(2500); await shot('6-talk');
   const thread = await p.evaluate(() => document.getElementById('lsThread').innerText.split('\n').slice(-10)); log.push('thread: ' + JSON.stringify(thread));
   log.push('here: ' + JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.lsWho span')].map(s => s.textContent))));
+  for (let i = 0; i < 12 && !/video call/.test(await cardText()); i++) { if (await cardText()) { await clickCard(/./); continue; } await clickBar(/Sleep/); }   /* (sleep until Margo's weekly call, answering any scene on the way with its first answer) */
+  log.push('call: ' + (await cardText()).replace(/\n/g, ' | ')); await shot('8-call'); await clickCard(/truth/); await p.waitForTimeout(1200);
   log.push('3d: ' + JSON.stringify(await p.evaluate(() => ({ on: document.body.classList.contains('story3d'), herVisible: (() => { let v = false; try { const sc = avatar && avatar; } catch {} const c = document.querySelector('#stage canvas'); return !!c; })(), stage: (r => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)])(document.getElementById('stageWrap').getBoundingClientRect()) }))));
   await clickBar(/Go somewhere/); await clickCard(/cabin/); await p.waitForTimeout(2500); await shot('7-cabin');
   await p.click('#lsTop button[title="Back to free play"]'); await p.waitForTimeout(1500); log.push('after close: ' + JSON.stringify(await p.evaluate(() => ({ story3d: document.body.classList.contains('story3d'), stageLeft: document.getElementById('stageWrap').style.left }))));
