@@ -65,6 +65,8 @@ body>canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}
 #hMin{position:absolute;right:8px;top:8px;width:30px;height:26px;border:1px solid #999;border-radius:4px;background:#fff;cursor:pointer;font-size:0}
 #hMin:hover{background:var(--y)}
 #hud{position:fixed}
+#recDot{background:#c0392b;color:#fff;font-weight:700;border-radius:4px;padding:2px 8px;margin-left:6px;animation:recb 1s infinite}@keyframes recb{50%{opacity:.35}}
+#capFlash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30}#capFlash.on{animation:capf .35s ease-out}@keyframes capf{0%{opacity:.85}100%{opacity:0}}
 #chip{position:fixed;left:12px;bottom:12px;width:62px;height:62px;border-radius:50%;background:var(--y);border:3px solid #000;box-shadow:0 3px 12px rgba(0,0,0,.4);z-index:4;display:none;align-items:center;justify-content:center;flex-direction:column;font-weight:700;font-size:15px;cursor:grab;user-select:none;touch-action:none}
 #chip.pulse{animation:chipPulse .5s 3}
 @keyframes chipPulse{50%{transform:scale(1.18)}}
@@ -82,7 +84,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="top"><b>ARDEN DC TRAINER</b><span class="sub">PIT · Pick · Pack · Ship · Kaizen</span><span class="sp"></span><span id="who" class="sub"></span><button id="vrBtn" hidden>Enter VR</button><button id="menuBtn">Menu</button><button id="recBtn">Records</button><button id="nameBtn">Trainee</button><button id="helpBtn" title="Controls list"></button></div>
+<div id="top"><b>ARDEN DC TRAINER</b><span class="sub">PIT · Pick · Pack · Ship · Kaizen</span><span class="sp"></span><span id="who" class="sub"></span><button id="vrBtn" hidden>Enter VR</button><button id="menuBtn">Menu</button><button id="recBtn">Records</button><button id="capBtn" title="Screenshots and recordings on this device">Captures</button><span id="recDot" hidden title="Recording">REC</span><button id="nameBtn">Trainee</button><button id="helpBtn" title="Controls list"></button></div>
 <div id="chip" title="Show the panel"></div>
 <div id="hud"><button id="hMin" title="Shrink the panel to a chip">-</button><div id="hTitle">Loading the warehouse...</div><div id="hSub"></div><div id="hProg"><i></i></div><div id="hText"></div><div id="hRF"></div><div id="hDev"></div><div id="hWhy"></div><div id="hBtns"></div><div id="hFoot"></div></div>
 <div id="joy"><i></i></div><div id="fk"><button data-k="up">Forks up</button><button data-k="tb">Tilt back</button><button data-k="horn">Horn</button><button data-k="dn">Forks down</button><button data-k="tf">Tilt fwd</button></div>
@@ -1184,7 +1186,7 @@ function finish() {
   const r = buildReport(), m = S.mod;
   const rec = { mode: r.mode, name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
     improve: r.improve.map(e => (e.step ? '#' + e.step + ' ' : '') + e.title).join('; '), strengths: r.strengths.join('; '), report: r };
-  const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs));
+  const recs = JSON.parse(LS.getItem(LS_REC) || '[]'); recs.push(rec); LS.setItem(LS_REC, JSON.stringify(recs)); uploadRecord(rec);   /* also to the shared records (trainers see every device's) */
   S.phase = 'done'; S.lastRec = rec; resultsPanel(r);
 }
 const TIMWOODS = ['Transport', 'Inventory', 'Motion', 'Waiting', 'Overproduction', 'Over-processing', 'Defects', 'Skills (unused talent)'];
@@ -1215,11 +1217,13 @@ function menu() {
     { icon: 'search', label: 'Gemba waste hunt (TIMWOODS)', fn: startHunt },
     { icon: 'vr', label: 'AR: pack at a real station (Quest)', fn: arStart },
     { icon: 'vr', label: LS.getItem(LS_CALIB) === '1' ? 'Controls check' : 'Controls check (start here)', hot: LS.getItem(LS_CALIB) !== '1', fn: () => startModule('calib') },
+    { icon: 'person', label: 'Voice commands: ' + (VOICE.on ? 'on' : 'off') + ' (say "take a screenshot", "record")', fn: () => { (VOICE.on ? voiceStop() : voiceStart()); setTimeout(menu, 300); } },
     { icon: 'guide', label: 'Guide arrows: ' + (S.guide ? 'on' : 'off'), fn: () => { S.guide = !S.guide; LS.setItem(LS_GUIDE, S.guide ? '1' : '0'); menu(); } },
     { icon: 'person', label: 'Busy floor (people, trucks, sound): ' + (AMB.on ? 'on' : 'off'), fn: () => { setBusy(!AMB.on); menu(); } },
-    { icon: 'tour', label: 'Show the tour', fn: () => tour(0) }] });
+    { icon: 'tour', label: 'Show the tour', fn: () => tour(0) },
+    { icon: 'person', label: 'Trainer tools', fn: trainerMenu }] });
   /* the setting: in the training room only its modules show; both settings can switch */
-  if (SETTING.cur === 'room') P.btns = P.btns.filter(b => /Pack: parcel|AR|Controls check|Guide arrows|Show the tour/.test(b.label));
+  if (SETTING.cur === 'room') P.btns = P.btns.filter(b => /Pack: parcel|AR|Controls check|Guide arrows|Show the tour|Trainer tools|Voice/.test(b.label));
   P.btns = P.btns.filter(b => !/^AR: pack/.test(b.label)); P.btns.unshift({ icon: 'vr', label: 'AR at my real station (Quest)', hot: true, fn: () => arStart('arpack') }, { icon: 'vr', label: 'AR staged: virtual items on my bench', fn: () => arStart('arstaged') });   /* AR is button 1 */
   P.btns.unshift({ icon: SETTING.cur === 'room' ? 'box' : 'forklift', label: 'Setting: ' + (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + ' (change)', fn: () => pickSetting() });
   P.sub = (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + (fullName(trainee()) ? ' · Trainee: ' + trainee() : '');
@@ -2072,7 +2076,7 @@ function arMarkSpot(src) {   /* the point to mark: the controller tip or fingert
   if (AR.on && src !== 'desk' && src !== 'tap') { const H = HANDS[src]; if (H && H.live) p = H.tipW.clone(); else if (ctrls[src]) p = ctrls[src].getWorldPosition(new THREE.Vector3()); }
   else { const rc = new THREE.Raycaster(); rc.setFromCamera(src === 'tap' ? TOUCH.tap : { x: 0, y: 0 }, camera); const hit = rc.intersectObjects(scene.children, true).find(h => h.object.visible && isVisible(h.object) && h.object.material && !h.object.material.transparent && h.distance < 8); if (hit) p = hit.point.clone(); }
   if (!p) { toast('Point at the spot, then try again.', 'info'); return true; }
-  AR.spots[st.key] = AR.on ? rig.worldToLocal(p.clone()) : p; arSaveAnchor(st.key, AR.spots[st.key]); good('Marked: ' + AR_SPOTS[st.key][0]); next(); return true;
+  AR.spots[st.key] = AR.on ? rig.worldToLocal(p.clone()) : p; arSaveAnchor(st.key, AR.spots[st.key]); good('Marked: ' + AR_SPOTS[st.key][0]); arApplyShared(); next(); return true;
 }
 async function arSaveAnchor(k, p) {   /* on the Quest, an anchor keeps the spot fixed to the real room, and a persistent one survives the next visit */
   try {
@@ -2332,7 +2336,8 @@ addEventListener('keydown', e => {
   }
   if (uiBlocked()) return;
   if (e.code === 'Tab') { e.preventDefault(); if (document.pointerLockElement === cvs) document.exitPointerLock(); else cvs.requestPointerLock && cvs.requestPointerLock(); return; }
-  if (physKey(e.code)) return;
+  if (e.code === 'F9') { e.preventDefault(); return takeScreenshot(); } if (e.code === 'F10') { e.preventDefault(); return CAP.rec ? stopRecording() : startRecording(); }
+  if (physKey(e.code) || roomEditKey(e.code)) return;
   keyDown[e.code] = true; if (e.code === 'KeyE') selectFrom('desk'); if (e.code === 'KeyH' && F.onboard) honk(); });
 addEventListener('keyup', e => { keyDown[e.code] = false; });
 addEventListener('blur', () => { for (const k in keyDown) keyDown[k] = false; });
@@ -2656,6 +2661,7 @@ function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return 
 const REACH = 4.5;
 function panelRectAt(uv) { const px = uv.x * PW, py = (1 - uv.y) * PH; return panelRects.find(r => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h); }
 function selectFrom(src) {
+  if (ROOMED.on && typeof src === 'number') return;   /* the room editor uses the grip */
   if (typeof src === 'number' && renderer.xr.isPresenting && (!AR.on || AR.staged) && !TOOL_HAND(src)) {   /* a bare hand: grab what it is on (the board, wrist and ring are pressed by touch) */
     if (PHYS.world && (PHYS.hands[src].it || PHYS.near[src] || PHYS.hands[src].down)) return;
     if (S.phase === 'run' && cur() && cur().type === 'armark') return arMarkSpot(src);
@@ -2670,6 +2676,7 @@ function selectFrom(src) {
   if (S.phase === 'run' && cur() && cur().type === 'armark' && arMarkSpot(src)) return;
   if (PHYS.world && typeof src === 'number' && (PHYS.hands[src].it || PHYS.near[src] || PHYS.hands[src].down)) return;   /* your hand is on a case: the grip handles it */
   if (PHYS.world && (src === 'desk' || src === 'tap') && physClick(src, h)) return;
+  if (ROOMED.on && (src === 'desk' || src === 'tap') && roomEditClick(src)) return;
   if (!h) return;
   if (h.iid === 'wrist') return wristPress(h.uv);
   if (h.iid && h.iid.startsWith('ring:')) return ringPress(h.iid.slice(5));
@@ -2759,6 +2766,104 @@ function wristPress(uv) {
   beep(800, .05); buzz(.3, 25); ringToggle();
 }
 /* the ring menu: round buttons that open 20 cm above the left wrist, facing you, and stay where they opened. Poke one with a fingertip. Y or B opens it too. */
+/* ============================================================
+   SCREENSHOTS, RECORDING AND VOICE (Andrew): say "take a screenshot", "record" / "start recording", "stop recording", or use
+   the wrist ring or the menu. What you see is rendered again into an image or a 960x540 video (in the headset too). Captures
+   are kept on this device (the Captures button on the page lists them) and a download starts as well.
+   Voice uses the browser's speech recognition where it has one (Chrome, Edge on PC). The Quest browser has none, so there a
+   small on-device English recogniser (Vosk, about 40 MB, loaded once when you turn voice on) listens for the commands only.
+   ============================================================ */
+const CAP = { rec: null, chunks: [], list: [], cv: null, rt: null, cam: new THREE.PerspectiveCamera(80, 16 / 9, .05, 120), busy: false, last: 0 };
+const capDB = (() => { let db = null; const open = () => db ? Promise.resolve(db) : new Promise((ok, no) => { try { const r = indexedDB.open('arden-captures', 1); r.onupgradeneeded = () => r.result.createObjectStore('c', { keyPath: 'name' }); r.onsuccess = () => ok(db = r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+  return { put: c => open().then(d => new Promise(ok => { const t = d.transaction('c', 'readwrite'); t.objectStore('c').put(c); t.oncomplete = ok; t.onerror = ok; })).catch(() => { }),
+           all: () => open().then(d => new Promise(ok => { const r = d.transaction('c').objectStore('c').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); })).catch(() => []),
+           del: n => open().then(d => new Promise(ok => { const t = d.transaction('c', 'readwrite'); t.objectStore('c').delete(n); t.oncomplete = ok; })).catch(() => { }) }; })();
+const capName = ext => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `arden-trainer-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`; };
+function capSave(blob, name) {
+  const c = { name, type: blob.type, size: blob.size, at: Date.now(), blob }; CAP.list.push(c); capDB.put(c);
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); } catch (e) { }
+}
+function capRender(w, h) {   /* render the current view (the headset view in VR) into a render target and return it */
+  if (!CAP.rt || CAP.rt.width !== w || CAP.rt.height !== h) { if (CAP.rt) CAP.rt.dispose(); CAP.rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace }); }
+  camera.updateMatrixWorld(true); camera.getWorldPosition(CAP.cam.position); camera.getWorldQuaternion(CAP.cam.quaternion); CAP.cam.aspect = w / h; CAP.cam.fov = renderer.xr.isPresenting ? 80 : camera.fov; CAP.cam.updateProjectionMatrix();
+  const xrOn = renderer.xr.enabled, prev = renderer.getRenderTarget(); renderer.xr.enabled = false;
+  renderer.setRenderTarget(CAP.rt); renderer.clear(); renderer.render(scene, CAP.cam); renderer.setRenderTarget(prev); renderer.xr.enabled = xrOn;
+  return CAP.rt;
+}
+function capToCanvas(rt, cv) {   /* the render target's pixels into a 2D canvas (flipped: GL rows start at the bottom) */
+  const w = rt.width, h = rt.height, px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+  const g = cv.getContext('2d'), img = g.createImageData(w, h); for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); g.putImageData(img, 0, 0);
+}
+function flash() { const f = $('#capFlash'); if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } beep(1500, .03); setTimeout(() => beep(900, .05), 60); buzz(.5, 40); }
+function takeScreenshot() {
+  const rt = capRender(1920, 1080), cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; capToCanvas(rt, cv);
+  cv.toBlob(b => { if (b) { capSave(b, capName('png')); toast('Screenshot saved.', 'good', 1.6); } }, 'image/png'); flash();
+}
+function startRecording() {
+  if (CAP.rec) return toast('Already recording.', 'info', 1.2);
+  if (!window.MediaRecorder) return toast('Recording is not supported in this browser.', 'bad', 3);
+  CAP.cv = CAP.cv || Object.assign(document.createElement('canvas'), { width: 960, height: 540 });
+  const stream = CAP.cv.captureStream(24), type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  CAP.chunks = []; CAP.rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 3e6 } : undefined); CAP.recType = type || 'video/webm';
+  CAP.rec.ondataavailable = e => { if (e.data && e.data.size) CAP.chunks.push(e.data); };
+  CAP.rec.onstop = () => { const b = new Blob(CAP.chunks, { type: CAP.recType.split(';')[0] }); capSave(b, capName(CAP.recType.includes('mp4') ? 'mp4' : 'webm')); toast('Recording saved.', 'good', 2); CAP.rec = null; drawWrist(); };
+  CAP.rec.start(1000); CAP.t0 = now(); $('#recDot').hidden = false; toast('Recording. Say "stop recording" to end.', 'info', 2.4); drawWrist();
+}
+function stopRecording() { if (!CAP.rec) return toast('Not recording.', 'info', 1.2); CAP.rec.stop(); $('#recDot').hidden = true; }
+function captureFrame() {   /* called after each frame is drawn: while recording, copy the view into the video canvas, 24 times a second */
+  if (!CAP.rec || now() - CAP.last < 1 / 24) return; CAP.last = now();
+  try { capToCanvas(capRender(960, 540), CAP.cv); } catch (e) { }
+}
+async function showCaptures() {
+  const all = (await capDB.all()).sort((a, b) => b.at - a.at);
+  modal(`<h2>Captures on this device</h2>${all.length ? '<ul style="text-align:left;max-height:50vh;overflow:auto">' + all.map((c, i) => `<li>${esc(c.name)} (${(c.size / 1e6).toFixed(1)} MB) <a href="#" data-i="${i}" class="dl">Download</a> <a href="#" data-i="${i}" class="rm">Delete</a></li>`).join('') + '</ul>' : '<p>None yet. Say "take a screenshot" or "record", or use the wrist ring.</p>'}<button id="capClose">Close</button>`);
+  $('#capClose').onclick = closeModal;
+  document.querySelectorAll('#modal .dl').forEach(a => a.onclick = e => { e.preventDefault(); const c = all[+a.dataset.i], u = URL.createObjectURL(c.blob), l = document.createElement('a'); l.href = u; l.download = c.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); });
+  document.querySelectorAll('#modal .rm').forEach(a => a.onclick = async e => { e.preventDefault(); await capDB.del(all[+a.dataset.i].name); showCaptures(); });
+}
+/* ---------- voice ---------- */
+const VOICE = { on: false, sr: null, vosk: null, ctx: null, heard: '' };
+const VOICE_CMDS = ['take a screenshot', 'screenshot', 'record', 'start recording', 'stop recording', 'stop', 'bring the board', 'board here'];
+function voiceHandle(text) {
+  const t = (text || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return false; VOICE.heard = t;
+  if (/screen ?shot|take a (picture|photo)/.test(t)) { takeScreenshot(); return true; }
+  if (/stop( the)? recording|^stop$/.test(t)) { stopRecording(); return true; }
+  if (/^(start )?record(ing)?( this)?$|start recording/.test(t)) { startRecording(); return true; }
+  if (/board (here|over here)|bring the board/.test(t)) { BOARD.pinned = false; placePanelVR(true); return true; }
+  return false;
+}
+async function voiceStart() {
+  if (VOICE.on) return; VOICE.on = true; LS.setItem('arden.trainer.voice', '1');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {   /* the browser's own recogniser */
+    const r = new SR(); r.continuous = true; r.interimResults = false; r.lang = 'en-US'; VOICE.sr = r;
+    r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) voiceHandle(e.results[i][0].transcript); };
+    r.onend = () => { if (VOICE.on && VOICE.sr === r) try { r.start(); } catch (e) { } };
+    r.onerror = e => { if (e.error === 'not-allowed') { toast('Voice needs the microphone. Allow it and try again.', 'bad', 4); voiceStop(); } };
+    try { r.start(); toast('Voice on: say "take a screenshot", "record" or "stop recording".', 'good', 3); } catch (e) { }
+    drawWrist(); return;
+  }
+  /* no recogniser in this browser (the Quest): a small on-device one that only knows the commands */
+  toast('Loading voice (once, about 40 MB)...', 'info', 4);
+  try {
+    if (!window.Vosk) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    const model = VOICE.model || (VOICE.model = await Vosk.createModel(new URL('vosk/model.tar.gz', location.href).href));
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    const ctx = new AudioContext(), rec = new model.KaldiRecognizer(ctx.sampleRate, JSON.stringify([...VOICE_CMDS, '[unk]']));
+    rec.on('result', m => { const t = m.result && m.result.text; if (t && t !== '[unk]') voiceHandle(t); });
+    const src = ctx.createMediaStreamSource(mic), proc = ctx.createScriptProcessor(4096, 1, 1);
+    proc.onaudioprocess = e => { try { rec.acceptWaveform(e.inputBuffer); } catch (er) { } }; src.connect(proc); proc.connect(ctx.destination);
+    VOICE.vosk = { ctx, mic, proc, rec }; toast('Voice on: say "take a screenshot", "record" or "stop recording".', 'good', 3);
+  } catch (e) { toast('Voice could not start here: ' + (e.message || e), 'bad', 4); VOICE.on = false; LS.setItem('arden.trainer.voice', '0'); }
+  drawWrist();
+}
+function voiceStop() {
+  VOICE.on = false; LS.setItem('arden.trainer.voice', '0');
+  if (VOICE.sr) { const r = VOICE.sr; VOICE.sr = null; try { r.stop(); } catch (e) { } }
+  if (VOICE.vosk) { const v = VOICE.vosk; VOICE.vosk = null; try { v.proc.disconnect(); v.mic.getTracks().forEach(t => t.stop()); v.ctx.close(); } catch (e) { } }
+  drawWrist();
+}
+
 const RING = { open: false, g: new THREE.Group(), btn: [], last: 0 };
 RING.g.visible = false; scene.add(RING.g);
 const RING_ITEMS = [
@@ -2767,13 +2872,16 @@ const RING_ITEMS = [
   ['busy', 'person', () => 'Busy floor ' + (AMB.on ? 'on' : 'off'), () => setBusy(!AMB.on)],
   ['pull', 'guide', () => 'Pull to move ' + (PULL.on ? 'on' : 'off'), () => { PULL.on = !PULL.on; LS.setItem('arden.trainer.pull', PULL.on ? '1' : '0'); }],
   ['comfort', 'hide', () => 'Comfort vignette ' + (COMFORT.vig ? 'on' : 'off'), () => { COMFORT.vig = !COMFORT.vig; LS.setItem('arden.trainer.vig', COMFORT.vig ? '1' : '0'); }],
+  ['shot', 'tour', () => 'Screenshot', () => takeScreenshot()],
+  ['rec', 'vr', () => CAP.rec ? 'Stop recording' : 'Record', () => CAP.rec ? stopRecording() : startRecording()],
+  ['voice', 'person', () => 'Voice ' + (VOICE.on ? 'on' : 'off'), () => VOICE.on ? voiceStop() : voiceStart()],
   ['arrows', 'tour', () => 'Guide arrows ' + (S.guide ? 'on' : 'off'), () => { S.guide = !S.guide; LS.setItem(LS_GUIDE, S.guide ? '1' : '0'); }],
   ['leave', 'menu', () => S.phase === 'run' || S.phase === 'hunt' ? (now() < leaveArm ? 'Leave? Press again' : 'Leave module') : 'Main menu', () => { if (S.phase === 'run' || S.phase === 'hunt') { if (now() < leaveArm) { leaveArm = 0; leaveModule(); ringClose(); } else { leaveArm = now() + 3; setTimeout(drawRing, 3100); } } else { menu(); ringClose(); } }],
   ['close', 'skip', () => 'Close', () => ringClose()]
 ];
 RING_ITEMS.forEach(([k, icon, lab, fn], i) => {
   const ct = canvasTex(256, 256), m = new THREE.Mesh(new THREE.PlaneGeometry(.085, .085), new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, alphaTest: .5 }));
-  const a = i / (RING_ITEMS.length - 1) * Math.PI * 2 + Math.PI / 2; if (k === 'close') m.position.set(0, 0, 0); else m.position.set(Math.cos(a) * .125, Math.sin(a) * .125, 0);
+  const a = i / (RING_ITEMS.length - 1) * Math.PI * 2 + Math.PI / 2; if (k === 'close') m.position.set(0, 0, 0); else m.position.set(Math.cos(a) * .17, Math.sin(a) * .17, 0);
   RING.g.add(m); reg(m, 'ring:' + k, lab()); RING.btn.push({ k, icon, lab, fn, ct, m });
 });
 function drawRing() {
@@ -3010,6 +3118,34 @@ SETTING.room.visible = false; scene.add(SETTING.room);
   /* a big appliance carton by the entry, like the photo */
   box(.8, .95, .7, M(C.cardboard), 7.0, 0, 13.4, g);
 }
+
+/* movable room pieces (the trainer's room layout): each piece is the furniture standing in its area, grouped around its centre,
+   with its own solid that follows it. Walls, doors, the floor and the pack station do not move. */
+const ROOM_PIECES = {};
+{
+  const regions = { table: [5.0, 7.95, 7.9, 12.2, 'Table and chairs'], wb1: [8.0, 9.4, 4.6, 5.85, 'Whiteboard'], wb2: [8.5, 9.9, 5.86, 6.95, 'Whiteboard'], wire: [9.5, 10.35, 3.85, 4.95, 'Wire shelving'],
+    kiosks: [9.1, 10.36, 6.95, 12.45, 'PC kiosks'], desk: [8.6, 10.36, 12.9, 14.3, 'Desk'], files: [7.2, 8.7, 14.3, 15.0, 'File drawers'], boxes: [5.8, 7.2, 14.3, 15.0, 'Boxes and panel'],
+    carton: [6.5, 7.5, 13.0, 13.85, 'Appliance carton'], ladder: [1.2, 1.95, 3.85, 4.55, 'Step ladder'], cleaning: [1.15, 1.7, 6.8, 7.9, 'Brooms and sign'], supply: [9.6, 10.36, 4.95, 6.6, 'Supply shelf'] };
+  const g = SETTING.room, bb = new THREE.Box3(), c = new THREE.Vector3(), z = new THREE.Vector3(), into = {};
+  g.updateMatrixWorld(true);
+  for (const ch of [...g.children]) {
+    bb.setFromObject(ch); if (bb.isEmpty()) continue; bb.getCenter(c); bb.getSize(z); if (z.x > 3.2 || z.z > 3.2) continue;
+    const id = Object.keys(regions).find(k => { const r = regions[k]; return c.x > r[0] && c.x < r[1] && c.z > r[2] && c.z < r[3]; }); if (id) (into[id] = into[id] || []).push(ch);
+  }
+  for (const id in into) {
+    const box3 = new THREE.Box3(); into[id].forEach(o => box3.expandByObject(o)); const ctr = box3.getCenter(new THREE.Vector3()); ctr.y = 0;
+    const outer = new THREE.Group(); outer.position.copy(ctr); g.add(outer); into[id].forEach(o => outer.attach(o));
+    const sd = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, who: 'all', when: () => SETTING.cur === 'room', piece: id };
+    ROOM_PIECES[id] = { id, name: regions[id][4], g: outer, home: [ctr.x, ctr.z, 0], solid: sd }; SOLIDS.push(sd);
+  }
+  /* the room's old fixed furniture solids give way to the pieces' own */
+  for (let i = SOLIDS.length - 1; i >= 0; i--) { const r = SOLIDS[i]; if (r.piece || !r.when || !String(r.when).includes("'room'") || String(r.when).includes('!==')) continue; const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2, w = r.maxX - r.minX, d = r.maxZ - r.minZ;
+    if (w < 3.2 && d < 5.6 && Object.values(regions).some(q => cx > q[0] - .3 && cx < q[1] + .3 && cz > q[2] - .3 && cz < q[3] + .3) && !(w < .2 || d < .2)) SOLIDS.splice(i, 1); }
+  for (const id in ROOM_PIECES) pieceSolid(ROOM_PIECES[id]);
+}
+function pieceSolid(pc) { pc.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pc.g); Object.assign(pc.solid, { minX: b.min.x + .04, maxX: b.max.x - .04, minZ: b.min.z + .04, maxZ: b.max.z - .04 }); }
+function roomLayout() { const o = {}; for (const id in ROOM_PIECES) { const g = ROOM_PIECES[id].g; o[id] = [+g.position.x.toFixed(3), +g.position.z.toFixed(3), +g.rotation.y.toFixed(4)]; } return o; }
+function applyRoomLayout(L) { for (const id in ROOM_PIECES) { const pc = ROOM_PIECES[id], v = (L && L[id]) || pc.home; pc.g.position.x = v[0]; pc.g.position.z = v[1]; pc.g.rotation.y = v[2] || 0; pieceSolid(pc); } }
 const ROOM_MODS = ['pack', 'arpack', 'arstaged'];
 function setSetting(k) {
   if (SETTING.cur === 'room' && k !== 'room') { SETTING.hidden.forEach(c => c.visible = true); SETTING.hidden = []; SETTING.room.visible = false; }
@@ -3031,6 +3167,111 @@ function pickSetting(then) {
   placePanelVR('soft');
 }
 
+
+
+/* ============================================================
+   SHARED SETUPS AND THE TRAINER MENU (Andrew): a trainer (with the trainer PIN) can lay out the training room and save it for
+   everyone, save an AR station setup for everyone, see every trainee's records from every device, and a few more helpers.
+   The setups and records live on the server (/api/, behind the site password). The PIN is a server secret, never in the code.
+   ============================================================ */
+const SHARED = { roomLayout: null, arSetup: null, loaded: false, online: false };
+const TRAINER = { pin: '', name: '' };
+async function api(path, opt = {}) {
+  const h = { 'Content-Type': 'application/json', ...(opt.trainer ? { 'x-trainer-pin': TRAINER.pin, 'x-trainer-name': trainee() } : {}) };
+  const r = await fetch('api/' + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
+  let j = null; try { j = await r.json(); } catch (e) { } return { ok: r.ok, status: r.status, j };
+}
+async function loadShared() {
+  try { const r = await api('shared'); if (!r.ok || !r.j) return; SHARED.online = true;
+    SHARED.roomLayout = r.j.roomLayout ? r.j.roomLayout.value : null; SHARED.arSetup = r.j.arSetup ? r.j.arSetup.value : null; SHARED.meta = r.j;
+    applyRoomLayout(SHARED.roomLayout && SHARED.roomLayout.pieces); } catch (e) { } finally { SHARED.loaded = true; }
+}
+loadShared();
+function uploadRecord(rec) { const { report, ...short } = rec; api('records', { method: 'POST', body: { ...short, report } }).catch(() => { }); }
+/* AR setups are saved in the bench's own frame (from the bench, toward the outfeed), so another headset only marks the bench and the outfeed */
+function arFrame(sp) { const b = sp.bench, o = sp.outfeed; if (!b || !o) return null; const z = o.clone().sub(b).setY(0).normalize(), x = new THREE.Vector3(0, 1, 0).cross(z); return { b, x, z }; }
+function arSetupFromSpots() { const f = arFrame(AR.spots); if (!f) return null; const rel = {}; for (const k in AR.spots) { if (k === 'bench' || k === 'outfeed') continue; const d = AR.spots[k].clone().sub(f.b); rel[k] = [d.dot(f.x), d.y, d.dot(f.z)].map(n => +n.toFixed(3)); } return { rel }; }
+function arApplyShared() {   /* once the bench and outfeed are marked, the shared setup fills in the rest */
+  const S2 = SHARED.arSetup; if (!S2 || !S2.rel || AR.noShared) return 0; const f = arFrame(AR.spots); if (!f) return 0; let n = 0;
+  for (const k in S2.rel) { if (AR.spots[k]) continue; const [a, y, c] = S2.rel[k]; AR.spots[k] = f.b.clone().add(f.x.clone().multiplyScalar(a)).add(new THREE.Vector3(0, y, 0)).add(f.z.clone().multiplyScalar(c)); n++; }
+  if (n) toast(`The rest of the station came from the shared setup (${n} spots).`, 'good', 3); return n;
+}
+function trainerLogin(then) {
+  if (TRAINER.pin) return then();
+  const check = async pin => { let r; try { r = await api('trainer/check', { method: 'POST', body: { pin } }); } catch (e) { r = null; }
+    if (r && r.ok) { TRAINER.pin = pin; good('Trainer tools unlocked.'); return then(); }
+    const why = !r ? 'Trainer tools need the server (they work on ardenvt.fly.dev).' : r.status === 503 ? 'The trainer PIN is not set on the server yet (repo secret ARDENVT_TRAINER_PIN).' : r.status === 429 ? 'Too many wrong PINs. Try again in 5 minutes.' : 'Wrong PIN.';
+    toast(why, 'bad', 4); if (renderer.xr.isPresenting) pinPad(''); };
+  if (!renderer.xr.isPresenting) { modal('<h2>Trainer tools</h2><p>Enter the trainer PIN.</p><input id="tpin" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="tErr"></div><button id="tOk">Unlock</button><button id="tNo">Cancel</button>'); $('#tpin').focus(); $('#tpin').onkeydown = e => { if (e.key === 'Enter') $('#tOk').click(); }; $('#tOk').onclick = () => { const v = $('#tpin').value; closeModal(); check(v); }; $('#tNo').onclick = closeModal; return; }
+  const pinPad = v => { setPanel({ title: 'Trainer PIN', sub: 'Trainer tools', text: v ? '*'.repeat(v.length) : 'Poke the digits, then OK.', btns: [...'1234567890'].map(d => ({ label: d, fn: () => pinPad(v + d) })).concat([{ label: 'Clear', fn: () => pinPad('') }, { icon: 'ok', label: 'OK', hot: true, fn: () => check(v) }, { label: 'Cancel', fn: menu }]) }); placePanelVR('soft'); };
+  pinPad('');
+}
+function trainerMenu() {
+  trainerLogin(() => {
+    const L = SHARED.meta && SHARED.meta.roomLayout, A = SHARED.meta && SHARED.meta.arSetup, f = d => d ? new Date(d.at).toLocaleString() + (d.by ? ' by ' + d.by : '') : 'not saved yet';
+    setPanel({ title: 'Trainer tools', sub: 'Shared with everyone on this site', text: `Training room layout: ${f(L)}.\nAR station setup: ${f(A)}.`, btns: [
+      { icon: 'box', label: 'Lay out the training room', fn: roomEditStart },
+      { icon: 'vr', label: AR.on ? 'Save this AR station for everyone' : 'Save an AR station (start AR and mark it first)', fn: saveARSetup },
+      { icon: 'skip', label: 'Clear the shared AR station', fn: async () => { const r = await api('shared/arSetup', { method: 'DELETE', trainer: true }); toast(r.ok ? 'Shared AR station cleared.' : 'Could not clear it.', r.ok ? 'good' : 'bad', 2); await loadShared(); trainerMenu(); } },
+      { icon: 'person', label: 'Everyone\'s records', fn: allRecords },
+      { icon: 'tour', label: 'Controls check at start on this device: ' + (LS.getItem('arden.trainer.skipCal') === '1' ? 'off' : 'on'), fn: () => { LS.setItem('arden.trainer.skipCal', LS.getItem('arden.trainer.skipCal') === '1' ? '0' : '1'); trainerMenu(); } },
+      { icon: 'vr', label: 'Captures on this device', fn: () => renderer.xr.isPresenting ? toast('Captures are listed on the page (outside the headset).', 'info', 3) : showCaptures() },
+      { icon: 'menu', label: 'Lock trainer tools and go back', fn: () => { TRAINER.pin = ''; menu(); } }] });
+    placePanelVR('soft');
+  });
+}
+async function saveARSetup() {
+  if (!AR.on && !AR.preview) return toast('Start AR at the station and mark it, then save it here.', 'info', 3);
+  const v = arSetupFromSpots(); if (!v) return toast('Mark the bench and the outfeed first.', 'info', 3);
+  const r = await api('shared/arSetup', { method: 'PUT', trainer: true, body: { value: v } }); toast(r.ok ? `AR station saved for everyone (${Object.keys(v.rel).length} spots).` : 'Could not save: ' + ((r.j && r.j.error) || r.status), r.ok ? 'good' : 'bad', 3); if (r.ok) loadShared();
+}
+async function allRecords() {
+  const r = await api('records', { trainer: true }); if (!r.ok) return toast('Could not load the records.', 'bad', 3);
+  const rows = r.j || [], byName = {}; for (const x of rows) (byName[x.name || 'Unknown'] = byName[x.name || 'Unknown'] || []).push(x);
+  if (renderer.xr.isPresenting) { setPanel({ title: 'Everyone\'s records', sub: rows.length + ' runs', text: Object.entries(byName).slice(0, 12).map(([n, l]) => `${n}: ${l.length} runs, last ${l[l.length - 1].module} ${l[l.length - 1].pass ? 'PASS' : 'RETRY'}`).join('\n') || 'No runs yet.', btns: [{ label: 'Back', fn: trainerMenu }] }); return; }
+  const esc2 = x => esc(String(x == null ? '' : x));
+  modal(`<h2>Everyone's records</h2><p>${rows.length} runs from every device.</p><div style="max-height:55vh;overflow:auto;text-align:left"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th>Date</th><th>Name</th><th>Module</th><th>Mode</th><th>Score</th><th>Result</th></tr>${rows.slice().reverse().map(x => `<tr><td>${esc2(x.date)}</td><td>${esc2(x.name)}</td><td>${esc2(x.module)}</td><td>${esc2(x.mode)}</td><td>${esc2(x.score)}</td><td>${x.pass ? 'PASS' : 'RETRY'}</td></tr>`).join('')}</table></div><button id="arCsv">Export CSV</button><button id="arClose">Close</button>`);
+  $('#arClose').onclick = closeModal;
+  $('#arCsv').onclick = () => { const cols = ['date', 'name', 'module', 'mode', 'secs', 'mistakes', 'safety', 'score', 'pass']; const csv = [cols.join(',')].concat(rows.map(x => cols.map(c => '"' + String(x[c] == null ? '' : x[c]).replace(/"/g, '""') + '"').join(','))).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'arden-trainer-all-records.csv'; a.click(); };
+}
+/* ---------- the room layout editor ---------- */
+const ROOMED = { on: false, sel: null, grab: null, helper: null };
+function roomEditStart() {
+  setSetting('room'); S.phase = 'edit'; S.mod = null; ROOMED.on = true; ROOMED.before = roomLayout();
+  const L = renderer.xr.isPresenting ? 'Walk to a piece, grab it (grip or pinch) and carry it: it moves and turns with your hand. Let go to set it down.' : 'Click a piece to pick it up, aim where it goes (R turns it 15 degrees), click to set it down.';
+  setPanel({ title: 'Lay out the training room', sub: 'Trainer tools', text: L + '\n\nPieces: ' + Object.values(ROOM_PIECES).map(p => p.name).join(', ') + '. Walls, doors and the pack station stay put.', btns: [
+    { icon: 'ok', label: 'Save the layout for everyone', hot: true, fn: async () => { const r = await api('shared/roomLayout', { method: 'PUT', trainer: true, body: { value: { pieces: roomLayout() } } }); toast(r.ok ? 'Room layout saved for everyone.' : 'Could not save: ' + ((r.j && r.j.error) || r.status), r.ok ? 'good' : 'bad', 3); if (r.ok) { await loadShared(); ROOMED.before = roomLayout(); } } },
+    { icon: 'again', label: 'Undo my changes', fn: () => applyRoomLayout(ROOMED.before) },
+    { icon: 'skip', label: 'Back to the original layout', fn: () => applyRoomLayout(null) },
+    { icon: 'menu', label: 'Done', fn: roomEditEnd }] });
+  placePanelVR(true);
+  if (!ROOMED.helper) { ROOMED.helper = new THREE.BoxHelper(undefined, 0xfddb33); ROOMED.helper.material.depthTest = false; ROOMED.helper.renderOrder = 11; scene.add(ROOMED.helper); }
+}
+function roomEditEnd() { ROOMED.on = false; ROOMED.sel = ROOMED.grab = null; if (ROOMED.helper) ROOMED.helper.visible = false; menu(); }
+function pieceOf(obj) { for (let o = obj; o; o = o.parent) for (const id in ROOM_PIECES) if (ROOM_PIECES[id].g === o) return ROOM_PIECES[id]; return null; }
+function roomEditClick(src) {   /* PC and phone: pick up / set down */
+  if (!ROOMED.on) return false;
+  if (ROOMED.sel) { pieceSolid(ROOMED.sel); ROOMED.sel = null; beep(500, .05); return true; }
+  const rc = new THREE.Raycaster(); rc.setFromCamera(src === 'tap' ? TOUCH.tap : { x: 0, y: 0 }, camera); rc.far = 12;
+  const hit = rc.intersectObject(SETTING.room, true).find(h => pieceOf(h.object)); if (!hit) { toast('Aim at a piece of furniture.', 'info', 1.2); return true; }
+  ROOMED.sel = pieceOf(hit.object); ROOMED.off = ROOMED.sel.g.position.clone().sub(hit.point).setY(0); beep(700, .04); toast(ROOMED.sel.name + ': aim where it goes, click to set it down. R turns it.', 'info', 2.5); return true;
+}
+function roomEditKey(code) { if (!ROOMED.on || !ROOMED.sel || code !== 'KeyR') return false; ROOMED.sel.g.rotation.y += Math.PI / 12; return true; }
+function updateRoomEdit() {
+  if (!ROOMED.on) return; const [x0, x1, z0, z1] = ROOM_RECT, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (ROOMED.sel && !renderer.xr.isPresenting) { const rc = new THREE.Raycaster(); rc.setFromCamera({ x: 0, y: 0 }, camera); const t = -rc.ray.origin.y / rc.ray.direction.y; if (t > 0 && t < 12) { const p = rc.ray.at(t, new THREE.Vector3()).add(ROOMED.off); ROOMED.sel.g.position.x = clamp(p.x, x0 + .3, x1 - .3); ROOMED.sel.g.position.z = clamp(p.z, z0 + .3, z1 - .3); } }
+  if (renderer.xr.isPresenting) HANDS.forEach((H, i) => {   /* headset: grip a piece and carry it; it turns with your hand */
+    const e = H.live ? H.info : null, str = e && !e.gun && !e.fist ? Math.max(e.pinch || 0, e.squeeze || 0) : 0, G = ROOMED.grab;
+    if (str > .65 && !G) { const p = e.at; let best = null, bd = .25; for (const id in ROOM_PIECES) { const d = new THREE.Box3().setFromObject(ROOM_PIECES[id].g).distanceToPoint(p); if (d < bd) { bd = d; best = ROOM_PIECES[id]; } }
+      if (best) { const hy = new THREE.Euler().setFromQuaternion(e.q, 'YXZ').y; ROOMED.grab = { i, pc: best, off: best.g.position.clone().sub(p).setY(0), ry: best.g.rotation.y, hy }; ROOMED.sel = best; buzz(.4, 30); } }
+    else if (G && G.i === i) {
+      if (str < .35) { pieceSolid(G.pc); ROOMED.grab = null; buzz(.3, 20); return; }
+      const hy = new THREE.Euler().setFromQuaternion(e.q, 'YXZ').y, d = hy - G.hy, off = G.off.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), d), p = e.at.clone().add(off);
+      G.pc.g.position.x = clamp(p.x, x0 + .3, x1 - .3); G.pc.g.position.z = clamp(p.z, z0 + .3, z1 - .3); G.pc.g.rotation.y = Math.round((G.ry + d) / (Math.PI / 12)) * Math.PI / 12;
+    } });
+  const s2 = ROOMED.sel || (ROOMED.grab && ROOMED.grab.pc); ROOMED.helper.visible = !!s2; if (s2) ROOMED.helper.setFromObject(s2.g);
+}
+
 /* ============================================================
    MAIN LOOP
    ============================================================ */
@@ -3049,13 +3290,13 @@ function tick(dt) {
   updatePhys(dt);
   if (!renderer.xr.isPresenting && !F.onboard && !S.riding) camera.position.y += ((LIFT.crouch ? .95 : EYE) - camera.position.y) * Math.min(1, dt * 10);
   if (AMB.on) updateAmbience(dt);
-  updateComfort(dt); updateAR(); updateLight(); for (const f of LOOK.fans) f.rotation.y += dt * .5;
+  updateComfort(dt); updateAR(); updateLight(); updateRoomEdit(); for (const f of LOOK.fans) f.rotation.y += dt * .5;
   updateHover(); updateGuide(t);
   const st = cur();
   if (S.phase === 'run' && st && st.type === 'drive' && st.check()) { good(); st.onDone && st.onDone(); next(); }
   hudT += dt; if (hudT > .25) { hudT = 0; if (S.phase === 'run' || S.phase === 'hunt') { P.foot = footText(); $('#hFoot').textContent = P.foot; vrFootT += .25; if (renderer.xr.isPresenting && !toastMsg && (F.onboard || vrFootT >= 1)) { vrFootT = 0; drawPanel(); } } }
 }
-renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); tick(dt); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); tick(dt); renderer.render(scene, camera); captureFrame(); });
 
 /* ============================================================
    TRAINEE, RECORDS, EXPORT
@@ -3097,7 +3338,7 @@ $('#hDev').addEventListener('click', e => {
   const r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * d.W, py = (e.clientY - r.top) / r.height * d.H;
   const k = d.rects.find(q => px >= q.x && px <= q.x + q.w && py >= q.y && py <= q.y + q.h); if (k) devKey(d.id, k.k);
 });
-$('#recBtn').onclick = showRecords; $('#nameBtn').onclick = askName; $('#menuBtn').onclick = () => { if (S.phase === 'run' || S.phase === 'hunt') ask('Leave this module? This run will not be recorded.', 'Leave', leaveModule); else leaveModule(); };
+$('#recBtn').onclick = showRecords; $('#capBtn').onclick = showCaptures; $('#nameBtn').onclick = askName; $('#menuBtn').onclick = () => { if (S.phase === 'run' || S.phase === 'hunt') ask('Leave this module? This run will not be recorded.', 'Leave', leaveModule); else leaveModule(); };
 const LS_HELP = 'arden.trainer.help';
 function setHelp(on) { $('#help').classList.toggle('off', !on); LS.setItem(LS_HELP, on ? '1' : '0'); }
 setHelp(LS.getItem(LS_HELP) === '1');   /* off unless asked for: the tour covers it */ $('#helpBtn').onclick = () => setHelp($('#help').classList.contains('off'));
@@ -3377,11 +3618,12 @@ setBusy(LS.getItem('arden.trainer.busy') !== '0' && (!TESTING || /[?&]amb/.test(
 placePlayer(0, 10.4, 0);
 showWho(); hudVis();
 if (TESTING) menu();
-else { const go = () => startModule('calib'); if (!fullName(trainee())) askName(go); else go(); }   /* login: the controls check comes first, then the setting, then the modules */
+else { const go = () => LS.getItem('arden.trainer.skipCal') === '1' ? pickSetting() : startModule('calib'); if (!fullName(trainee())) askName(go); else go(); }   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arSetupFromSpots, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, arAlign, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
+<div id="capFlash"></div>
 </body>
 </html>

@@ -3,6 +3,7 @@
 # Needs the repo secret FLY_API_TOKEN. Creating the app the first time needs a token that may create apps
 # (BRENEBASE_FLY_TOKEN, an org token, is tried first).
 # Password: the repo secret ARDENVT_PASSWORD is copied to the Fly secret APP_PASSWORD. It is never in the code (the repo is public).
+# Trainer PIN: the repo secret ARDENVT_TRAINER_PIN is copied to the Fly secret TRAINER_PIN (saving shared setups, reading all records).
 # With neither set, the trainer is locked (the sign-in page accepts nothing).
 name: Arden Trainer Deploy
 on:
@@ -31,6 +32,19 @@ jobs:
           if [ -n "$PW" ]; then flyctl secrets set --stage --app ardenvt APP_PASSWORD="$PW"; echo "password copied to Fly";
           elif flyctl secrets list --app ardenvt | grep -q APP_PASSWORD; then echo "no repo secret; using the password Fly already has";
           else echo "::warning::No ARDENVT_PASSWORD repo secret and none on Fly: the trainer is locked until one is set"; fi
+      - name: Copy the trainer PIN to Fly (only if the repo has it)
+        env:
+          TPIN: ${{ secrets.ARDENVT_TRAINER_PIN }}
+        run: |
+          if [ -n "$TPIN" ]; then flyctl secrets set --stage --app ardenvt TRAINER_PIN="$TPIN"; echo "trainer PIN copied to Fly";
+          else echo "::warning::No ARDENVT_TRAINER_PIN repo secret: trainer tools cannot save until one is set"; fi
+      - name: A volume for shared setups and records
+        run: |
+          if ! flyctl volumes list --app ardenvt | grep -q ardenvt_data; then
+            flyctl volumes create ardenvt_data --app ardenvt --region iad --size 1 --yes
+            # machines made before the volume cannot mount it: remove them so the deploy makes one that does
+            for m in $(flyctl machine list --app ardenvt -q); do flyctl machine destroy "$m" --app ardenvt --force || true; done
+          fi
       - run: flyctl deploy --remote-only --ha=false
       - name: Check the page is up
         run: |
@@ -50,5 +64,7 @@ jobs:
             right=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=$tok" https://ardenvt.fly.dev/auth-check); wrong=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=0" https://ardenvt.fly.dev/auth-check)
             page=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=$tok" https://ardenvt.fly.dev/)
             echo "try $i: right password -> $right, wrong -> $wrong, trainer page -> $page"
-            [ "$right" = "204" ] && [ "$wrong" = "401" ] && [ "$page" = "200" ] && exit 0; sleep 10
+            api=$(curl -s -o /dev/null -w "%{http_code}" -b "avt=$tok" https://ardenvt.fly.dev/api/shared); apiOut=$(curl -s -o /dev/null -w "%{http_code}" https://ardenvt.fly.dev/api/shared)
+            echo "     shared store signed in -> $api, without sign-in -> $apiOut"
+            [ "$right" = "204" ] && [ "$wrong" = "401" ] && [ "$page" = "200" ] && [ "$api" = "200" ] && [ "$apiOut" = "401" ] && exit 0; sleep 10
           done; exit 1

@@ -1,4 +1,4 @@
-# Arden DC Trainer: one static page served by nginx. https://ardenvt.fly.dev
+# Arden DC Trainer: the page served by nginx, plus a small shared store (deploy/api.js) on a volume. https://ardenvt.fly.dev
 app = "ardenvt"
 primary_region = "iad"
 
@@ -10,6 +10,10 @@ primary_region = "iad"
   auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0
+
+[mounts]
+  source = "ardenvt_data"
+  destination = "/data"
 
 [[vm]]
   memory = "256mb"

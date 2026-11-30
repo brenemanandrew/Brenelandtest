@@ -335,6 +335,38 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - **Board:** it followed the fist 0.52 m above the wrist and stayed put when the fist opened.
   - **Not yet tried on a real Quest 3.**
 
+## Screenshots, recording and voice (Andrew, 2026-11-30)
+- **Voice:** say "take a screenshot", "record" (or "start recording"), "stop recording", or "bring the board". Turn voice on from the wrist ring (Voice) or the menu.
+  - **PC:** Chrome and Edge use the browser's own speech recognition.
+  - **Quest:** the Quest browser has none (as far as Meta's developer forums show), so a small on-device English recogniser (Vosk) listening only for these commands loads once when voice is turned on, about 40 MB from this site. Nothing you say leaves the headset there.
+  - The model is downloaded during the server build (`Dockerfile`), not stored in the repo.
+- **Also by hand:** the wrist ring has Screenshot and Record / Stop recording, and on PC F9 takes a screenshot and F10 starts or stops recording.
+- **What is captured:** your view, rendered again: 1920x1080 screenshots and a 960x540 video at 24 frames a second, in the headset as well. A white flash and a click mark a screenshot, and a red REC shows while recording.
+- **Where it goes:** each capture is kept on that device (the **Captures** button on the page lists them, to download or delete) and a download starts as well.
+- Tested (`test/cap.mjs`):
+  - **PC:** voice "take a screenshot" saved a full-contrast PNG, and "record" / "stop recording" saved a video.
+  - **Emulated Quest 3:** both again, from the headset view.
+  - **Quest-style voice:** with the browser's recogniser removed, the on-device one loaded and listened to a fake microphone.
+  - **Not yet tried on a real Quest 3:** the microphone prompt and real speech there are untested.
+
+## Trainer tools and shared setups (Andrew, 2026-11-30)
+- **Trainer tools** (last button of the menu) need the trainer PIN: a form on the page, a keypad on the board in the headset. The PIN is the repo secret `ARDENVT_TRAINER_PIN`, copied to the Fly secret `TRAINER_PIN` at deploy. It is never in the code. Ten wrong PINs lock that address out of trainer tools for 5 minutes. Without the secret set, trainer tools say so and cannot save.
+- **Lay out the training room:** the room's furniture is in movable pieces: table and chairs, two whiteboards, wire shelving, the supply shelf, the PC kiosks, the desk, the file drawers, the boxes and panel, the appliance carton, the step ladder, the brooms and sign. Walls, doors and the pack station stay put.
+  - **Headset:** grab a piece (grip or pinch) and carry it; it turns with your hand in 15-degree steps.
+  - **PC:** E or click picks it up, aim, R turns it, E or click sets it down.
+  - Each piece's solid follows it. Then **Save the layout for everyone**, **Undo my changes**, or **Back to the original layout**. Every visit loads the saved layout.
+- **Save an AR station for everyone:** start AR at the station, mark it fully, then save it from trainer tools. It is saved in the bench's own frame (from the bench toward the outfeed). Anyone else then marks only the bench and the outfeed, and every other spot (screen, keyboard, scanner, printers, boxes) is filled in from the shared setup. **Clear the shared AR station** removes it.
+- **Everyone's records:** every completion report (from every device) is also sent to the server. Trainer tools list them all, with CSV export on the page and a per-person summary on the board.
+- **Controls check at start on this device:** a trainer can turn the login controls check off on a demo device.
+- **Captures on this device:** opens the capture list.
+- **Server:** a small Node service (`deploy/api.js`) runs next to nginx in the same container. nginx only lets signed-in users reach `/api/`. Data lives on a 1 GB Fly volume (`ardenvt_data` at `/data`); the deploy creates it the first time and replaces the old machine so it can mount it. Reading setups and sending records needs only the site sign-in. Saving setups and reading everyone's records needs the PIN.
+- Tested: `test/trainer.mjs`, through a local nginx with the real config in front of the store, covers:
+  - **PIN:** wrong refused, right accepted.
+  - **Room layout:** the table moved and turned with E and R, saved, and loaded on a new visit, with its solid moved too.
+  - **AR station:** a trainer's marks were saved, and another visit marking only a turned and moved bench and outfeed got the screen exactly where it belongs.
+  - **Records:** a finished run appeared in everyone's records, and they are refused without the PIN.
+  - **Not tested:** the container build itself (no Docker here) and a real Quest.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
