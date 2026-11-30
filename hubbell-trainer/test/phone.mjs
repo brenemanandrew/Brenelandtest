@@ -7,10 +7,9 @@ await p.goto('http://localhost:8099/index.html'); await p.waitForFunction(() => 
 // name dialog: fill and save
 await p.fill('#nm', 'Test Trainee'); await p.tap('#nmOk'); await p.waitForTimeout(300);
 await p.screenshot({ path: 'ph0-tour.png' });
-await p.tap('#hBtns button >> nth=0'); await p.waitForTimeout(200);
-console.log('tour card 2 text:', (await p.textContent('#hText')).slice(0, 60));
+console.log('after the name, login opens:', await p.textContent('#hTitle'));   /* the controls check comes first */
 await p.evaluate(() => window.TR.menu()); await p.waitForTimeout(200); await p.screenshot({ path: 'ph1-menu.png' });
-await p.tap('#hBtns button >> nth=4'); await p.waitForTimeout(300);   // Pack
+await p.tap('#hBtns button:has-text("Pack: parcel")'); await p.waitForTimeout(300);   // Pack
 await p.tap('#hBtns button >> nth=0'); await p.waitForTimeout(300);   // Continue
 // tap the scanner in the 3D view: project its position to the screen
 const pt = await p.evaluate(() => { const T = window.TR, v = T.OBJ.pk_gun.getWorldPosition(new T.THREE.Vector3()).project(T.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });

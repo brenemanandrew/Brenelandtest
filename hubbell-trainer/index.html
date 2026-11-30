@@ -95,6 +95,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* ============================================================
    Arden DC Trainer
@@ -123,13 +124,56 @@ scene.background = new THREE.Color(0xd9dee2);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 120);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 camera.position.y = EYE;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(8, 20, 6); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(8, 20, 6); scene.add(sun);
+/* soft image-based light (a neutral room), so metal, plastic and paint read as real materials */
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55; pm.dispose(); }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 /* ---------- helpers ---------- */
+
+/* ---------- realistic surfaces: small generated detail textures (concrete, block, kraft board, pallet wood, paint, ceiling tile),
+   mapped in world space (triplanar), so a texture keeps its real size on every box whatever its scale. They multiply the
+   object's own colour, so colours stay as they were; they add the grain, joints and wear. ---------- */
+const TEXK = {};
+function texCanvas(kind) {
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+  let sd = hash(kind); const rnd = () => (sd = Math.imul(sd ^ (sd >>> 15), 2246822507) ^ Math.imul(sd ^ (sd >>> 13), 3266489909), ((sd >>> 0) % 10000) / 10000);
+  const vn = (sc) => { const G = Math.max(2, N / sc | 0), grid = []; for (let i = 0; i < G * G; i++) grid.push(rnd()); return (x, y) => { const fx = x / N * G, fy = y / N * G, x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, a = grid[(y0 % G) * G + x0 % G], b = grid[(y0 % G) * G + (x0 + 1) % G], c = grid[((y0 + 1) % G) * G + x0 % G], e = grid[((y0 + 1) % G) * G + (x0 + 1) % G], sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return a + (b - a) * sx + (c - a) * sy + (a - b - c + e) * sx * sy; }; };
+  const n1 = vn(64), n2 = vn(16), n3 = vn(4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 1;
+    const f = .5 * n1(x, y) + .3 * n2(x, y) + .2 * n3(x, y);
+    if (kind === 'concrete') { v = .86 + .14 * f + (rnd() - .5) * .05; if (x < 2 || y < 2) v *= .72; if (n2(x, y) > .93) v *= .9; }
+    else if (kind === 'block') { const bw = N / 4, bh = N / 8, row = y / bh | 0, xo = (x + (row % 2) * bw / 2) % bw, yo = y % bh; v = .9 + .1 * f + (rnd() - .5) * .04; if (xo < 3 || yo < 3) v *= .8; }
+    else if (kind === 'kraft') { v = .9 + .08 * n2(x, y * .2) + .04 * f + (rnd() - .5) * .05; if ((y % 32) < 1) v *= .96; }
+    else if (kind === 'wood') { const gr = Math.sin((y * 2.2 + n2(x, y) * 14) * .5) * .5 + .5; v = .84 + .07 * gr + .07 * n2(x * .1, y) + (rnd() - .5) * .05; if (n3(x, y) > .9 && n2(x, y) > .7) v *= .75; }
+    else if (kind === 'paint') { v = .94 + .06 * f + (rnd() - .5) * .025; }
+    else if (kind === 'terrazzo') { v = .88 + .06 * f; const r = rnd(); if (r > .975) v = .35 + rnd() * .2; else if (r > .93) v = .66; else if (r < .03) v = 1; if (x % 128 < 1 || y % 128 < 1) v *= .9; }
+    else if (kind === 'tile') { v = .93 + .05 * f + (rnd() - .5) * .08; if (x < 3 || y < 3) v = .62; }
+    v = Math.max(0, Math.min(1, v)) * 255; const i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const TEX_SIZE = { terrazzo: .9, concrete: 4, block: 1.6, kraft: 1.2, wood: .8, paint: 1.5, tile: .6 };   /* metres one texture covers */
+function triMat(color, kind, o = {}) {
+  const tex = TEXK[kind] || (TEXK[kind] = texCanvas(kind));
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, map: tex, ...o });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTri = { value: 1 / TEX_SIZE[kind] };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTriP; varying vec3 vTriN;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTriP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTriN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTriP; varying vec3 vTriN; uniform float uTri;').replace('#include <map_fragment>',
+      'vec3 tw = abs(vTriN); tw = pow(tw, vec3(4.0)); tw /= (tw.x + tw.y + tw.z);\nvec4 sampledDiffuseColor = texture2D(map, vTriP.zy * uTri) * tw.x + texture2D(map, vTriP.xz * uTri) * tw.y + texture2D(map, vTriP.xy * uTri) * tw.z;\ndiffuseColor *= sampledDiffuseColor;');
+  };
+  m.customProgramCacheKey = () => 'tri-' + kind;
+  return m;
+}
+const TEXKIND = { 0xb9bcbd: 'concrete', 0xeceae4: 'block', 0x3f7f4f: 'block', 0x1f4d2f: 'block', 0xc49a6c: 'kraft', 0xb9905f: 'kraft', 0xc8a878: 'kraft', 0xa77b4f: 'kraft',
+  0xb48a58: 'wood', 0x8d6e4f: 'wood', 0x2e7d43: 'paint', 0xf07c00: 'paint', 0x1f7a8c: 'paint', 0x2a6fd6: 'paint', 0xc8b48a: 'paint', 0xd9d6cf: 'tile', 0xe4e2dc: 'paint', 0xcfd3d6: 'concrete', 0xd8d6d0: 'terrazzo', 0x9a8f80: 'wood' };
 const MATS = {};
-function M(color, o = {}) { const k = color + JSON.stringify(o); return MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial({ color, roughness: .8, metalness: 0, ...o })); }
+function M(color, o = {}) { const k = color + JSON.stringify(o); if (MATS[k]) return MATS[k]; const kind = TEXKIND[color]; return MATS[k] = kind && !o.transparent ? triMat(color, kind, o) : new THREE.MeshStandardMaterial({ color, roughness: .8, metalness: 0, ...o }); }
 const GEO = new THREE.BoxGeometry(1, 1, 1);
 const HIDDEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 let ROOT = null;   /* when set, helpers add to this group instead of the scene */
@@ -142,7 +186,7 @@ function bake(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map();
   for (const m of root.children) {
-    if (!m.isMesh || m.geometry !== GEO || m.children.length || m.userData.iidOwner || !m.visible || m.material.transparent || m.material === HIDDEN) continue;
+    if (!m.isMesh || m.geometry !== GEO || m.children.length || m.userData.iidOwner || m.userData.noBake || !m.visible || m.material.transparent || m.material === HIDDEN) continue;
     if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m);
   }
   for (const [mat, list] of by) {
@@ -172,6 +216,7 @@ const ICONS = {
 };
 function drawIcon(g, name, x, y, size, color = '#000') { if (!ICONS[name]) return; g.save(); g.translate(x, y); g.scale(size / 24, size / 24); g.strokeStyle = color; g.lineWidth = 2.2; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICONS[name])); g.restore(); }
 function iconEl(name, px = 18, color = '#000') { const c = document.createElement('canvas'); c.width = c.height = px * 2; c.style.width = c.style.height = px + 'px'; drawIcon(c.getContext('2d'), name, 0, 0, px * 2, color); return c; }
+const STAINLESS = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: .3, metalness: .75 });   /* brushed steel: reflects the room light */
 function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function drawBars(g, code, x, y, w, h) {
   let r = hash(code); g.fillStyle = '#000'; let px = x;
@@ -225,6 +270,7 @@ function solid(minX, maxX, minZ, maxZ, who = 'all') { SOLIDS.push({ minX, maxX, 
 function hitsSolid(x, z, r, who) {
   for (const s of SOLIDS) {
     if (s.who !== 'all' && s.who !== who) continue;
+    if (s.when && !s.when()) continue;
     const cx = Math.max(s.minX, Math.min(x, s.maxX)), cz = Math.max(s.minZ, Math.min(z, s.maxZ));
     if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
   }
@@ -455,7 +501,7 @@ function makePallet(withLoad = 0, opt = {}) {
   return g;
 }
 function carton(w, h, d, color = C.cardboard, text) {
-  const g = new THREE.Group(); box(w, h, d, M(color), 0, 0, 0, g);
+  const g = new THREE.Group(); box(w, h, d, M(color), 0, 0, 0, g); box(Math.min(.07, w * .25), .003, d + .004, M(0xd8b47a, { roughness: .35 }), 0, h, 0, g);   /* packing tape down the top seam */
   if (text) { const l = label(text, Math.min(w * .8, .3), Math.min(h * .6, .14), { fs: 60 }); l.position.set(0, h / 2, d / 2 + .002); g.add(l); }
   return g;
 }
@@ -582,8 +628,10 @@ for (const [x, col, code, red] of [[-1.2, C.blue, 'T-20006'], [-.5, C.blue, 'T-2
   mc.position.set(-2.2, 1.05, -9.7); mc.rotation.x = -.6; scene.add(mc); movable(mc); d.group = mc; }
 
 /* ---------- pack stations ---------- */
+const PKR0 = scene.children.length;
 function packBench(x, z, name) {
-  box(2.4, .9, .8, M(0x8d6e4f), x, 0, z); solid(x - 1.2, x + 1.2, z - .4, z + .4);
+  for (const [a, b] of [[-1.15, -.35], [1.15, -.35], [-1.15, .35], [1.15, .35]]) box(.05, .86, .05, M(0xc8b48a), x + a, 0, z + b);
+  box(2.4, .04, .8, STAINLESS, x, .86, z); box(2.3, .03, .7, M(0xc8b48a), x, .18, z); box(2.3, .06, .04, M(0xc8b48a), x, .78, z + .36); solid(x - 1.2, x + 1.2, z - .4, z + .4);
   place(label(name, .5, .25, { bg: '#FDDB33' }), x, 2.3, z - .45); box(.06, 2.2, .06, M(C.gray), x, 0, z - .45);
 }
 packBench(1.3, 5.4, 'PK03'); packBench(5.3, 5.4, 'PK04');
@@ -625,6 +673,8 @@ const PK = {};
   const printer = new THREE.Group(); box(.32, .2, .3, M(0x2b2b2b), 0, 0, 0, printer); printer.position.set(bx + .85, top, bz - .2); scene.add(printer); reg(printer, 'pk_printer', 'Label and packing-list printer');
   const plist = new THREE.Group(); box(.21, .005, .28, M(0xffffff), 0, 0, 0, plist); plist.position.set(bx + .85, top + .21, bz - .2); scene.add(plist); plist.visible = false; reg(plist, 'pk_plist', 'Packing list'); PK.plist = plist; movable(plist);
 }
+const roomKeep = from => { for (const c of scene.children.slice(from)) { const b = new THREE.Box3().setFromObject(c); if (!b.isEmpty() && b.getCenter(new THREE.Vector3()).x > 2.9) c.userData.roomKeep = c.userData.noBake = true; } };   /* PK04 and its conveyor go to the training room too */
+roomKeep(PKR0);
 function setScale(txt, color = '#5fe35f') { PK.scaleDisp.redraw((g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = color; g.font = 'bold 64px Consolas, monospace'; g.textAlign = 'center'; g.fillText(txt, w / 2, 70); }); }
 function setMonitor(title, lines) { devSet('pack', { head: title, lines, pad: false }); }
 
@@ -916,10 +966,11 @@ function good(msg) { beep(1400, .06); beep(1800, .06); buzz(.4, 40); if (msg) to
 
 const MODS = {};
 function startModule(id, mode = 'practice') {
+  if (SETTING.cur === 'room' && !ROOM_MODS.includes(id)) setSetting('warehouse');   /* the controls check and the floor modules happen on the warehouse floor */
   if (!fullName(trainee()) && !TESTING && !renderer.xr.isPresenting && !MODS[id].practice) return askName(() => startModule(id, mode));
   S.mode = MODS[id].practice ? 'practice' : mode; lastTitle = '';   /* reports need a full name */
   const m = MODS[id]; S.mod = m; S.lastMod = id; S.i = 0; S.k = 0; S.t0 = now(); S.stepT = []; S.stepAt = now(); S.mistakes = []; S.viol = []; S.held = null; S.sub = null; S.inspected = {}; S.found = {}; S.phase = 'run';
-  clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id);
+  clearToast(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene(id); LIFT.flagged = {}; LIFT.good = 0; LIFT.crouch = false;
   m.setup && m.setup();
   placePlayer(m.start.x, m.start.z, m.start.yaw);
   enterStep();
@@ -945,7 +996,7 @@ function showStep() {
   else if (st.type === 'inspect') btns = [];
   else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
-  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: renderer.xr.isPresenting ? 'Hold the scanner, point it at the barcode and pull the trigger.' : 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? (renderer.xr.isPresenting ? 'Keep holding it. Take it to where it goes (yellow arrow) and let go there.' : 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse()) : renderer.xr.isPresenting ? 'Walk up and grab it (grip, or pinch with your hand), then carry it to where it goes (yellow arrow).' : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '', place: renderer.xr.isPresenting ? 'How: reach out and grab a case: squeeze the grip (or pinch with a tracked hand). Over 35 lb: both hands. Lower it all the way, then let go.' : TOUCH.on ? 'How: tap a case to lift it, then tap where it goes.' : 'How: click a case to lift it, aim where it goes (R turns it), click to set it down.',
+  const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: renderer.xr.isPresenting ? 'Hold the scanner, point it at the barcode and pull the trigger.' : 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? (renderer.xr.isPresenting ? 'Keep holding it. Take it to where it goes (yellow arrow) and let go there.' : 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse()) : renderer.xr.isPresenting ? 'Walk up and grab it (grip, or pinch with your hand), then carry it to where it goes (yellow arrow).' : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '', place: renderer.xr.isPresenting ? 'How: squat down to a low case (bend your knees, back straight), grab it with the grip or a pinch, hold it close and stand with your legs. Over 35 lb: both hands. Squat again to set it down low, lower it all the way, then let go.' : TOUCH.on ? 'How: tap a case to lift it, then tap where it goes.' : 'How: press C to crouch for low cases, click a case to lift it, aim where it goes (R turns it), click to set it down (crouch again if it goes low).',
     inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${INSP.length}. Still to check: ${INSP.filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
   setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: stxt(st) + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
   mirrorDev();
@@ -1027,7 +1078,7 @@ function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); re
    Built at the end of every module, saved with the record (Records > Report), printable, short version on the VR board.
    ============================================================ */
 const AREA = { rf: 'Device and EWM entry', keys: 'Device and EWM entry', scan: 'Scanning', choice: 'Knowing the standard work', info: 'Knowing the standard work',
-  interact: 'Hands-on handling', carry: 'Hands-on handling', place: 'Box placement', order: 'Hands-on handling', drive: 'Driving the truck', inspect: 'Pre-shift inspection', hunt: 'Spotting waste' };
+  interact: 'Hands-on handling', carry: 'Hands-on handling', place: 'Box placement', lift: 'Lifting technique', order: 'Hands-on handling', drive: 'Driving the truck', inspect: 'Pre-shift inspection', hunt: 'Spotting waste' };
 function stepFix(st) {   /* the right way, in words, for a step */
   if (!st) return '';
   if (st.type === 'choice') { const c = Array.isArray(st.correct) ? st.correct[0] : st.correct; return 'Right answer: ' + st.opts[c] + '.'; }
@@ -1126,7 +1177,7 @@ function resultsPanel(r) {
 }
 function finish() {
   if (S.mod.practice) { const secs = Math.round(now() - S.t0); S.phase = 'done'; LS.setItem(LS_CALIB, '1'); unequip(); CAL.button.visible = false;
-    setPanel({ title: 'Controls check complete', sub: mmss(secs), text: 'You used every control you need: looking, moving, turning, pointing, touching, carrying, scanning and keys.\n\nNext: pick a module. Start in practice; do the check-off when you are ready.', btns: [{ icon: 'ok', label: 'Go to the modules', hot: true, fn: menu }, { icon: 'again', label: 'Do the check again', fn: () => startModule('calib') }] }); placePanelVR('soft'); return; }
+    setPanel({ title: 'Controls check complete', sub: mmss(secs), text: 'You used every control you need: looking, moving, turning, pointing, touching, carrying, scanning and keys.\n\nNext: pick a module. Start in practice; do the check-off when you are ready.', btns: [{ icon: 'ok', label: 'Pick where to train', hot: true, fn: () => pickSetting() }, { icon: 'again', label: 'Do the check again', fn: () => startModule('calib') }] }); placePanelVR('soft'); return; }
   const r = buildReport(), m = S.mod;
   const rec = { mode: r.mode, name: r.name, module: m.name, date: r.date, secs: r.secs, mistakes: r.mistakes, safety: r.safety, score: r.score, pass: r.pass, notes: [...S.viol, ...S.mistakes].map(x => `#${x.step} ${x.msg}`).join(' | '),
     improve: r.improve.map(e => (e.step ? '#' + e.step + ' ' : '') + e.title).join('; '), strengths: r.strengths.join('; '), report: r };
@@ -1164,7 +1215,11 @@ function menu() {
     { icon: 'guide', label: 'Guide arrows: ' + (S.guide ? 'on' : 'off'), fn: () => { S.guide = !S.guide; LS.setItem(LS_GUIDE, S.guide ? '1' : '0'); menu(); } },
     { icon: 'person', label: 'Busy floor (people, trucks, sound): ' + (AMB.on ? 'on' : 'off'), fn: () => { setBusy(!AMB.on); menu(); } },
     { icon: 'tour', label: 'Show the tour', fn: () => tour(0) }] });
-  placePanelVR('soft');
+  /* the setting: in the training room only its modules show; both settings can switch */
+  if (SETTING.cur === 'room') P.btns = P.btns.filter(b => /Pack: parcel|AR: pack|Controls check|Guide arrows|Show the tour/.test(b.label));
+  P.btns.unshift({ icon: SETTING.cur === 'room' ? 'box' : 'forklift', label: 'Setting: ' + (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + ' (change)', fn: () => pickSetting() });
+  P.sub = (SETTING.cur === 'room' ? 'Training room' : 'Warehouse') + (fullName(trainee()) ? ' · Trainee: ' + trainee() : '');
+  setPanel(P); placePanelVR('soft');
 }
 /* welcome tour: opens at every start until "Don't show this at start" is ticked */
 const LS_TOUR = 'arden.trainer.tourOff';
@@ -1252,9 +1307,53 @@ function physResetBoxes() { if (!PHYS.st) return; const st = PHYS.st; for (const
 const itemOf = o => PHYS.items.find(it => it.o === o);
 const bodyPose = it => { const t = it.body.translation(), r = it.body.rotation(); return { p: v3(t.x, t.y, t.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w) }; };
 function syncItem(it) { const { p, q } = bodyPose(it); it.o.quaternion.copy(q); it.o.position.copy(p).sub(v3(0, it.h / 2, 0).applyQuaternion(q)); }
-function setKinematic(it, on) {
-  const R = PHYS.R; it.body.setBodyType(on ? R.RigidBodyType.KinematicPositionBased : R.RigidBodyType.Dynamic, true);
-  if (!on) it.body.wakeUp();
+function setKinematic(it, on) {   /* held cases stay real bodies: no gravity while held, driven toward the hands, so they still collide, lag with weight and catch on things */
+  it.body.setGravityScale(on ? 0 : 1, true); it.body.setAngularDamping(on ? 3 : .4); it.body.wakeUp(); it.snag = 0;
+  if (!on) { it.body.setLinvel(it.body.linvel(), true); }
+}
+const vMax = lb => lb <= 10 ? 4 : lb <= 25 ? 3 : lb <= 40 ? 2.2 : 1.6;   /* heavier cases follow your hands more slowly */
+function driveTo(it, p, q, dt) {
+  const cur = bodyPose(it), h = Math.max(dt, 1 / 60), v = p.clone().sub(cur.p).multiplyScalar(.85 / h), m = vMax(it.o.userData.lb);
+  if (v.length() > m) v.setLength(m);
+  it.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
+  const dq = q.clone().multiply(cur.q.clone().invert()); if (dq.w < 0) { dq.x = -dq.x; dq.y = -dq.y; dq.z = -dq.z; dq.w = -dq.w; }
+  const ang = 2 * Math.acos(Math.min(1, dq.w)), s2 = Math.sqrt(Math.max(1e-9, 1 - dq.w * dq.w)), w = v3(dq.x / s2, dq.y / s2, dq.z / s2).multiplyScalar(Math.min(10, ang * .8 / h));
+  it.body.setAngvel(ang > 1e-4 ? { x: w.x, y: w.y, z: w.z } : { x: 0, y: 0, z: 0 }, true);
+  it.snag = cur.p.distanceTo(p) > .45 ? (it.snag || 0) + dt : 0;   /* the hands are far from the case: it is caught on something */
+}
+/* ---------- lifting technique (Andrew): bend at the knees, back straight, keep it close, nothing heavy above the shoulders.
+   In the headset: your standing head height is learned as you work; your feet are estimated from where your head is while you
+   stand. A good low lift (or set-down) drops your head at least 0.38 m without it moving more than 0.45 m forward of your feet
+   (that is a squat; bending at the waist moves the head forward). On PC, C crouches. Seated users and phones are not checked. ---------- */
+const LIFT = { stand: 0, base: null, crouch: false, flagged: {}, good: 0, farT: 0 };
+const headLocal = () => rig.worldToLocal(camera.getWorldPosition(v3()));
+function updateLift(dt) {
+  if (!renderer.xr.isPresenting) return;
+  const h = headLocal(); LIFT.stand = Math.max(LIFT.stand - dt * .001, h.y);
+  if (h.y > LIFT.stand - .12) { if (!LIFT.base) LIFT.base = h.clone(); else LIFT.base.lerp(h, Math.min(1, dt * 2)); }
+}
+function liftMistake(key, msg) {
+  const st = cur(); if (!st || S.phase !== 'run' || LIFT.flagged[S.i + key]) return; LIFT.flagged[S.i + key] = 1;
+  S.mistakes.push({ step: S.i + 1, title: st.title, msg, area: 'Lifting technique', fix: 'Do it: feet apart, bend your knees, back straight, hold it close, lift with your legs; no twisting, nothing heavy above your shoulders.', why: 'Most warehouse injuries are backs from bad lifts. Your legs do the work.' });
+  beep(160, .25, 'sawtooth', .07); buzz(.9, 160); toast(msg, 'bad', 4);
+}
+function caseBottom(it) { const { p, q } = bodyPose(it), [w, h, d] = it.o.userData.dims; return p.y + Math.min(...[-1, 1].flatMap(a => [-1, 1].flatMap(b => [-1, 1].map(c => v3(a * w / 2, b * h / 2, c * d / 2).applyQuaternion(q).y)))); }
+function liftCheck(it, kind, bottom = caseBottom(it)) {
+  if (TOUCH.on || COMFORT.seatY > 0 || AR.on) return;
+  const name = it.o.userData.name, lb = it.o.userData.lb, xr = renderer.xr.isPresenting, stand = xr ? (LIFT.stand || 1.65) : EYE;
+  if (bottom > stand - .3 && lb > 20) return liftMistake('over' + it.id, `The ${name} went above your shoulders. Nothing heavy above shoulder height: keep it between knees and shoulders.`);
+  if (bottom > .55) return;
+  let ok;
+  if (xr) { const h = headLocal(), drop = stand - h.y, fwd = LIFT.base ? Math.hypot(h.x - LIFT.base.x, h.z - LIFT.base.z) : 0; ok = drop >= .38 && fwd <= .45; }
+  else ok = LIFT.crouch;
+  if (!ok) liftMistake(kind + it.id, kind === 'lift' ? `You lifted the ${name} from low with a bent back. Bend your knees, back straight, hold it close, lift with your legs.${xr ? '' : ' (PC: C crouches.)'}` : `You set the ${name} down low without bending your knees. Squat to set it down, back straight.${xr ? '' : ' (PC: C crouches.)'}`);
+  else if (!LIFT.good++) good('Good ' + (kind === 'lift' ? 'lift' : 'set-down') + ': knees bent, back straight.');
+}
+function carryCheck(it, dt) {   /* heavy cases held out at arm's length */
+  if (!renderer.xr.isPresenting || it.o.userData.lb <= 20 || COMFORT.seatY > 0) return;
+  const h = camera.getWorldPosition(v3()), c = bodyPose(it).p;
+  LIFT.farT = Math.hypot(c.x - h.x, c.z - h.z) > .65 ? LIFT.farT + dt : 0;
+  if (LIFT.farT > 1.2) liftMistake('far' + it.id, `Keep the ${it.o.userData.name} close to your body. Held out, it weighs on your back many times over.`);
 }
 /* the gap under a case to the surface below, from the physics world */
 function dropHeight(it) {
@@ -1321,7 +1420,8 @@ function physHands(dt) {
     if (hs.length === 2) M = twoHandFrame(PHYS.hands[hs[0]].e.at, PHYS.hands[hs[1]].e.at);
     else M = handMat(PHYS.hands[hs[0]].e);
     const T = M.multiply(it.held.rel), p = v3(), q = new THREE.Quaternion(); T.decompose(p, q, v3());
-    it.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); it.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+    driveTo(it, p, q, dt); carryCheck(it, dt);
+    if (it.snag > .6) { toast(`The ${it.o.userData.name} is caught. Lift it clear first.`, 'info', 2); for (const G of PHYS.hands) if (G.it === it) G.it = null; physRegrip(it, v3()); }
   }
 }
 function handVel(G) {   /* average hand velocity over the last 0.15 s; .peak = the fastest moment in it (a flick before letting go) */
@@ -1334,12 +1434,13 @@ function physRegrip(it, relVel) {
   const hs = [0, 1].filter(i => PHYS.hands[i].it === it);
   const heavy = it.o.userData.lb > HEAVY_LB;
   if (!hs.length || (heavy && hs.length < 2)) {
-    if (it.held) { it.held = null; setKinematic(it, false); const v = relVel || Object.assign(v3(), { peak: 0 }); it.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true); onRelease(it, v); }
+    if (it.held) { it.held = null; setKinematic(it, false); const v = relVel || Object.assign(v3(), { peak: 0 }); it.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true); liftCheck(it, 'set'); onRelease(it, v); }
     if (heavy && hs.length === 1 && !it.hint) { it.hint = 1; toast(`${it.o.userData.lb} lb: grip it with both hands to lift (the team lift).`, 'info', 2.6); }
     return;
   }
   const M = hs.length === 2 ? twoHandFrame(PHYS.hands[hs[0]].e.at, PHYS.hands[hs[1]].e.at) : handMat(PHYS.hands[hs[0]].e);
-  it.held = { hands: hs, rel: M.invert().multiply(boxMat(it)) }; setKinematic(it, true); buzz(.3, 30);
+  const fresh = !it.held; it.held = { hands: hs, rel: M.invert().multiply(boxMat(it)) }; setKinematic(it, true); buzz(.3, 30);
+  if (fresh) liftCheck(it, 'lift');
 }
 function physReleaseAll(quiet) { for (const G of PHYS.hands) G.it = null; for (const it of PHYS.items) if (it.held) { it.held = null; setKinematic(it, false); } if (PHYS.pc) { setKinematic(PHYS.pc.it, false); PHYS.pc = null; } }
 /* ---------- PC and phone: click to lift, aim, click to set down ---------- */
@@ -1365,19 +1466,21 @@ function physClick(src, h) {
     const it = PHYS.pc.it, a = physAim(src);
     if (!a.onSurface) { toast('Aim at the pallet or the floor where it goes, then click.', 'info', 1.6); return true; }
     it.body.setTranslation({ x: a.p.x, y: a.p.y, z: a.p.z }, true); it.body.setRotation({ x: a.q.x, y: a.q.y, z: a.q.z, w: a.q.w }, true);
-    PHYS.pc = null; setKinematic(it, false); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); syncItem(it); onRelease(it, v3()); beep(500, .05); return true;
+    PHYS.pc = null; setKinematic(it, false); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); syncItem(it); liftCheck(it, 'set', caseBottom(it)); onRelease(it, v3()); beep(500, .05); return true;
   }
   const o = h && h.iid && OBJ[h.iid], it = o && itemOf(o);
   if (!it) return false;
   if (h.dist > 2.6) { toast('Walk up to it first.', 'info', 1.4); return true; }
   teamLiftAsk(it, () => {
     const { q } = bodyPose(it), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
-    PHYS.pc = { it, turn: Math.round((e.y - yaw) / (Math.PI / 2)) * Math.PI / 2, tip: Math.abs(e.x) > .8 }; setKinematic(it, true); beep(700, .04);
-    if (!PHYS.pcHint) { PHYS.pcHint = 1; toast(TOUCH.on ? 'Tap where it goes to set it down.' : 'Aim where it goes and click. R turns it.', 'info', 3.2); }
+    liftCheck(it, 'lift'); PHYS.pc = { it, turn: Math.round((e.y - yaw) / (Math.PI / 2)) * Math.PI / 2, tip: Math.abs(e.x) > .8 }; setKinematic(it, true); beep(700, .04);
+    if (!PHYS.pcHint) { PHYS.pcHint = 1; toast(TOUCH.on ? 'Tap where it goes to set it down.' : 'Aim where it goes and click. R turns it. C crouches: bend your knees for anything low.', 'info', 3.2); }
   });
   return true;
 }
-function physKey(code) { if (!PHYS.pc || code !== 'KeyR') return false; PHYS.pc.turn += Math.PI / 2; return true; }
+function physKey(code) {
+  if (code === 'KeyC' && !F.onboard && !renderer.xr.isPresenting) { LIFT.crouch = !LIFT.crouch; toast(LIFT.crouch ? 'Crouching: knees bent.' : 'Standing.', 'info', 1); return true; }
+  if (!PHYS.pc || code !== 'KeyR') return false; PHYS.pc.turn += Math.PI / 2; return true; }
 /* ---------- each frame ---------- */
 function updatePhys(dt) {
   const st = cur(), want = S.phase === 'run' && st && st.type === 'place';
@@ -1387,8 +1490,13 @@ function updatePhys(dt) {
     else if (PHYS.failed && !st.fellBack) { st.fellBack = 1; toast('Physics did not load here; the boxes were placed for you.', 'info', 3); st.solve && st.solve(); }
     if (!PHYS.world) return;
   }
+  updateLift(dt);
   if (renderer.xr.isPresenting) physHands(dt);
-  if (PHYS.pc) { const a = physAim(TOUCH.on ? 'tap' : 'desk'), it = PHYS.pc.it, { p, q } = bodyPose(it), k = Math.min(1, dt * 14); p.lerp(a.p, k); q.slerp(a.q, k); it.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); it.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w }); }
+  if (PHYS.pc) {   /* carried at chest height until it is over its spot, then lowered onto it: a person lifts it over, not through, the stack */
+    const a = physAim(TOUCH.on ? 'tap' : 'desk'), it = PHYS.pc.it, c = bodyPose(it).p; if (!a.onSurface) a.p.y = Math.max(a.p.y, it.h / 2 + .02);
+    const t = a.p.clone().add(v3(0, a.onSurface ? .04 : 0, 0)), far = Math.hypot(t.x - c.x, t.z - c.z) > .3;
+    if (far) { t.y = Math.max(t.y, 1.05 + it.h / 2); if (c.y < t.y - .15) { t.x = c.x; t.z = c.z; } }   /* up first, then across */
+    driveTo(it, t, a.q, dt); }
   PHYS.acc = Math.min(PHYS.acc + dt, 3 / 60);
   while (PHYS.acc >= 1 / 60) { PHYS.world.step(); PHYS.acc -= 1 / 60; }
   for (const it of PHYS.items) {
@@ -1661,7 +1769,7 @@ MODS.ship = {
 MODS.palletbuild = {
   id: 'palletbuild', name: 'Build a pallet: box placement', start: { x: -2.6, z: 8.3, yaw: 0 }, target: 'A square, stable pallet, built right the first time.',
   steps: [
-    info('Build a mixed pallet', 'Seven cases for one truck order, 6 lb to 52 lb, are staged next to the PK10 pallet. Build them onto the pallet by hand.\n\nThe rules: heavy on the bottom, light on top. Labels out. This side up. Nothing hanging off the edge. No higher than 50 in. Over 35 lb is a team lift. Set cases down, never drop or throw them.', 'Placement decides whether the pallet arrives in one piece, and whether the dock can read it without unwrapping.'),
+    info('Build a mixed pallet', 'Seven cases for one truck order, 6 lb to 52 lb, are staged next to the PK10 pallet. Build them onto the pallet by hand.\n\nThe rules: heavy on the bottom, light on top. Labels out. This side up. Nothing hanging off the edge. No higher than 50 in. Over 35 lb is a team lift. Set cases down, never drop or throw them.\n\nLift right: feet apart, bend your knees (squat), back straight, hold the case close, lift with your legs, turn with your feet not your back, nothing heavy above your shoulders. Set it down the same way.', 'Placement decides whether the pallet arrives in one piece, and whether the dock can read it without unwrapping.'),
     { type: 'place', title: 'Build the pallet', text: 'Build all seven cases onto the pallet, then press "Check the pallet". Tip: big and heavy cases make the bottom layer, corners first, labels facing out.', items: PB.ids, pallet: 'tk_pallet', rules: { maxH: 1.27 }, statics: () => [OBJ.tk_wrap, OBJ.tk_printer, TK.totes],
       why: 'Heavy on the bottom keeps it stable; labels out lets the dock read it; nothing hanging off stops crushed corners in the trailer.',
       fixText: 'Do it: 52, 40, 30 and 22 lb make the bottom layer (back row turned so their labels face the back), then 15 on the 52, 10 on the 40, 6 on the 30.',
@@ -1868,7 +1976,7 @@ MODS.calib = {
     act('5. Touch a button', how('Reach out and press the yellow button with your fingertip.', 'Click the yellow button in front of you.', 'Tap the yellow button in front of you.'), 'cal_button', 'Up close you press buttons and keys by touch.', {
       enter() { const c = camera.getWorldPosition(new THREE.Vector3()), f = camera.getWorldDirection(new THREE.Vector3()); f.y = 0; f.normalize(); CAL.button.position.copy(c).addScaledVector(f, renderer.xr.isPresenting ? .45 : 1.0); CAL.button.position.y = c.y - .3; CAL.button.lookAt(c.x, CAL.button.position.y, c.z); CAL.button.visible = true; },
       onHit() { CAL.button.visible = false; } }),
-    { type: 'place', auto: true, title: '6. Pick up and put down', text: how('Walk to the box. Reach out and grab it: squeeze the grip (or pinch with your hand). Carry it to the pallet, lower it onto the deck, then let go.', 'Click the box to lift it. Aim at the pallet and click to set it down. R turns it.', 'Tap the box to lift it, then tap the pallet.'), items: ['cal_box'], pallet: 'cal_pallet', rules: { upright: false, overhang: false, labels: false, heavy: false },
+    { type: 'place', auto: true, title: '6. Pick up and put down', text: how('Walk to the box. Reach out and grab it: squeeze the grip (or pinch with your hand). Carry it close to your body to the pallet. The pallet is low: squat (bend your knees, back straight), lower it onto the deck, then let go.', 'Click the box to lift it. The pallet is low: press C to crouch, aim at the pallet and click to set it down. R turns it.', 'Tap the box to lift it, then tap the pallet.'), items: ['cal_box'], pallet: 'cal_pallet', rules: { upright: false, overhang: false, labels: false, heavy: false },
       statics: () => [[14.85, 15.75, 0, .8, 11.45, 12.05]], why: 'Cases are real weight: set them down, never drop or throw them.', fixText: 'Do it: lift the box, lower it onto the pallet deck, let go.', target: 'cal_box',
       solve() { placeLayout(this, { cal_box: [0, 0, 0] }); } },
     act('7. Take the scanner', how('Walk to the table and grab the scanner with your right hand (grip, or pinch). Then point it and pull the trigger to scan.', 'Click the scanner on the table. It goes in your hand.', 'Tap the scanner on the table.'), 'cal_gun', 'With a scanner in hand, the red beam shows where it points.', { grab: true, onHit() { OBJ.cal_gun.visible = false; equip('gun'); } }),
@@ -2130,7 +2238,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
    ============================================================ */
 let yaw = 0, pitch = 0;
 function placePlayer(x, z, ry) { if (AR.on) { x = 0; z = 0; ry = 0; }   /* in AR the real room is the world, so the rig never moves */
-  rig.position.set(x, AR.on ? 0 : COMFORT.seatY, z); yaw = ry; rig.rotation.y = ry; pitch = 0; camera.rotation.set(0, 0, 0); if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0); }
+  rig.position.set(x, AR.on ? 0 : COMFORT.seatY, z); yaw = ry; rig.rotation.y = ry; pitch = 0; camera.rotation.set(0, 0, 0); if (!renderer.xr.isPresenting) camera.position.set(0, LIFT.crouch ? .95 : EYE, 0); }
 const headYaw = () => renderer.xr.isPresenting ? new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y : 0;
 const rotXZ = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 /* put the rig so the head (wherever it is in the play space) sits over world x,z */
@@ -2724,7 +2832,9 @@ function updatePoke() {
     }
   });
 }
-renderer.xr.addEventListener('sessionstart', () => { camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); hudVis(true); clearSpot(); $('#help').style.display = 'none'; $('#vrBtn').lastChild.textContent = AR.on ? 'Exit AR' : 'Exit VR'; if (S.phase === 'tour') tour(S.tourI); mirrorDev(); setTimeout(() => placePanelVR(true), 300); });
+renderer.xr.addEventListener('sessionstart', () => { camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); hudVis(true); clearSpot(); $('#help').style.display = 'none'; $('#vrBtn').lastChild.textContent = AR.on ? 'Exit AR' : 'Exit VR'; if (S.phase === 'tour') tour(S.tourI); mirrorDev(); setTimeout(() => placePanelVR(true), 300);
+  if (!AR.on && S.phase === 'run' && S.mod && S.mod.id === 'calib' && S.i <= 2) setTimeout(() => startModule('calib'), 350);   /* login started the controls check on the page: start it over in the headset, with the standing / seated question */
+});
 renderer.xr.addEventListener('sessionend', () => { panel.visible = false; wrist.visible = false; ringClose(); xrhands.hide(); hudVis(false); $('#help').style.display = ''; $('#vrBtn').lastChild.textContent = 'Enter VR'; if (S.phase === 'tour') tour(S.tourI); camera.position.set(0, F.onboard ? 1.0 : EYE, 0); camera.rotation.set(0, 0, 0); if (F.seat) F.seat = { x: 0, z: 0, yaw: 0 }; S.rideOff = 0; mirrorDev(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { $('#vrBtn').hidden = !ok; }).catch(() => { });
 const HEADSET_UA = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
@@ -2735,6 +2845,122 @@ $('#vrBtn').onclick = async () => {
   const cur = renderer.xr.getSession(); if (cur) return cur.end();
   try { renderer.xr.setSession(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] })); } catch (e) { toast('Could not start VR: ' + e.message, 'bad', 4); }
 };
+
+
+/* ============================================================
+   SETTINGS: the WAREHOUSE (the full Arden floor) or the TRAINING ROOM (Andrew: in development; the pack station is about where
+   it will be, the rest may be open floor). The room shows only the pack and truck pack stations inside a room with walls, a
+   drop ceiling and an open floor; everything else in the warehouse is hidden. Users pick the setting after the controls check.
+   ============================================================ */
+/* The training room, from Andrew's sketch and the Walkthru2 photos (2026-11-30). Facing the pack station (north here):
+   - back wall (painted block): the pack station (PK04's bench and kit, here with the room's olive steel frame, an upright with a
+     top bar, the monitor and keyboard on an arm at the left, the laser and label printers on a shelf at the right, a brown panel
+     behind), an electrical panel and an orange step ladder to its left, a white wall cabinet to its right;
+   - left (west) wall, toward the exit: grey double furnace doors (shut), brooms and a wet floor sign, the conference room's open
+     doorway, its black door with a small window (open), then the closet: an open doorway into a storage room;
+   - the exit in the far left corner: a single glass door in a grey frame with a full glass sidelight and an EXIT sign, out to the
+     landing over the warehouse;
+   - right (east) wall: wire shelving and two rolling whiteboards near the pack station, a bank of cubicle kiosks (grey
+     partitions, white counters, tan chairs), then the desk with two monitors and the lateral file cabinets by the far wall;
+   - the middle: a boat-shaped table with eight tan stack chairs. Speckled vinyl floor, 2x2 drop ceiling, LED panels. */
+const ROOM_RECT = [1.14, 10.4, 3.65, 15.05];
+const SETTING = { cur: null, room: new THREE.Group(), hidden: [] };
+SETTING.room.visible = false; scene.add(SETTING.room);
+{
+  const g = SETTING.room, H = 2.75, dry = M(0xeef0f0, { roughness: .9 }), cmu = M(0xeceae4), baseM = M(0x4a5058), frameM = M(0x8a9097, { roughness: .45 }), stl = M(0xbfc5c9, { metalness: .8, roughness: .3 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbfd3dc, transparent: true, opacity: .22, roughness: .02, metalness: .1 });
+  const onRoom = () => SETTING.cur === 'room';
+  const sol = (a, b, c, d) => SOLIDS.push({ minX: a, maxX: b, minZ: c, maxZ: d, who: 'all', when: onRoom });
+  const wall = (x0, z0, x1, z1, mat = dry) => { const w = Math.abs(x1 - x0) || .12, d = Math.abs(z1 - z0) || .12, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; box(w, H, d, mat, cx, 0, cz, g); box(w + .02, .1, d + .02, baseM, cx, 0, cz, g); sol(cx - w / 2 - .06, cx + w / 2 + .06, cz - d / 2 - .06, cz + d / 2 + .06); };
+  const frame = (x, z, ry, w) => { const f = new THREE.Group(); box(.07, 2.15, .16, frameM, -w / 2 - .035, 0, 0, f); box(.07, 2.15, .16, frameM, w / 2 + .035, 0, 0, f); box(w + .14, .07, .16, frameM, 0, 2.12, 0, f); f.position.set(x, 0, z); f.rotation.y = ry; g.add(f); return f; };
+  const leaf = (x, z, ry, w, mat, opt = {}) => { const d = new THREE.Group(); box(w, 2.08, .045, mat, 0, 0, 0, d); if (opt.window) box(.22, .32, .05, M(0x2b2b2b), 0, 1.45, 0, d); box(.12, .02, .03, stl, w / 2 - .12, 1.0, .05, d); box(.12, .02, .03, stl, w / 2 - .12, 1.0, -.05, d); d.position.set(x, 0, z); d.rotation.y = ry; g.add(d); return d; };
+  const cx0 = (ROOM_RECT[0] + ROOM_RECT[1]) / 2, cz0 = (ROOM_RECT[2] + ROOM_RECT[3]) / 2;
+  /* floor, ceiling, lights, sprinklers */
+  box(12.5, .02, 14, M(0xd8d6d0, { roughness: .28 }), cx0 - 1.5, -.015, cz0 + .4, g);
+  box(3.1, .025, 4.2, M(0x9a8f80, { roughness: .55 }), 1.09, -.012, 10.05, g);
+  box(12.5, .02, 14, M(0xd9d6cf), cx0 - 1.5, H, cz0 + .4, g);
+  const lm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let x = 2.4; x < 10; x += 2.4) for (let z = 5; z < 14.6; z += 2.4) box(.6, .02, 1.2, lm, x, H - .02, z, g);
+  for (let x = 2.3; x < 10.4; x += 1.2) for (let z = 4.2; z < 15; z += 1.8) box(.05, .03, .05, M(0xcfcfcf), x, H - .03, z, g);
+  /* walls */
+  wall(1.14, 3.65, 10.4, 3.65, cmu); wall(10.4, 3.65, 10.4, 15.05, cmu);
+  wall(5.74, 15.05, 10.4, 15.05); wall(5.74, 13.75, 5.74, 15.05); wall(5.14, 13.75, 5.74, 13.75); wall(2.44, 13.75, 2.84, 13.75);
+  wall(1.14, 3.65, 1.14, 7.95); wall(1.14, 7.95, 2.64, 7.95);
+  wall(2.64, 7.95, 2.64, 8.15); wall(2.64, 9.1, 2.64, 10.75); wall(2.64, 11.7, 2.64, 12.15); wall(-.46, 7.95, -.46, 12.15); wall(-.46, 12.15, 2.64, 12.15);
+  box(.02, H - .02, 4.1, M(0x1d1d1f, { roughness: .8 }), 2.57, 0, 10.05, g);                       /* the conference room's black wall, inside */
+  wall(2.44, 12.15, 2.44, 12.4); wall(2.44, 13.3, 2.44, 13.75); wall(.6, 12.15, .6, 13.75); wall(.6, 13.75, 2.44, 13.75);   /* closet with an open doorway */
+  /* doors */
+  frame(2.64, 8.62, Math.PI / 2, .9);                                                                 /* conference: open doorway */
+  frame(2.64, 11.22, Math.PI / 2, .9); leaf(3.07, 10.8, 0, .9, M(0x1b1b1d, { roughness: .45 }), { window: true });   /* conference: black door, open into the room */
+  frame(2.44, 12.85, Math.PI / 2, .85); leaf(2.86, 12.45, 0, .85, frameM);                            /* closet: open */
+  frame(1.14, 5.25, Math.PI / 2, 1.6); leaf(1.18, 4.85, Math.PI / 2, .78, M(0x8e939a, { roughness: .5 })); leaf(1.18, 5.65, Math.PI / 2, .78, M(0x8e939a, { roughness: .5 }));   /* furnace: grey double doors, shut */
+  { const l = label('FURNACE', .34, .1, { bg: '#fff', fg: '#111' }); l.position.set(1.22, 1.65, 5.25); l.rotation.y = Math.PI / 2; g.add(l); }
+  /* the exit: glass door in a grey frame, a full glass sidelight with blue tape at its edge, the EXIT sign; a landing outside */
+  frame(3.37, 13.75, 0, .9); { const d = new THREE.Group(); box(.9, 2.08, .045, frameM, 0, 0, 0, d); box(.62, 1.75, .05, glass, 0, .18, 0, d); box(.12, .02, .03, stl, .32, 1.0, -.05, d); d.position.set(3.37, 0, 13.75); g.add(d); }
+  box(1.2, 2.15, .05, frameM, 4.5, 0, 13.75, g); box(1.06, 2.0, .055, glass, 4.5, .07, 13.75, g); box(1.2, .04, .06, M(0x2a5fd6), 4.5, 2.1, 13.72, g); box(.04, 2.12, .06, M(0x2a5fd6), 5.08, 0, 13.72, g);
+  { const e = new THREE.Group(); box(.42, .2, .08, M(0xf4f4f4), 0, 0, 0, e); const l = label('EXIT', .36, .15, { bg: '#fff', fg: '#e8203a', border: false }); l.position.set(0, .1, .045); l.rotation.y = Math.PI; l.position.z = -.045; e.add(l); e.position.set(3.37, 2.25, 13.68); g.add(e); }
+  box(3.3, .02, 1.3, M(0x8c8f8f), 3.99, -.01, 14.4, g); for (const x of [2.5, 3.99, 5.5]) box(.06, 1.05, .06, M(C.yellow), x, 0, 15.0, g); box(3.1, .06, .06, M(C.yellow), 3.99, 1.0, 15.0, g); box(3.1, .9, .2, M(0xcfcfcf), 3.99, 0, 15.15, g);
+  /* back wall: electrical panel, ladder, wall cabinet */
+  box(.75, .95, .05, M(0xd4d6d8), 2.3, 1.05, 3.73, g); box(.45, .7, .02, M(0xc4c6c8), 2.3, 1.15, 3.76, g);
+  { const lad = new THREE.Group(); for (const a of [-.24, .24]) { const r = box(.06, 1.85, .03, M(0xe2571c), a, 0, 0, lad); r.rotation.x = -.22; } for (let k = 1; k < 6; k++) box(.48, .03, .08, M(0x9aa0a6), 0, k * .3, -.04 - k * .065, lad); lad.position.set(1.55, 0, 4.15); g.add(lad); sol(1.2, 1.9, 3.7, 4.4); }
+  box(.4, .75, .2, M(0xf6f6f6), 7.9, 1.05, 3.78, g);
+  /* the pack station's olive upright: posts, top bar, a brown panel, the monitor arm and the printer shelf */
+  { const ol = M(0x6f6a3c, { roughness: .55, metalness: .3 }), bx = 5.3, bz = 5.4;
+    for (const a of [-1.15, 0, 1.15]) box(.05, 1.25, .05, ol, bx + a, .9, bz - .38, g); box(2.4, .05, .3, ol, bx, 2.13, bz - .3, g);
+    box(1.4, .9, .02, M(0x6b4a2b, { roughness: .8 }), bx - .45, .9, bz - .42, g);
+    box(.5, .02, .3, ol, bx + .6, 1.42, bz - .27, g); box(.4, .26, .38, M(0xf2f2f2, { roughness: .4 }), bx + .7, 1.44, bz - .27, g); box(.18, .16, .25, M(0x1b1b1b), bx + .36, 1.44, bz - .27, g); box(.12, .08, .02, M(0x111111), bx + .7, 1.72, bz - .1, g);
+    box(.04, .4, .04, M(0x1b1b1b), bx - 1.15, 1.3, bz - .3, g); box(.45, .02, .18, M(0x2b2b2b), bx - 1.0, 1.2, bz - .1, g); }
+  /* west wall: brooms and a wet floor sign by the conference doorway */
+  for (const [x, z, c] of [[1.25, 7.0, C.yellow], [1.3, 7.15, 0x2e9d3a], [1.28, 7.35, 0x8b5a2b]]) { const b2 = box(.025, 1.45, .025, M(c), x, 0, z, g); b2.rotation.z = .12; } box(.3, .08, .06, M(C.yellow), 1.4, 0, 7.05, g);
+  { const ws = new THREE.Group(); for (const a of [-1, 1]) { const p2 = box(.28, .62, .02, M(0xf2c200), 0, 0, a * .05, ws); p2.rotation.x = a * .18; } ws.position.set(1.45, 0, 7.6); ws.rotation.y = Math.PI / 2; g.add(ws); }
+  /* conference room inside: wall TV, credenza, black and wood table, black mesh chairs, a podium */
+  box(1.6, .92, .05, M(0x111111, { roughness: .3 }), 1.0, 1.15, 12.1, g); box(1.2, .75, .45, M(0x5a3b26, { roughness: .6 }), 0, 0, 11.75, g); box(.5, .95, .45, M(0x161616), -.1, 0, 8.4, g);
+  box(1.0, .03, 2.2, M(0x1b1b1b), 1.0, .74, 10.0, g); box(.5, .031, 1.4, M(0x7a5233, { roughness: .5 }), 1.0, .742, 10.0, g); for (const [a, b] of [[-.45, -1.05], [.45, -1.05], [-.45, 1.05], [.45, 1.05]]) box(.04, .74, .04, M(0x1b1b1b), 1.0 + a, 0, 10.0 + b, g);
+  for (const [a, b] of [[-.8, -.6], [-.8, .6], [.8, -.6], [.8, .6]]) { box(.5, .08, .5, M(0x1b1b1b), 1.0 + a, .46, 10.0 + b, g); box(.06, .5, .5, M(0x1b1b1b), 1.0 + a * 1.35, .5, 10.0 + b, g); box(.06, .44, .06, M(0x333333), 1.0 + a, 0, 10.0 + b, g); }
+  /* the closet: metal shelving, boxes, a file cabinet */
+  box(1.2, 1.8, .45, M(0x3a3e42, { metalness: .4 }), 1.4, 0, 12.45, g); for (const y of [.4, .8, 1.2]) box(.4, .25, .35, M(C.cardboard), 1.2, y, 12.45, g); box(.8, 1.3, .5, M(0xc9c6bd), 1.0, 0, 13.45, g);
+  /* east side: wire shelving and two rolling whiteboards near the pack station */
+  { const x = 9.95, z = 4.4; for (const [a, b] of [[-.22, -.45], [.22, -.45], [-.22, .45], [.22, .45]]) box(.025, 1.8, .025, stl, x + a, 0, z + b, g); for (const y of [.15, .55, .95, 1.35, 1.75]) box(.46, .015, .92, stl, x, y, z, g); box(.3, .2, .3, M(0x1b1b1b), x, .97, z, g); sol(9.6, 10.4, 3.9, 4.9); }
+  for (const [x, z, r] of [[8.7, 5.3, -.5], [9.2, 6.3, -.9]]) { const wb = new THREE.Group(); box(1.5, 1.0, .03, M(0xffffff, { roughness: .15 }), 0, .9, 0, wb); box(1.56, .03, .05, stl, 0, 1.92, 0, wb); for (const a of [-.78, .78]) { box(.04, 1.95, .04, stl, a, 0, 0, wb); box(.04, .04, .6, stl, a, .05, 0, wb); } box(1.0, .04, .08, M(0x9aa0a6), 0, .88, .04, wb); wb.position.set(x, 0, z); wb.rotation.y = r; g.add(wb); sol(x - .7, x + .7, z - .45, z + .45); }
+  /* the cubicle kiosks: grey partitions, white counters with the curved support, monitors, tan chairs */
+  for (let k = 0; k < 4; k++) { const z = 7.2 + k * 1.25;
+    box(.7, .03, 1.2, M(0xf2f2ef, { roughness: .5 }), 10.05, .74, z + .62, g); box(.05, .74, .5, M(0xf2f2ef), 10.05, 0, z + .62, g);
+    box(.75, 1.45, .05, M(0xc9ccd0, { roughness: .95 }), 10.02, 0, z, g); box(.05, .1, .05, M(0xf2f2ef), 9.66, 1.4, z, g);
+    if (k % 2 === 0) { box(.06, .34, .52, M(0x111111, { roughness: .3 }), 10.3, .95, z + .62, g); const scr = label('PC KIOSK', .42, .26, { bg: '#1f4fa8', fg: '#fff', border: false }); scr.position.set(10.265, 1.12, z + .62); scr.rotation.y = -Math.PI / 2; g.add(scr); }
+    box(.46, .05, .44, M(0xb9b29c), 9.45, .45, z + .62, g); box(.05, .42, .46, M(0xb9b29c), 9.24, .5, z + .62, g); }
+  box(.75, 1.45, .05, M(0xc9ccd0, { roughness: .95 }), 10.02, 0, 12.2, g); sol(9.65, 10.4, 7.0, 12.3);
+  /* the desk with two monitors and the lateral files by the far wall; a slatwall panel leaning */
+  box(1.6, .03, .8, M(0x2b2b2b, { roughness: .5 }), 9.55, .74, 13.4, g); box(.8, .74, .05, M(0x2b2b2b), 9.55, 0, 13.0, g);
+  for (const a of [-.32, .32]) { box(.6, .36, .03, M(0x111111, { roughness: .3 }), 9.55 + a, 1.0, 13.7, g); } box(.08, .25, .08, M(0x222222), 9.55, .77, 13.7, g);
+  for (const x of [7.6, 8.3]) { box(.68, 1.0, .5, M(0xe6e1d3, { roughness: .6 }), x, 0, 14.7, g); for (let k = 0; k < 3; k++) box(.6, .02, .02, M(0x9a9586), x, .32 + k * .32, 14.44, g); }
+  box(.5, .5, .4, M(C.cardboard), 6.9, 0, 14.6, g); { const sw = box(1.0, 1.8, .04, M(0xf4f4f4), 6.2, 0, 14.85, g); sw.rotation.x = -.15; }
+  sol(6.0, 10.4, 12.9, 15.05);
+  /* the boat-shaped table and eight stack chairs */
+  { const t = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .04, 32), M(0xc9c7c2, { roughness: .5 })); t.scale.set(.6, 1, 1.3); t.position.set(6.4, .74, 10.0); g.add(t); box(.4, .72, 1.2, M(0xb5b3ae), 6.4, 0, 10.0, g); sol(5.4, 7.4, 8.4, 11.6);
+    for (const [a, b, r] of [[-.85, -.9, 1], [-.85, 0, 1], [-.85, .9, 1], [.85, -.9, -1], [.85, 0, -1], [.85, .9, -1], [0, -1.55, 0], [0, 1.55, 2]]) {
+      const c = new THREE.Group(); box(.46, .05, .44, M(0xb9b29c), 0, .45, 0, c); box(.46, .42, .05, M(0xb9b29c), 0, .5, -.22, c); for (const e of [-.2, .2]) { box(.02, .02, .5, M(0x1b1b1b), e, 0, 0, c); box(.02, .45, .02, M(0x1b1b1b), e, 0, .2, c); box(.02, .45, .02, M(0x1b1b1b), e, 0, -.2, c); }
+      c.position.set(6.4 + a, 0, 10.0 + b); c.rotation.y = r === 1 ? Math.PI / 2 : r === -1 ? -Math.PI / 2 : r === 2 ? Math.PI : 0; g.add(c); } }
+  /* a big appliance carton by the entry, like the photo */
+  box(.8, .95, .7, M(C.cardboard), 7.0, 0, 13.4, g);
+}
+const ROOM_MODS = ['pack', 'arpack'];
+function setSetting(k) {
+  if (SETTING.cur === 'room' && k !== 'room') { SETTING.hidden.forEach(c => c.visible = true); SETTING.hidden = []; SETTING.room.visible = false; }
+  if (k === 'room' && SETTING.cur !== 'room') {
+    const keep = new Set([rig, panel, AR.g, RING.g, reticle, laserLine, laserDot, halo, halo2, beam, arrow, edgeArrow, ...chevs, SETTING.room, TOOL.gun]);
+    SETTING.hidden = scene.children.filter(c => c.visible && !c.isLight && !keep.has(c) && c.parts === undefined && !(c.userData && c.userData.roomKeep));
+    SETTING.hidden.forEach(c => c.visible = false); SETTING.room.visible = true;
+    if (AMB.on) setBusy(false);
+  }
+  M(0xc8b48a).color.set(k === 'room' ? 0x6f6a3c : 0xc8b48a);
+  SETTING.cur = k; LS.setItem('arden.trainer.setting', k);
+}
+function pickSetting(then) {
+  setPanel({ title: 'Where are you training?', sub: 'Pick the setting', text: 'Warehouse: the full Arden floor, every module.\n\nTraining room: the training space and its pack station, quiet, for parcel pack (and AR at the real station).', btns: [
+    { icon: 'forklift', label: 'Warehouse', hot: SETTING.cur !== 'room', fn: () => { setSetting('warehouse'); (then || menu)(); } },
+    { icon: 'box', label: 'Training room', hot: SETTING.cur === 'room', fn: () => { setSetting('room'); (then || menu)(); } }] });
+  placePanelVR('soft');
+}
 
 /* ============================================================
    MAIN LOOP
@@ -2752,6 +2978,7 @@ function tick(dt) {
   document.body.classList.toggle('driving', F.onboard);
   if (F.onboard) { driveTruck(dt); seatRig(); } else walk(dt);
   updatePhys(dt);
+  if (!renderer.xr.isPresenting && !F.onboard && !S.riding) camera.position.y += ((LIFT.crouch ? .95 : EYE) - camera.position.y) * Math.min(1, dt * 10);
   if (AMB.on) updateAmbience(dt);
   updateComfort(dt); updateAR(); for (const f of LOOK.fans) f.rotation.y += dt * .5;
   updateHover(); updateGuide(t);
@@ -2831,7 +3058,7 @@ $('#helpBtn').firstChild.style.marginRight = '0';
    The floor plan itself stays as Andrew approved it; this pass is what things look like.
    ============================================================ */
 const LOOK = { fans: [] };
-const GREEN_WALL = 0x3f7f4f, GREEN_BAND = 0x1f4d2f, STAINLESS = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: .35, metalness: .6 });
+const GREEN_WALL = 0x3f7f4f, GREEN_BAND = 0x1f4d2f;
 /* walls: green block to 2.4 m, a dark band, white above */
 for (const [x, z, w, d] of [[0, -15.99, 60, .02], [-22.75, 17.99, 14.5, .02], [8.75, 17.99, 42.5, .02], [-29.99, 1, .02, 34], [29.99, 1, .02, 34]]) { box(w, 2.4, d, M(GREEN_WALL), x, 0, z); box(w, .3, d, M(GREEN_BAND), x, 2.4, z); }
 /* hanging signs */
@@ -2852,7 +3079,7 @@ for (const [x, z] of [[-18, -6], [0, -6], [18, -6], [-8, 10.5], [14, 10.5]]) {
   const inSolid = (x, z, m) => SOLIDS.some(s => x > s.minX - m && x < s.maxX + m && z > s.minZ - m && z < s.maxZ + m);
   const inZone = (x, z) => Object.values(ZONE).some(r => x > r[0] - .6 && x < r[1] + .6 && z > r[2] - .6 && z < r[3] + .6);
   const starts = () => Object.values(MODS).map(m => m.start).filter(Boolean);
-  const colM = M(0xf2f2ef), baseM = M(GREEN_BAND), geo = new THREE.CylinderGeometry(.18, .18, 7.6, 14), bgeo = new THREE.CylinderGeometry(.2, .2, 1.5, 14);
+  const colM = M(0xf2f2ef), baseM = M(0x1f4d2e, { roughness: .5 }), geo = new THREE.CylinderGeometry(.18, .18, 7.6, 14), bgeo = new THREE.CylinderGeometry(.2, .2, 1.5, 14);
   LOOK.columns = [];
   const letters = 'ABCDEFGHJ'; let row = 0;
   for (let z = -11; z <= 15; z += 6.5, row++) for (let x = -24, n = 6; x <= 24; x += 8, n += 2) {
@@ -2860,9 +3087,9 @@ for (const [x, z] of [[-18, -6], [0, -6], [18, -6], [-8, 10.5], [14, 10.5]]) {
     LOOK.columns.push({ x, z, name: letters[row + 2] + '-' + n });
   }
   for (const c of LOOK.columns) {
-    const m = new THREE.Mesh(geo, colM); m.position.set(c.x, 3.8, c.z); scene.add(m); const b = new THREE.Mesh(bgeo, baseM); b.position.set(c.x, .75, c.z); scene.add(b);
-    for (const ry of [0, Math.PI]) { const l = label(c.name, .36, .14, { bg: '#fff', fg: '#111' }); const off = new THREE.Vector3(0, 0, .2).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); place(l, c.x + off.x, 2.4, c.z + off.z, ry); }
-    solid(c.x - .22, c.x + .22, c.z - .22, c.z + .22);
+    const m = new THREE.Mesh(geo, colM); m.position.set(c.x, 3.8, c.z); scene.add(m); const b = new THREE.Mesh(bgeo, baseM); b.position.set(c.x, .75, c.z); scene.add(b); m.userData.roomHide = b.userData.roomHide = true;
+    for (const ry of [0, Math.PI]) { const l = label(c.name, .36, .14, { bg: '#fff', fg: '#111' }); const off = new THREE.Vector3(0, 0, .2).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); place(l, c.x + off.x, 2.4, c.z + off.z, ry); l.userData.roomHide = true; }
+    SOLIDS.push({ minX: c.x - .22, maxX: c.x + .22, minZ: c.z - .22, maxZ: c.z + .22, who: 'all', when: () => SETTING.cur !== 'room' || !(c.x > ROOM_RECT[0] && c.x < ROOM_RECT[1] && c.z > ROOM_RECT[2] && c.z < ROOM_RECT[3]) });
   }
 }
 /* red LED clock and exits on the walls */
@@ -2944,10 +3171,10 @@ function packLook(x, z, num, ranpak) {
   box(2.2, .012, .8, M(0x161616), x, 0, z + .85); box(2.2, .014, .05, M(C.yellow), x, 0, z + .47); box(2.2, .014, .05, M(C.yellow), x, 0, z + 1.23);
   if (ranpak) { box(.05, 1.6, .05, M(0xf2f2f2), x + ranpak, 0, z + .5); box(.38, .24, .3, M(0x1f5fbf), x + ranpak, 1.55, z + .45); box(.3, .1, .2, M(0xe9e2d0), x + ranpak, 1.4, z + .55); }
 }
-packLook(1.3, 5.4, 3, -1.45); packLook(5.3, 5.4, 4, 0);
+const PKR1 = scene.children.length; packLook(1.3, 5.4, 3, -1.45); packLook(5.3, 5.4, 4, 0);
 { const p = OBJ.pk_dunnage; if (p) { box(.05, .5, .05, M(0xf2f2f2), 0, .25, -.1, p); box(.36, .2, .28, M(0x1f5fbf), 0, .72, -.1, p); } }   /* the dunnage machine on PK04: blue head on a white stand */
 /* the pack supply cart */
-{ const x = 3.3, z = 7.1, k = M(0xb8bcc0); for (const [a, b] of [[-.55, -.25], [.55, -.25], [-.55, .25], [.55, .25]]) box(.03, 1.6, .03, k, x + a, 0, z + b);
+{ const x = 6.5, z = 7.6, k = M(0xb8bcc0); for (const [a, b] of [[-.55, -.25], [.55, -.25], [-.55, .25], [.55, .25]]) box(.03, 1.6, .03, k, x + a, 0, z + b);
   for (const y of [.15, .6, 1.05, 1.5]) { box(1.1, .02, .5, k, x, y, z); for (let i = 0; i < 3; i++) box(.3, .12 + (i % 2) * .08, .4, M(i % 2 ? 0xffffff : C.cardboard), x - .35 + i * .35, y + .02, z); }
   place(label('Pack Supply Station', .6, .12, { bg: '#fff', fg: '#111' }), x, 1.75, z + .26); solid(x - .6, x + .6, z - .3, z + .3); }
 /* flow racks: blue uprights and rack-end cards like D100 / FB */
@@ -2962,12 +3189,13 @@ bake(scene); bake(HP);
 const TESTING = /[?&]test/.test(location.search);
 setBusy(LS.getItem('arden.trainer.busy') !== '0' && (!TESTING || /[?&]amb/.test(location.search)));
 placePlayer(0, 10.4, 0);
-showWho(); hudVis(); if (!TESTING && LS.getItem(LS_TOUR) !== '1') { menu(); tour(0); } else menu();
-if (!fullName(trainee()) && !TESTING) askName();
+showWho(); hudVis();
+if (TESTING) menu();
+else { const go = () => startModule('calib'); if (!fullName(trainee())) askName(go); else go(); }   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, LIFT, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

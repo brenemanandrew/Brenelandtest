@@ -14,18 +14,19 @@ if (process.env.SKIPPC) {} else
   out.pcWorld = await ev(() => !!window.TR.PHYS.world && window.TR.PHYS.items.length);
   const look = (x, y, z) => ev(([x, y, z]) => { const T = window.TR, c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(x - c.x), -(z - c.z)), Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z))); }, [x, y, z]);
   await p.mouse.click(640, 380); await w(200);   // grab the pointer
+  await p.keyboard.press('KeyC'); await w(300);   // crouch: every case here starts and ends low
   const plan = [['pb_c52', -.3, 0, -.24, 2], ['pb_c40', .3, 0, -.24, 2], ['pb_c30', -.3, 0, .24, 0], ['pb_c22', .3, 0, .24, 0], ['pb_c15', -.3, .4, -.27, 2], ['pb_c10', .3, .35, -.27, 2], ['pb_c6', -.3, .35, .27, 0]];
   out.pc = [];
   for (const [id, x, y, z, turns] of plan) {
-    const c = await ev(id => { const T = window.TR, o = T.OBJ[id], q = new T.THREE.Box3().setFromObject(o).getCenter(new T.THREE.Vector3()); T.placePlayer(q.x, q.z + 1.1, 0); return [q.x, q.y, q.z]; }, id); await w(120);
+    const c = await ev(id => { const T = window.TR, o = T.OBJ[id], q = new T.THREE.Box3().setFromObject(o).getCenter(new T.THREE.Vector3()); const spots = [[0, 1.1], [1.1, 0], [-1.1, 0], [0, -1.1], [.8, .8], [-.8, .8]]; const [dx, dz] = spots.find(([dx, dz]) => !T.hitsSolid(q.x + dx, q.z + dz, .35, 'walk') && !new T.THREE.Box3().setFromObject(T.OBJ.tk_printer).expandByScalar(.3).containsPoint(new T.THREE.Vector3(q.x + dx, .95, q.z + dz))) || spots[0]; T.placePlayer(q.x + dx, q.z + dz, 0); return [q.x, q.y, q.z]; }, id); await w(120);
     await look(c[0], c[1], c[2]); await w(150); await p.keyboard.press('KeyE'); await w(250);
     const asked = await ev(() => window.TR.panelState().title);
     if (/lb case/.test(asked)) { await ev(() => window.TR.panelState().btns[0].fn()); await w(200); }
-    const lifted = await ev(() => !!window.TR.PHYS.pc);
+    const lifted = await ev(() => !!window.TR.PHYS.pc); if (!lifted) out.why = (out.why || []).concat([await ev(id => { const T = window.TR, h = T.castFrom('desk'); return [id, h && h.iid, h && +h.dist.toFixed(2), T.panelState().title, T.camera.getWorldPosition(new T.THREE.Vector3()).toArray().map(n => +n.toFixed(2))]; }, id)]);
     const pal = await ev(() => { const P = window.TR.OBJ.tk_pallet.position; window.TR.placePlayer(P.x, P.z + 1.5, 0); return [P.x, P.z]; }); await w(120);
     await look(pal[0] + x, .13 + y, pal[1] + z); await w(200);
-    for (let k = 0; k < turns; k++) { await p.keyboard.press('KeyR'); await w(80); }
-    await w(500); await p.keyboard.press('KeyE'); await w(900);
+    for (let k = 0; k < 4; k++) { const ok = await ev(want => { const T = window.TR, a = ((T.getYaw() + T.PHYS.pc.turn - want) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); return a < .3 || a > 2 * Math.PI - .3; }, turns * Math.PI / 2); if (ok) break; await p.keyboard.press('KeyR'); await w(80); }   /* turn until the label faces out */
+    await w(1800); await p.keyboard.press('KeyE'); await w(900);
     out.pc.push({ id, asked: /lb case/.test(asked) ? asked : '', lifted, at: await ev(id => { const o = window.TR.OBJ[id], P = window.TR.OBJ.tk_pallet.position; return [o.position.x - P.x, o.position.y, o.position.z - P.z].map(n => +n.toFixed(2)); }, id) });
   }
   out.pcResult = await ev(() => { const T = window.TR, r = T.placeResult(T.cur()); return { ok: r.ok, settled: r.settled, list: r.list.map(x => x.msg) }; });
@@ -43,6 +44,8 @@ if (process.env.SKIPPC) {} else
   await p.click('#vrBtn'); await p.waitForTimeout(1500);
   const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms);
   await ev(() => { const T = window.TR; T.startModule('palletbuild'); T.next(); }); await w(600);
+  const head = y => ev(y => { const d = window.__dev; d.position.set(d.position.x, y, d.position.z); }, y);
+  await head(1.65); await w(900); out.learnedStand = await ev(() => +window.TR.LIFT.stand.toFixed(2)); await head(1.05); await w(300);   /* stand, then squat */
   /* fake hands: world positions; grip = squeeze */
   const hands = (L, Rr) => ev(([L, Rr]) => { const T = window.TR, V = (a) => new T.THREE.Vector3(...a), q = new T.THREE.Quaternion();
     T.FAKE_HANDS.list = [L && { side: 'left', kind: 'controller', at: V(L.at), q, pinch: 0, squeeze: L.g ? 1 : 0, tip: V(L.at) }, Rr && { side: 'right', kind: 'controller', at: V(Rr.at), q, pinch: 0, squeeze: Rr.g ? 1 : 0, tip: V(Rr.at) }].filter(Boolean); }, [L, Rr]);
@@ -79,6 +82,11 @@ if (process.env.SKIPPC) {} else
   for (let k = 1; k <= 2; k++) { await hands(null, { at: [g10[0], 1.1, g10[2] - .45 * k], g: true }); await w(200); }
   await hands(null, { at: [g10[0], 1.1, g10[2] - 1.35], g: false }); await w(1500);
   out.vrThrow = { rel: await ev(() => [window.TR.PHYS.lastRel, window.TR.PHYS.log]), state: await state('pb_c10'), mistakes: await ev(() => window.TR.S.mistakes.map(m => m.msg)) };
+  /* d: a stooped lift: head stays up, hands reach the floor */
+  await head(1.6); await w(500);
+  const t15 = await topOf('pb_c15'), g15 = [t15[0], t15[1] - .02, t15[2]];
+  await hands(null, { at: g15, g: false }); await w(150); await hands(null, { at: g15, g: true }); await w(400);
+  out.vrStoop = await ev(() => window.TR.S.mistakes.filter(m => m.area === 'Lifting technique').map(m => m.msg));
   await p.screenshot({ path: 'place-xr.png' });
   await p.close();
 }

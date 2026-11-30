@@ -59,6 +59,7 @@ const res = await page.evaluate(async () => {
   T.onInteract('bc:T-20006', T.camera, { point: T.OBJ['bc:T-20006'].getWorldPosition(new (T.camera.position.constructor)()) });
   log.push(['wrong inputs', m1, msg1, m2, T.DEV.mc.scr.msg, 'mistakes', T.S.mistakes.length, T.cur().title]);
   for (const id of ['induct', 'pick', 'flow', 'pack', 'ship', 'palletbuild']) { const r = runAuto(id); log.push([id, r, T.panelState().title]); }
+  T.setSetting('room'); for (const id of ['pack', 'palletbuild']) { const r = runAuto(id); log.push(['room ' + id, r, T.panelState().title]); } T.setSetting('warehouse');   /* the same modules in the training room */
 
   /* forklift: steps until the first drive step */
   const r0 = runAuto('pit'); log.push(['pit-pre', r0, 'defect=' + T.F.defect, 'onboard=' + T.F.onboard]);

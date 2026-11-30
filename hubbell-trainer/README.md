@@ -233,6 +233,57 @@ Cases are real physical objects now (the Rapier physics engine, loaded from the 
   - A carried item goes back when dropped mid-air and completes the step when let go at the carton.
   - **Not yet tried on a real Quest 3.**
 
+## Login, two settings, and more realistic surfaces (Andrew, 2026-11-30)
+- **Login starts with the controls check.**
+  - First visit: the full-name prompt, then straight into the controls check.
+  - Returning trainee: straight into the controls check.
+  - Entering the headset while it is still at the start restarts it there, with the standing / seated question.
+  - When it ends: "Pick where to train".
+- **Two settings,** picked after the controls check and switchable from the top of the menu:
+  - **Warehouse:** the full Arden floor, every module.
+  - **Training room** (rebuilt from all of the Walkthru2 photos). Facing the pack station:
+    - **The pack station** is on the painted block back wall. It is PK04's bench and kit, here with the room's olive steel frame, an upright with a top bar, a brown panel, the monitor and keyboard on an arm at the left, and the laser and label printers on a shelf at the right. An electrical panel and an orange step ladder are to its left, a white wall cabinet to its right.
+    - **Left wall, toward the exit:**
+      - grey double furnace doors (shut)
+      - brooms and a wet floor sign
+      - the conference room's open doorway, then its black door with a small window, standing open
+      - the conference room inside: wood-look floor, a black wall, a TV, a credenza, a black and wood table, black chairs
+      - the closet, an open doorway into a storage room with shelving and a file cabinet
+    - **The exit** is a single glass door in a grey frame with a full glass sidelight (blue tape at its edge) and an EXIT sign. It opens onto the landing over the warehouse, with a yellow rail and a block half wall.
+    - **Right wall:** wire shelving and two rolling whiteboards near the pack station, then a bank of cubicle kiosks (grey partitions, white counters, tan chairs), then the desk with two monitors and the beige lateral files by the far wall.
+    - **The middle:** a boat-shaped table with eight tan stack chairs.
+    - **The room:** speckled vinyl floor, 2x2 drop ceiling with LED panels and sprinkler heads.
+    - Everything in the warehouse is hidden, the floor sound is off, and walls and furniture are solid. The menu offers parcel pack and AR. Picking any other module switches to the warehouse.
+- **More realistic surfaces and light:**
+  - Generated detail textures mapped in real-world size, so they never stretch: sealed concrete with saw-cut joints, block walls with mortar lines, kraft board, pallet wood grain, painted steel and ceiling tile.
+  - Packing tape on carton tops.
+  - Brushed stainless bench tops that reflect the room.
+  - Pack benches are now a tan steel frame with a stainless top and a lower shelf (like the floor's), instead of a solid block.
+  - Soft image-based lighting with filmic tone mapping.
+- Tested: `test/room.mjs` checks the setting picker and the room menu. It confirms the room hides the warehouse and the forklift, keeps the pack stations, and blocks you at its walls. `test/flow.mjs` now also runs parcel pack and the pallet build in the training room (both PASS). Login was checked without test mode: name prompt, then "1. Look around", and a returning trainee goes straight to "1. Look around". **Not yet tried on a real Quest 3.**
+
+## Lifting technique and better box physics (Andrew, 2026-11-30)
+- **Lifting is checked** on every case in the physics steps (the pallet build, ship step 5, the controls check carry). Faults go in the report under "Lifting technique", once per case and kind.
+  - **Low lifts and set-downs** (the case bottom under about 22 in) must be a squat. In the headset, your standing head height is learned as you work, and your feet are estimated from where your head is while you stand. A squat drops your head at least 0.38 m without it moving more than 0.45 m forward of your feet. Bending at the waist moves your head forward and is flagged: "bend your knees, back straight, hold it close, lift with your legs". On PC, press C to crouch; a low lift or set-down without crouching is flagged.
+  - **Above the shoulders:** a case over 20 lb lifted or placed above shoulder height is flagged.
+  - **Hold it close:** a case over 20 lb carried out at arm's length (more than about 0.65 m from you for over a second) is flagged.
+  - **Still checked:** team lift over 35 lb (two hands), set it down without dropping (8 in) or throwing.
+  - The first good lift gets a "Good lift: knees bent, back straight". The pallet-build intro and the step text teach the rules.
+  - Not checked when seated, on a phone, or in AR. Twisting is not checked: the headset alone cannot tell turning your feet from twisting your back.
+- **Better physics:**
+  - A held case is still a real body. It is driven toward your hands rather than teleported, so it collides with and pushes other cases instead of passing through them.
+  - Heavier cases follow more slowly (about 4 m/s for 10 lb down to about 1.6 m/s for over 40 lb), so weight is felt.
+  - If a case catches on something, it is let go with a note to lift it clear.
+  - On PC a case is carried at chest height until it is over its spot, then lowered, so it goes over the stack rather than through it.
+- Tested (`test/place.mjs`):
+  - **PC, real keys and mouse:** the seven-case pallet, crouching, lands every case where it was aimed and passes with no mistakes.
+  - **Emulated Quest 3:**
+    - The standing height was learned (1.65 m).
+    - A squatted lift and set-down gave no mistakes.
+    - A stooped lift (head up, hands at the floor) was flagged.
+    - The two-hand 52 lb lift, the drop and the throw still behave.
+  - **Not yet tried on a real Quest 3.**
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
