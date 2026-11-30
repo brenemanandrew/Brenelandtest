@@ -836,7 +836,7 @@ function drawPanel() {
     const inMod = S.phase === 'run' || S.phase === 'hunt';
     g.fillStyle = '#FDDB33'; g.font = 'bold 50px Calibri, Arial'; g.fillText(P.title.slice(0, inMod ? 27 : 36), 24, 66);
     if (inMod) { const arm = now() < leaveArm; g.fillStyle = arm ? '#C00000' : hoverBtn === -2 ? '#FDDB33' : '#333'; g.fillRect(w - 190, 16, 170, 64); g.strokeStyle = '#FDDB33'; g.lineWidth = 3; g.strokeRect(w - 190, 16, 170, 64); g.fillStyle = arm ? '#fff' : hoverBtn === -2 ? '#000' : '#FDDB33'; g.font = 'bold 32px Calibri, Arial'; g.textAlign = 'center'; g.fillText(arm ? 'LEAVE?' : 'MENU', w - 105, 60); g.textAlign = 'left'; panelRects.push({ x: w - 190, y: 16, w: 170, h: 64, i: -2 }); }
-    /* The board is 0.3 m wide at 1.14 m, so the text is big: 48 px (about 1.4 cm) and it only shrinks when a step has a lot to say. */
+    /* The board is 0.3 m wide at arm's reach (0.55 m), so the text is big: 48 px (about 1.4 cm) and it only shrinks when a step has a lot to say. */
     let y = 154; g.fillStyle = '#595959'; g.font = '34px Calibri, Arial'; if (P.sub) { g.fillText(P.sub.slice(0, 56), 24, y); y += 50; }
     const n = P.btns.length, cols = n > 3 ? 2 : 1, bw = cols === 2 ? (w - 72) / 2 : w - 48, bh = 92, rows = Math.ceil(n / cols), btnTop = h - 70 - rows * (bh + 12);
     const rfH = P.rf ? 36 + P.rf.length * 40 : 0;
@@ -1171,7 +1171,7 @@ const TOUR = [
     touch: 'Drag on the view to look around. The round pad at the bottom right walks.\nTap something to use it.\nYou can tap the keys on a device, or on the copy of its screen in the panel.',
     vr: 'Your hands show as glowing outlines where your real hands are. Left stick walks. Right stick turns.\nReach out and touch a button on this board, a device or your wrist with your index fingertip to press it. No trigger needed.\nFor things further away, point your finger at them and pull the trigger or squeeze the grip. The ring turns green when it is in reach.' },
   { t: 'This panel', spot: '#hud', pc: 'The panel shows the step you are on, what to do and why. The bar under the title is your progress.\nThe small button in its corner shrinks it to a round chip you can drag anywhere. Click the chip to bring the panel back.',
-    vr: 'This board shows the step you are on, what to do and why. It stays about 4 feet from you; point at its buttons and pull the trigger.\nLook at your left wrist: it shows your step, and its Menu button (or Y / B) opens a ring of round buttons above it: Board here, Hide board, Busy floor, Pull to move, Guide arrows, Leave. Poke one with a fingertip. The X button also brings the board to you.' },
+    vr: 'This board shows the step you are on, what to do and why. It stays within reach and holds still when you reach for it: tap its buttons with your fingertip, or point and pull the trigger.\nLook at your left wrist: it shows your step, and its Menu button (or Y / B) opens a ring of round buttons above it: Board here, Hide board, Busy floor, Pull to move, Guide arrows, Leave. It rides on your wrist; poke one with a fingertip. The X button also brings the board to you.' },
   { t: 'The devices', pc: 'Most steps are done on a device, like on the floor: the THOR terminal, the handheld, or a station screen.\nPress their keys, and scan barcodes with the scanner in your hand. A wrong scan or key shows the error on the device and counts as a mistake.\nA copy of the screen sits in this panel, and the keyboard works too.',
     vr: 'Most steps are done on a device, like on the floor: the THOR terminal, the handheld, or a station screen.\nPress their keys with the pointer or a fingertip, and scan barcodes with the scanner in your right hand. A wrong scan or key shows the error on the device and counts as a mistake.' },
   { t: 'The forklift', touch: 'The round pad drives and steers. The yellow buttons raise and lower the forks, tilt, and sound the horn.\nSpeed and fork height show at the bottom of the panel.', pc: 'W and S drive, A and D steer. R and F raise and lower the forks, T and G tilt back and forward, H is the horn.\nSpeed and fork height show at the bottom of the panel.', vr: 'Left stick drives and steers. Right stick up and down lifts, left and right tilts. A is the horn.\nSpeed and fork height show at the bottom of the board, which rides with the truck.' },
@@ -2525,8 +2525,8 @@ const TARGET_POS = {
 };
 function updateGuide(t) { updateFX(t); updateBoardPop(); }
 /* VR panel placement */
-const BOARD = { dist: 1.14, side: .5, drop: .1, scale: .375, goal: null };   /* Andrew: always about 3.75 ft (1.14 m) away and half the old size (0.3 m wide), 29 degrees left of where you look */
-function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it about 3.75 ft away and in view, gliding there when you move */
+const BOARD = { dist: .55, side: .3, drop: .22, scale: .375, goal: null };   /* Andrew: within arm's reach (0.55 m) so the buttons can be poked, 0.3 m wide, a little left and below where you look. It never backs away when you reach for it */
+function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it within reach and in view, gliding over only when you walk away from it or turn your back on it */
   if (!renderer.xr.isPresenting) { panel.visible = false; return; }
   panel.visible = !S.boardOff;
   if (F.onboard) {
@@ -2538,7 +2538,9 @@ function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = k
   panel.scale.setScalar(BOARD.scale);
   const head = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3()); dir.y = 0; dir.normalize();
   const cur = panel.getWorldPosition(new THREE.Vector3()), to = cur.clone().sub(head); to.y = 0; const d = to.length(); to.normalize();
-  const off = d > BOARD.dist + .3 || d < BOARD.dist - .3 || to.dot(dir) < 0;   /* too far, too close, or behind you */
+  const reaching = HANDS.some(H => H.live && H.tipW.distanceTo(cur) < .35);   /* a hand is at the board: hold it still */
+  const off = !reaching && (d > BOARD.dist + .9 || to.dot(dir) < -.1);   /* walked away, or it is behind you. Being close never moves it */
+  if (reaching) BOARD.goal = null;
   if (mode === true || off) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side); BOARD.goal = head.clone().add(dir.multiplyScalar(BOARD.dist)); BOARD.goal.y = head.y - BOARD.drop; }
   if (BOARD.goal) {
     const k = mode === true || cur.distanceTo(BOARD.goal) > 4 ? 1 : .12;   /* glide, or jump when asked for or far away */
@@ -2597,6 +2599,11 @@ function ringOpen() {
   if (!c.visible || p.distanceTo(head) > 1.2) { const d = camera.getWorldDirection(new THREE.Vector3()); p.copy(head).addScaledVector(d, .45); p.y = head.y - .35; }   /* no left hand in view: open it in front of you */
   RING.g.position.set(p.x, p.y + .2, p.z); RING.g.lookAt(head); RING.open = true; RING.g.visible = true; drawRing(); drawWrist();
 }
+function ringFollow(c) {   /* the ring rides on the wristband: 20 cm above the left wrist, turned to face you */
+  const L = HANDS[ctrls.indexOf(c)]; if (L && !L.live) return;   /* hand out of tracking: leave it where it was */
+  const head = camera.getWorldPosition(new THREE.Vector3()), p = wrist.getWorldPosition(new THREE.Vector3());
+  RING.g.position.set(p.x, p.y + .2, p.z); RING.g.lookAt(head);
+}
 function ringClose() { RING.open = false; RING.g.visible = false; drawWrist(); }
 function ringToggle() { RING.open ? ringClose() : ringOpen(); }
 function ringPress(k) {
@@ -2606,6 +2613,7 @@ function ringPress(k) {
 function updateWrist() {
   const c = ctrls.find(q => q.userData.hand === 'left') || ctrls[0];
   if (wrist.parent !== c) c.add(wrist);
+  if (RING.open) ringFollow(c);
   const head = camera.getWorldPosition(new THREE.Vector3()), wp = wrist.getWorldPosition(new THREE.Vector3()), to = wp.clone().sub(head), d = to.length();
   const n = new THREE.Vector3(0, 0, 1).transformDirection(wrist.matrixWorld);
   wrist.visible = renderer.xr.isPresenting && d < .75 && to.normalize().dot(camera.getWorldDirection(new THREE.Vector3())) > .6 && n.dot(to) < -.15;
@@ -2657,7 +2665,6 @@ function tick(dt) {
   if (renderer.xr.isPresenting) {
     updateHands(); updateWrist(); updatePoke();
     const yb = !!((XRIN.left && XRIN.left.buttons[5] && XRIN.left.buttons[5].pressed) || (XRIN.right && XRIN.right.buttons[5] && XRIN.right.buttons[5].pressed)); if (yb && !ybPrev) ringToggle(); ybPrev = yb;
-    if (RING.open && RING.g.position.distanceTo(camera.getWorldPosition(new THREE.Vector3())) > 1.6) ringClose();
   }
   document.body.classList.toggle('driving', F.onboard);
   if (F.onboard) { driveTruck(dt); seatRig(); } else walk(dt);
@@ -2742,7 +2749,7 @@ if (!fullName(trainee()) && !TESTING) askName();
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 </body>
 </html>

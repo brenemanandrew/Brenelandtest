@@ -184,6 +184,11 @@ Cases are real physical objects now (the Rapier physics engine, loaded from the 
   - **Emulated Quest 3 hands:** a one-hand grab, carry and gentle set-down (no mistake). The 52 lb case won't lift one-handed but lifts with two. Letting it go 10 in up is a drop, and a flick is a throw.
   - `test/flow.mjs` solves the place steps with known-good layouts and checks they pass. **Not yet tried on a real Quest 3.**
 
+## Board within reach, ring on the wrist (Andrew, 2026-11-30)
+- The step board now sits within arm's reach (0.55 m, a little left of and below where you look, 0.3 m wide), so its buttons can be tapped with a fingertip. It no longer backs away when you lean in or reach for it. It holds still while a hand is near it, and only glides over when you walk away from it or turn your back on it. X still brings it to you.
+- The radial menu rides on the left wristband: it opens 20 cm above the wrist and moves with it, turned to face you. If the hand drops out of tracking it waits where it was.
+- Tested in the Quest 3 emulator (`test/reach.mjs`). The board started at 0.55 m. Leaning in to 0.3 m with a fingertip at it did not move it, and a fingertip poke pressed its button. The ring stayed 20 cm above the wrist as the wrist moved. Not yet tried on a real Quest 3.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
