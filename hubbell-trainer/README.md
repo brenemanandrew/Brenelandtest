@@ -189,6 +189,50 @@ Cases are real physical objects now (the Rapier physics engine, loaded from the 
 - The radial menu rides on the left wristband: it opens 20 cm above the wrist and moves with it, turned to face you. If the hand drops out of tracking it waits where it was.
 - Tested in the Quest 3 emulator (`test/reach.mjs`). The board started at 0.55 m. Leaning in to 0.3 m with a fingertip at it did not move it, and a fingertip poke pressed its button. The ring stayed 20 cm above the wrist as the wrist moved. Not yet tried on a real Quest 3.
 
+## Hands only, and the floor's real look (Andrew, 2026-11-30)
+**In the headset nothing works by pointing any more.**
+- Touch things with a fingertip: buttons, keys, lights, printers, the forklift, the target in the controls check. Or grab them: squeeze the grip, or pinch with tracked hands.
+- Carried things stay in your hand at full size until you let go. Let go at the place they go and the step completes. Let go anywhere else and the thing goes back where you took it from.
+- Scanners and the handheld are grabbed, not touched. Once one is in your hand, that hand (and only that hand) points it: the trigger scans, and the red beam shows where.
+- Bare hands show no ring and no hover. Pulling the trigger at something across the room just tells you to walk up to it.
+- The board, wrist and ring are pressed by touch only.
+
+**The look, from the walkthrough photos** (the "Walkthru" folder on Drive: 67 photos, described in walking order). The floor plan stays as you approved it; this changes what things look like and adds what the photos show:
+- **Building:** green block walls to about 8 ft under a dark green band, white above. Round white columns with dark green bases and grid labels (like D-10). Big ceiling fans that turn. Hanging SAFE banners. Hanging STOP signs with dome mirrors at the cross aisles. A red LED clock and EXIT signs.
+- **Racks:**
+  - Pallet rack: green uprights, orange beams.
+  - Static rack: taller, green, wire decks, aisle plates NH and NI.
+  - Flow rack: blue uprights, rack-end cards like D100 / FB, the upper belt over the pick conveyor, a ball-transfer table at its head, and a Zone Pick Complete board.
+- **Raw box storage:** blue uprights and orange beams with bundles of flat boxes and size placards (#2, #4, #6, #8 BOX), by the walkway next to pack.
+- **Pack:** stations 3 and 4 now look like the floor's stations 13 and 18:
+  - black number signs overhead
+  - stainless tops with a sloped back
+  - a box shelf with #8 BOX / #2 BOX labels
+  - black mats with yellow edges
+  - a dunnage machine (blue head on a white stand)
+  - a Pack Supply Station cart
+- **Induction:**
+  - the INDUCTION sign
+  - colour-coded tote stacks on pallets with their wall cards (RED / ROJO, GREEN / VERDE, ORANGE / NARANJA, BLUE / AZUL, TAN) and CANTILEVER ORDERS
+  - a green dock door with PALLET PICKUP
+  - a SMALL PARCEL / LTL roller cart
+- **Lead Hub and Pick Hospital:** the Lead Hub has two desks with monitors behind a yellow rail, a tier board and a TV. Pick Hospital has its hanging sign and a blue PICK HOSPITAL CART.
+- **Staging lanes:** hanging lane signs (white, green band, barcode) and TVs at the lane heads.
+- **Equipment:**
+  - a scanner and radio charging shelf around the handheld cradle
+  - the handheld is now a pistol-grip mobile computer
+  - order picker parking on the north wall
+  - moving trucks shine the blue warning spot on the floor ahead of them
+- **AR:** the three spots you mark use the floor's words: the ball-top scale plate on your bench, the chute or lift table where totes arrive, and the powered conveyor behind the bench.
+- **Not in the photos, so not changed:** the front entrance, parking, the shipping office and the dock doors up close. The walkthrough video (about 340 MB) was too large to read through the Drive connector. A few stills of those areas would let me add them.
+- Tested: `test/hands.mjs` in the Quest 3 emulator.
+  - A bare-hand trigger pull does nothing.
+  - A fingertip touch works.
+  - Touching the scanner does not take it; gripping it does.
+  - Only the scanner hand scans.
+  - A carried item goes back when dropped mid-air and completes the step when let go at the carton.
+  - **Not yet tried on a real Quest 3.**
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
