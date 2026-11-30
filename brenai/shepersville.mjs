@@ -90,7 +90,7 @@ const three = (verb, fn) => WOMEN.map(w => [w, `${verb} ${NAME[w]}`, ...fn(w)]);
 const TP = {
   tp1: { day: 1, place: 'cabin', who: 'margo', phone: true, question: 'Margo\'s voicemail: "One year. One book. I\'ve booked you a research assistant service, so use it." The laptop opens on TownHire: what kind of research help do you need?', answers: [
     ['a', 'Someone who knows the old stories', { insp: 'mystery', wizra: 2, flag: 'want_lore' }], ['b', 'Someone organised, because I am not', { wizra: 2, flag: 'want_order' }], ['c', 'Someone to talk the plot through with', { wizra: 3, flag: 'want_talk' }], ['d', 'Honestly, just some company', { wizra: 3, dev: 3, flag: 'want_company' }]],
-    after: S => [['wizra', 'Hi. Yes, I can do research for you. I\'m free most afternoons. Coffee tomorrow, Peak Pizza, 9? I\'ll bring a notebook.', 'replies an hour later', 'shy']],
+    after: S => [['wizra', 'Hi! Yes, I can do research for you. I\'m free most afternoons. And mornings. Coffee tomorrow, Peak Pizza, 9? I\'ll bring a notebook. Sorry, that was a lot of yes.', 'replies a few minutes later', 'shy']],
     note: 'TownHire searches. Every other assistant is booked, moved away or removed. One profile is left: Wizra.' },
   tp2: { day: 2, place: 'pizza', who: 'wizra', question: 'Wizra has a notebook already half full of questions about your book. She looks up. "So. Am I hired?"', answers: [
     ['hire', 'You\'re hired. Research assistant, officially', { wizra: 6, flag: 'hired', mood: { wizra: 'giddy' } }, [['wizra', 'Officially. Okay. Good. I\'ll need a list of what you\'re stuck on, {name}. Is it {name}?', 'knocks over a chair standing up', 'happy']]],
@@ -190,7 +190,7 @@ export function choose(S, id, answer) {
 
 // ---------- time ----------
 const NOTES = [
-  ['You are professional and a little awkward. You are curious about him, not starstruck.', 'You found one useful thing for his research today, and you are quietly pleased about it.'],
+  ['You are a little awkward and very keen on the work. You have started reading his books for the job and keep finding things in them to ask about.', 'You found something useful for his research today, and you are quietly proud of it.'],
   ['You already know his coffee order and what he lost last week. If he lost something, an identical new one has turned up.', 'You answer him at once, whatever the hour, and never mention being tired.'],
   ['You happen to be wherever he is today, and you have a reason ready. You know one thing about his day he has not told you; you do not explain how.', 'You have read a page he threw away. You may quote it, kindly.'],
   ['If another woman comes up, you are warm about her and change the subject within one sentence. You mention, lightly, a small thing that went wrong for her this week.', 'You offer to handle his email and his calendar, so he can focus.'],
@@ -213,13 +213,14 @@ function newDay(S, sum) {
   S.day++; S.slot = 0; S.gained = {}; if (S.day <= LAST_DAY && seasonOf(S.day) !== seasonOf(S.day - 1)) { (S.openings || (S.openings = [])).push({ season: seasonOf(S.day), day: S.day, text: '' }); sum.season = seasonOf(S.day); } if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
   if (S.day > LAST_DAY) return end(S);
   /* neglect: an assistant he has not spoken to in three days minds it */
-  /* her attachment grows out of how he treats her. Each day it drifts up toward where his treatment points: closeness (rapport) a little, romance with her more,
-     romance with her while he is seeing someone else more again, and getting close then disappearing (three days without a word) most of all; honesty and kind
-     boundaries pull the target down. It only drifts up: the big moments (turning points) move it both ways. */
+  /* her attachment grows over the year whatever he does (about 15 points a season, so every player sees it by spring), and how he treats her sets how fast and how far:
+     closeness (rapport) a little, romance with her more, romance with her while he is seeing someone else more again, getting close then disappearing (three days without
+     a word) most of all; honesty and kind boundaries pull it back, and getting her help (turning points 14 and 18) most of all. It only drifts up: the big moments
+     (turning points) move it both ways. The darkest stages still need the dark choices. */
   { const w = S.cast.wizra, gap = S.day - (S.lastTalk.wizra || 1), others = partners(S).filter(x => x !== 'wizra').length;
-    if (f.hired || f.casual) { if (w.rapport >= 20 && gap === 3) S.flags.wz_dropped = (S.flags.wz_dropped || 0) + 1;
-      const target = Math.min(22, w.rapport * 0.25) + (w.level >= 2 ? 10 : 0)   /* (closeness alone stays in the first, harmless stages) */ + (w.level >= 2 && others ? 15 : 0) + Math.min(20, (S.flags.wz_dropped || 0) * 4) - (f.draft_shared ? 4 : 0) - (f.storm_kind ? 4 : 0) - (f.honest ? 6 : 0) - (f.help ? 20 : 0);
-      if (S.hid.devotion < target) S.hid.devotion = clamp(S.hid.devotion + (target - S.hid.devotion) * 0.04, 0, 100); } }
+    if (f.hired || f.casual || S.done.includes('tp2')) { if (w.rapport >= 20 && gap === 3) S.flags.wz_dropped = (S.flags.wz_dropped || 0) + 1;
+      const target = S.day * 0.16 + Math.min(22, w.rapport * 0.25) + (w.level >= 2 ? 10 : 0) + (w.level >= 2 && others ? 15 : 0) + Math.min(20, (S.flags.wz_dropped || 0) * 4) - (f.draft_shared ? 4 : 0) - (f.storm_kind ? 4 : 0) - (f.honest ? 6 : 0) - (f.help ? 20 : 0);
+      if (S.hid.devotion < target) S.hid.devotion = clamp(S.hid.devotion + (target - S.hid.devotion) * 0.05, 0, 100); } }
   if (f.help && S.day % 5 === 0) S.hid.devotion = clamp(S.hid.devotion - 2, 0, 100);
   if (f.ghost && chaptersDone(S) < CHAPTERS) { sum.words += addWords(S, 300).words; if (S.day % 6 === 0) S.hid.devotion = clamp(S.hid.devotion + 1, 0, 100); }
   /* two at once, in secret: suspicion grows on its own */
@@ -287,12 +288,13 @@ function end(S) {
   else if (f.ghost && (f.sweet || f.pretended || st >= 3)) e = E('ghost', 'Ghostwriter', 'Book 3 is a hit, and she wrote most of it. In the last line you realise she has been writing you, too.');
   else if (f.burned) e = E('burned', 'Burned Bridges', 'Everyone knows. The book is finished, and you eat Peak Pizza alone. Zoe still burns it.');
   else if (f.talked && p.length >= 2 && (!p.includes('wizra') || st <= 1)) e = E('together', 'Together', `${p.map(w => NAME[w]).join(' and ')}, knowingly, in one cabin. It should not work. It does.`);
-  else if (c.wizra.level >= 3 && top === 'wizra' && st <= 1) e = E('muse', 'The Muse', 'She got help and kept her boundaries. The two of you co-write the official Lantern Ward companion.');
+  else if (c.wizra.level >= 3 && top === 'wizra' && (st <= 2 || (f.help && st <= 3))) e = E('muse', 'The Muse', 'She got help and kept her boundaries. The two of you co-write the official Lantern Ward companion.');
   else if (f.intro_belinda && f.ded_margo && c.belinda.level >= 1) e = E('sold', 'Sold Out', 'Margo signs Belinda\'s memoir. You write the foreword, in the best-selling year of your life.');
   else if (c.zoe.level >= 1 && c.wizra.level >= 1 && st === 0 && f.ded_readers && p.length === 0) e = E('club', 'Fan Club', 'Zoe and Wizra start a fan art zine and keep each other in check. You get issue one, signed.');
   else if (f.zoe_art && c.zoe.level >= 2 && top === 'zoe') e = E('zoe', 'Ink and Dough', 'Zoe illustrates book 3. You stay in town, and the cover has a pizza box hidden in it.');
   else if (c.belinda.level >= 2 && top === 'belinda') e = E('belinda', 'Encore', 'The shop survives, the book has a glamorous villain, and the two of you go to Seville for the launch.');
-  else if (p.length) e = E(p[0] === 'zoe' ? 'zoe' : p[0] === 'belinda' ? 'belinda' : 'muse', p[0] === 'zoe' ? 'Ink and Dough' : p[0] === 'belinda' ? 'Encore' : 'The Muse', `You and ${NAME[p[0]]} stay in Little Shepersville after the launch.`);
+  else if (p.length && p[0] === 'wizra') e = st <= 2 ? E('muse', 'The Muse', 'You and Wizra stay in Little Shepersville after the launch. She is still a little much. You find you do not mind.') : E('kept', 'Kept', 'You and Wizra stay in Little Shepersville after the launch. She handles everything now: the calls, the mail, the shopping. You find you hardly need to leave the cabin. You find you hardly want to.');   /* (with Wizra, how far her attachment went decides which) */
+  else if (p.length) e = E(p[0] === 'zoe' ? 'zoe' : 'belinda', p[0] === 'zoe' ? 'Ink and Dough' : 'Encore', `You and ${NAME[p[0]]} stay in Little Shepersville after the launch.`);
   else e = E('quiet', 'The Quiet Hour', 'No romance. The best-plotted book of the series. You drive out of town in August with the windows down.');
   e.book = { finished: fin, chapters: chaptersDone(S), words: S.book.total, mood: mix.slice(0, 2) };
   S.ending = e; S.on = false; S.pending = null; S.day = Math.min(S.day, LAST_DAY + 1);
@@ -315,7 +317,7 @@ export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, capti
 
 // ---------- talking ----------
 const WHO = {
-  wizra: n => `You are Wizra, 22. You work at the Little Shepersville library, run the Thursday D&D club and are doing an online degree. You are a goth nerd: awkward at first, dry, brilliant at research, a little lonely in this town. ${n} is a novelist who hired you through TownHire to help research his book. You had never read his books before you met him, and you are not easily impressed; you are good at your job and honest. How you feel about him comes only from how he treats you.`,
+  wizra: n => `You are Wizra, 22. You work at the Little Shepersville library, run the Thursday D&D club and are doing an online degree. You are a goth nerd: awkward (you overshare, then go quiet; you laugh at the wrong moment), but capable, dry and brilliant at research, and a little lonely in this town. ${n} is a novelist who hired you through TownHire to help research his book. You had not read his books before you met him; now you are reading all of them, for the job, and his work interests you more than you expected. You care about getting things right for him.`,
   zoe: n => `You are Zoe, 23, chef and delivery driver at Peak Pizza in Little Shepersville. Very dry, ironic about everything, including how much you like someone. Pink and blonde split hair, ear cuffs. You dropped out of art school and still draw comics on pizza boxes, which you do not tell people. You work late and text at 1 a.m. Earnestness makes you squirm; you answer it with a joke. ${n} is the novelist renting the cabin.`,
   belinda: n => `You are Belinda, 29, from Seville, owner of Casa Belinda: a boutique with the town's only massage spa in the back (a real, proper spa). Vivacious, a diva, generous, loud, and you know every secret in town. You drop a Spanish word now and then ("mi amor", "madre mía"). You want to be in a book, ideally as the glamorous villain. The shop is struggling and you are lonelier than you let anyone see. ${n} is the novelist renting the cabin, and you have decided to fix how he dresses.`,
   margo: n => `You are Margo Vance, 41, literary agent, in the city. Terrifyingly organised, dry, fond of ${n} under the steel. You call him "darling". You want pages, not feelings. You are his agent only: not a romance, and you turn any flirting into a deadline. You are on a video call or texting with him.` };
