@@ -284,6 +284,36 @@ Cases are real physical objects now (the Rapier physics engine, loaded from the 
     - The two-hand 52 lb lift, the drop and the throw still behave.
   - **Not yet tried on a real Quest 3.**
 
+## The pack line, from Andrew's whiteboard (2026-11-30)
+The pack area is now one east-west line, as on the whiteboard. The floor plan otherwise stays as approved.
+- **Conveyors:**
+  - A low takeaway conveyor runs from truck pack at the west end, past PK03 and PK04. It stops at the walkway and carries on east of it.
+  - An overhead tote conveyor runs the whole line, with chutes down to every station. At the east end it turns north toward the flow racks.
+- **Parcel stations face both sides of the line:**
+  - South side: PK03 and PK04 (the modules' stations, unchanged), then 5 to 9 past the walkway.
+  - North side: 17 and 16 west of the walkway, 11 to 15 past it.
+  - Each station has a tan steel frame and stainless top, a box shelf, a monitor, printers, a scale plate, a chute, a dunnage machine, a blue lift table with totes, a mat and its number. Packers work a few of them.
+- **Truck pack:** three stations at the west end. PK10 (the ship module's station) is south of the line, two more are north of it, and the Pack Supply cart is between truck pack and parcel.
+- **Raised conveyor:** from the west end of the line, overhead across the main aisle to the outbound dock.
+- **Boxes:** raw box storage south of the east end of the line, replacing the east storage racks that stood there.
+- **Unchanged:** the Lead Hub stays north-west of the line with staging behind it. On the whiteboard it sits more directly north of truck pack; it can be moved if that matters.
+- Tested: every module still passes (`test/flow.mjs`), every module's start spot is still clear, and the forklift's charging area still has a way out to the main aisle.
+
+## 3D guides and believable light (Andrew, 2026-11-30)
+- **The guides are 3D now:**
+  - The floating target arrow is a solid, lit arrow (head and shaft) that spins.
+  - The floor chevrons are thick extruded chevrons hovering just above the floor.
+  - The halo rings and the green "done" burst are 3D rings.
+  - The arrow at the edge of the view is a 3D arrow.
+  - The scanner's laser is a thin 3D beam instead of a one-pixel line.
+- **Light and shading,** within what a Quest can run:
+  - Soft contact shadows under everything that stands on the floor, in the warehouse and the training room.
+  - Soft pools of light on the floor under the ceiling lights and LED panels.
+  - A little haze for depth in the warehouse (none in the training room).
+  - A warmer overhead light with more contrast.
+  - On PC, real shadows from the overhead light around you. In the headset they are off to keep the frame rate; the contact shadows and light pools still show.
+  - Automated tests run without real shadows (software GPU) unless the page is opened with `?test&shadows`.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
