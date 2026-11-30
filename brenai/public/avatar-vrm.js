@@ -311,24 +311,31 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
   function xmShut() { try { const f = document.getElementById('fly'); if (f) f.remove(); const r = document.getElementById('gameRow'); if (r) r.hidden = true; } catch {} }   /* the page's own menus, opened behind the ring, are put away again */
   function xmClose() { XM.open = false; XM.stack = 'main'; XM.page = 0; XM.in = null; if (XM.g) XM.g.visible = false; xmShut(); }
   /* The palm card: turn your left hand palm up, open, and a small card shows above it with what matters right now: during a game, the
-     game's score and clock (read off its page pieces); otherwise her last line (a subtitle), with where you are and the time.
+     game's score and clock (read off its page pieces), and the chat: the last lines, hers and yours, with where you are and the time.
      Tracked hands: the palm faces where the wrist joint's -Y points. Controllers: the left controller rolled a quarter turn either way. */
   const XP = { m: null, c: null, key: '', on: 0, at: 0 };
   function xpText() { const hud = (XD.seen || []).map(([el]) => el).filter(el => el.id && /Hud$|Watch$/.test(el.id)).map(el => (el.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (hud.length) return { title: 'Game', lines: hud.slice(0, 3) };
-    const last = [...document.querySelectorAll('#log .msg.her')].pop(); let said = ''; if (last) { const c = last.cloneNode(true); c.querySelectorAll('.nm, .pic, button').forEach(x => x.remove()); said = c.textContent.replace(/\s+/g, ' ').trim(); }
-    const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return { title: (places.names[here] || 'Her room') + '  ·  ' + t, lines: said ? [said] : ['She has not said anything yet.'] }; }
-  function xpDraw(info) { const c = XP.c, g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(28,18,56,0.86)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 34); g.fill(); g.strokeStyle = 'rgba(255,122,184,0.9)'; g.lineWidth = 4; g.stroke();
-    g.fillStyle = '#ffd166'; g.font = '600 30px Fredoka, sans-serif'; g.fillText(info.title.slice(0, 40), 28, 52); g.fillStyle = '#fff'; g.font = '500 30px Fredoka, sans-serif';
-    const words = info.lines.join('  ').split(' '), rows = []; let row = ''; for (const w of words) { const tr = row ? row + ' ' + w : w; if (g.measureText(tr).width > W - 56 && row) { rows.push(row); row = w; } else row = tr; } if (row) rows.push(row);
-    rows.slice(0, 5).forEach((r, i) => g.fillText(i === 4 && rows.length > 5 ? r + '...' : r, 28, 100 + i * 38)); XP.m.material.map.needsUpdate = true; }
+    const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), title = (places.names[here] || 'Her room') + '  ·  ' + t;
+    /* the chat: the last few lines, hers and yours, newest at the bottom */
+    const msgs = [...document.querySelectorAll('#log .msg')].slice(-8).map(m => { const c = m.cloneNode(true); c.querySelectorAll('.nm, .pic, button').forEach(x => x.remove()); return { who: m.classList.contains('her') ? 'her' : m.classList.contains('me') ? 'me' : 'sys', text: c.textContent.replace(/\s+/g, ' ').trim() }; }).filter(m => m.text);
+    return { title, hud: hud.slice(0, 3), msgs }; }
+  function xpDraw(info) { const c = XP.c, g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(28,18,56,0.88)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 34); g.fill(); g.strokeStyle = 'rgba(255,122,184,0.9)'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#ffd166'; g.font = '600 28px Fredoka, sans-serif'; g.fillText(info.title.slice(0, 44), 26, 46); let top = 60;
+    if (info.hud.length) { g.fillStyle = 'rgba(255,209,102,0.16)'; g.fillRect(18, top, W - 36, 44); g.fillStyle = '#ffd166'; g.font = '600 28px Fredoka, sans-serif'; g.fillText(info.hud.join('   ').slice(0, 46), 30, top + 31); top += 54; }
+    /* lay the chat out from the bottom up, wrapping each line, until the card is full */
+    g.font = '500 25px Fredoka, sans-serif'; const LH = 31, rows = [];
+    for (const m of info.msgs) { const label = m.who === 'her' ? 'Wizra: ' : m.who === 'me' ? 'You: ' : ''; const words = (label + m.text).split(' '); let row = ''; const out = []; for (const w of words) { const tr = row ? row + ' ' + w : w; if (g.measureText(tr).width > W - 56 && row) { out.push(row); row = w; } else row = tr; } if (row) out.push(row); out.forEach((r, k) => rows.push({ r, who: m.who, first: k === 0, label })); }
+    const fit = Math.floor((H - top - 18) / LH), show = rows.slice(-fit); let y = top + 26;
+    for (const row of show) { if (row.who === 'sys') { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText(row.r, 26, y); } else if (row.first && row.label) { g.fillStyle = row.who === 'her' ? '#ff9ad0' : '#9fd0ff'; g.fillText(row.label.trim(), 26, y); const lw = g.measureText(row.label).width; g.fillStyle = '#fff'; g.fillText(row.r.slice(row.label.length), 26 + lw, y); } else { g.fillStyle = '#fff'; g.fillText(row.r, 26, y); } y += LH; }
+    if (!show.length) { g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('No messages yet.', 26, y); }
+    XP.m.material.map.needsUpdate = true; }
   function xpFrame(hs, xf, now) { const left = hs.find(h => h.side === 'left');
-    if (!XP.m) { XP.c = document.createElement('canvas'); XP.c.width = 512; XP.c.height = 300; const t = new THREE.CanvasTexture(XP.c); t.colorSpace = THREE.SRGBColorSpace; XP.m = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false })); XP.m.renderOrder = 996; XP.m.userData.xr = 1; XP.m.visible = false; scene.add(XP.m); }
+    if (!XP.m) { XP.c = document.createElement('canvas'); XP.c.width = 640; XP.c.height = 520; const t = new THREE.CanvasTexture(XP.c); t.colorSpace = THREE.SRGBColorSpace; XP.m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1625), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false })); XP.m.renderOrder = 996; XP.m.userData.xr = 1; XP.m.visible = false; scene.add(XP.m); }
     let up = false; if (left && !XM.open && !left.fist && (left.pinch || 0) < 0.35 && (left.squeeze || 0) < 0.35) { if (left.kind === 'hand') up = xrB.set(0, -1, 0).applyQuaternion(left.q).y > 0.7; else up = Math.abs(xrB.set(1, 0, 0).applyQuaternion(left.q).y) > 0.75; }
     if (up !== !!XP.want) { XP.want = up; XP.at = now; } const showing = XP.want ? now - XP.at > 250 : !(now - XP.at > 300) && XP.on > 0;
     XP.on = Math.max(0, Math.min(1, XP.on + (showing ? 0.2 : -0.2))); XP.m.visible = XP.on > 0.01 && !!left; XP.m.material.opacity = XP.on; if (!XP.m.visible) return;
-    const info = xpText(), key = info.title + '|' + info.lines.join('|'); if (key !== XP.key) { XP.key = key; xpDraw(info); }
-    XP.m.position.copy(left.wrist || left.at).y += 0.11; if (xrHead(xf, xrA)) XP.m.lookAt(xrA); }
+    const info = xpText(), key = info.title + '|' + info.hud.join('|') + '|' + info.msgs.map(m => m.who + m.text).join('|'); if (key !== XP.key) { XP.key = key; xpDraw(info); }
+    XP.m.position.copy(left.wrist || left.at).y += 0.13; if (xrHead(xf, xrA)) XP.m.lookAt(xrA); }
   function xmFrame(hs, xf, now) { XM.xf = xf; const left = hs.find(h => h.side === 'left'), other = hs.find(h => h !== left && h.side !== 'left') || null;
     if (!XM.band) { XM.band = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0045, 8, 32), new THREE.MeshBasicMaterial({ color: '#ff7ab8', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })); XM.band.renderOrder = 997; XM.dot = new THREE.Mesh(new THREE.CircleGeometry(0.019, 24), new THREE.MeshBasicMaterial({ map: xmTex('☰', '', false), transparent: true, depthTest: false, side: THREE.DoubleSide })); XM.dot.renderOrder = 998; XM.band.userData.xr = XM.dot.userData.xr = 1; scene.add(XM.band, XM.dot); XM.band.ring = XM.band; }
     if (!left) { XM.band.visible = XM.dot.visible = false; return; }   /* (hand out of tracking: an open ring stays where it was) */
