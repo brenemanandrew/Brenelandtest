@@ -3,34 +3,70 @@ project: breneland
 by: Claude (cloud session)
 date: 2026-11-30
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle)
+title: Flat style 3D people prototype (kit/flatstyle): modular people, party group, dress up
 ---
 ## Done
-- kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference picture (toon ramp, flat colours, flat face marks, glasses, pearls, curly, swept, bob and long hair, blazer, cardigan, blouse, sleeveless top, shirt, trousers, skirt, raised hand pose, idle breathing and sway).
-- kit/flatstyle/index.html: self-contained viewer (only three.js 0.170 from the CDN) with the three people from the picture, cream room with arched windows, table with cup and salad bowl, OrbitControls, buttons for all three, each alone, and a turntable.
-- Screenshots shot-front.png and shot-angle.png, plus README with a direction for restyling Breneland's code-built people.
-- After Andrew's review (side view looked crazy, no hands): found and fixed a bug that stretched the whole lower body (trousers, legs, shoes) 2.3 times front to back; checked every person at 0, 45, 90, 135, 180 degrees.
-- Real stylised hands: palm, four two-part fingers and a thumb on every hand; Mia's raised hand is open, fingers up, palm out.
-- Idle animation: blinks, listening head turns and nods, weight shift, Mia's talking gestures, Theo's occasional shrug, Grace's slow nod and glance at the cup (on top of the breathing and sway).
-- New shot-side.png (each person at 90 degrees).
+- kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
+- kit/flatstyle/index.html: self-contained viewer (only three.js 0.170 from the CDN). Two scenes: Office (Grace, Theo, Mia from reference.png) and Party (Kofi, Walt, Ama, Rosa from reference2.png; names are placeholders). Each person alone, a turntable, tap a person to make them hop and wave, and a Dress up panel.
+- Round 2: fixed a scale bug that stretched the lower body front to back; real hands; idle animation.
+- Round 3 (Andrew's notes on Theo and Mia's arm):
+  - Theo's collar and lapels now lie on the chest (collar points flat on the shirt; jacket and cardigan edges hug the layer below).
+  - Real shoes: a sole with thickness, toe box, instep and heel; flats with the top of the foot for skirts; trouser hems rest on them.
+  - Faces: every person has clear eyes and a mouth. Theo has bold squeezed closed eyes, pained brows and a frown line. Marks are baked onto the head surface so they do not sink in at angles, and the mouth sits on top of a beard.
+  - Arms: each arm is one continuous tapered surface (bicep, slight elbow, forearm fuller near the elbow, flat wrist about 62 percent) flowing into the back of the hand. Bigger hands with separated fingers, palms to the thighs, thumb forward. Arms are posed by a two-bone solver: rest, raise, hip, chin, hold, toast.
+- Party people: beard, goatee, buzz cut, party hat, head wrap with knot, long curly hair, wide trousers, belt with buckle, tie, choker, pendant, long cardigan, held wine glass (sips), hand on hip, hand at chin, fuller builds.
+- Women have more natural curves: shaped bust, defined waist, rounder hips and seat, an S-curve from the side, curvier legs. Clothes follow them.
+- Motion is a little cartoony:
+  - bob with slight squash and stretch;
+  - weight shifts, head turns and nods that settle with a small overshoot;
+  - hair, earrings and pendant lag behind;
+  - each person has their own tempo;
+  - a tap-to-greet hop with a wave.
+- Modular: a person is a body (shared torso, leg, head and arm surfaces per build) plus parts in slots:
+  - slots: hair, headwear, glasses, beard, earrings, top, tie, bottom, belt, outer, necklace, shoes, held;
+  - live API: person.wear / remove / setColour / setBuild / setPose / greet;
+  - the Dress up panel in the viewer swaps options and colours live;
+  - README documents the slot API and how to add a garment.
+- Screenshots: shot-front, shot-angle, shot-side, shot-party, shot-dressup, shot-closeups (faces front and three-quarter, hands, feet for all 7).
+- Committed Andrew's inputs: reference2.png, feedback-theo.png, feedback-arm.png.
 
 ## Tested
-- node kit/flatstyle/test.mjs: 26 passed, 0 failed (no page errors, every hand has 4 fingers and a thumb, idle animation moves, canvas draws all three, each button shows the right person, turntable moves, fits a 390x844 phone viewport, inline copy matches flatstyle.js, no em dashes).
+- node kit/flatstyle/test.mjs: 39 passed, 0 failed:
+  - no page errors; index.html loads only three.js 0.170 from cdn.jsdelivr.net; the inline copy matches flatstyle.js; no em dashes;
+  - all 7 people load; every person has 2 eye marks and a mouth; every hand has 4 fingers and a thumb; shoes are real (about 6 to 7.5 cm tall, more than one piece);
+  - the idle animation moves; the Office and Party buttons work, as does a button per person; the turntable works;
+  - tapping a person selects them;
+  - every option of every slot swaps without errors for Theo and Rosa, and returning to the original outfit leaves the same mesh count (nothing orphaned);
+  - Dress up chips and swatches change the outfit live;
+  - fits a 390x844 phone.
+- Looked at every person at 0, 45, 90, 135, 180 degrees and at close-ups of faces, hands and feet, and fixed what showed up: a cardigan hem cut by wide trousers, a hip hand through the cardigan, skin showing at the shoulder under a sleeveless top, a chin arm through the chest, a gap at the crotch during the hop.
 - Screenshots and test ran with three.js served from a local npm copy (THREE_DIR), headless Chromium with SwiftShader.
 
 ## Not tested
-- Loading three.js from the real CDN in a browser (CDN answered from this sandbox with curl, but the headless runs used the local copy).
-- A real phone or touch input.
+- Loading three.js from the real CDN in a browser.
+- A real phone or touch input (tap-to-greet tested with a mouse click in headless Chromium).
+- Frame rate on a phone with all 7 people (the party scene has about 1,100 meshes; Rosa's curls are about 500 of them).
 - Anything inside Breneland-Next (not wired in, game code not seen).
 
 ## Fixed
-- Lampshade trousers, baggy legs and puddle shoes from the side (lower body stretched front to back by a scale bug).
+- Theo's collar floating off his chest.
+- Shoes that were flat dark shapes.
+- Theo's face reading as no eyes or mouth.
+- Wonky hands, and tube-like arms with no wrist.
+- Jagged edges on the head wrap and beard patches.
 
 ## Broken
 
 ## Open
-- Looks: bodies simpler and stiffer than the drawing (tube arms, no fabric folds), heads a bit small, Mia's ruffled neckline is a plain V, glasses arms float slightly off the head from some angles, Theo's shrug lifts the sleeves but not the blazer shoulders.
-- Theo adjusting his glasses was not done (shrug only).
+- Looks:
+  - Bodies are simpler than the drawings (no fabric folds).
+  - Heads are a little small.
+  - Mia's ruffled neckline is a plain V.
+  - The goatee and head wrap are simplified.
+  - Hands holding a glass or touching a chin read as a fist-like shape up close.
+  - Hanging hands still look a bit stiff from some angles.
+  - Glasses arms are thin straight lines.
+- Modularity: swapping one garment rebuilds the garment layers together (top, tie, bottom, belt, outer, necklace, shoes) because they depend on each other. setBuild and a skin change rebuild the whole person inside the same group.
 - To use in the game: skin weights per ring on the game's skeleton, merge meshes per material for crowds.
 
 ## Settings changed

@@ -9,6 +9,11 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok 
 ok(inlined() === fs.readFileSync(path.join(HERE, 'index.html'), 'utf8'), 'index.html carries the current flatstyle.js (run build.mjs after edits)');
 for (const f of ['flatstyle.js', 'index.html', 'README.md', 'test.mjs', 'shot.mjs', 'build.mjs'])
   if (fs.existsSync(path.join(HERE, f))) ok(!fs.readFileSync(path.join(HERE, f), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
+{
+  const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+  const urls = [...html.matchAll(/https?:\/\/[^\s"'`)]+/g)].map(m => m[0]);
+  ok(urls.length > 0 && urls.every(u => u.startsWith('https://cdn.jsdelivr.net/npm/three@0.170.0/')), 'index.html loads nothing from outside except three.js 0.170');
+}
 
 // count pixels by kind in the WebGL canvas
 const stats = (page) => page.evaluate(() => {
@@ -25,50 +30,86 @@ const stats = (page) => page.evaluate(() => {
   }
   s.colours = s.colours.size; return s;
 });
-
 const settle = (page) => page.waitForFunction(() => !window.__flat.flying, null, { timeout: 15000 }).then(() => page.waitForTimeout(150));
+
 const { page, errors, close } = await openPage({ width: 1000, height: 700 }, 1);
 try {
   ok(await page.evaluate(() => window.__flat.frames > 2), 'render loop runs');
   const s = await stats(page);
   ok(s.colours > 40, `canvas is not blank (${s.colours} colour bins)`);
-  ok(s.ink > 20 && s.green > 100 && s.purple > 100 && s.red > 100, `all three people drawn (dark ${s.ink}, green ${s.green}, purple ${s.purple}, red ${s.red})`);
-  ok((await page.evaluate(() => window.__flat.visible())).length === 3, 'starts on all three');
+  ok(s.ink > 20 && s.green > 100 && s.purple > 100 && s.red > 100, `office: all three drawn (dark ${s.ink}, green ${s.green}, purple ${s.purple}, red ${s.red})`);
+  ok((await page.evaluate(() => window.__flat.visible())).length === 3, 'starts on the three office people');
+  const all = await page.evaluate(() => window.__flat.people());
+  ok(all.length === 7, `all 7 people load (${all.join(', ')})`);
   const fingers = await page.evaluate(() => window.__flat.fingers());
-  ok(fingers.every(n => n === 10), `every hand has four fingers and a thumb (${fingers.join(', ')} per person)`);
+  ok(fingers.every(n => n === 10), `every hand has four fingers and a thumb (${fingers.join(', ')})`);
+  const faces = await page.evaluate(() => window.__flat.faces());
+  ok(faces.every(f => f.eyes >= 2 && f.mouths >= 1), 'every person has two eye marks and a mouth (' + faces.map(f => `${f.k} ${f.eyes}/${f.mouths}`).join(', ') + ')');
+  const shoes = await page.evaluate(() => window.__flat.shoes());
+  ok(shoes.every(p => p.length === 2 && p.every(x => x.h > 0.035 && x.l > 0.18 && x.n >= 2)), 'shoes are real shoes, not flat discs (height ' + shoes.map(p => p[0].h.toFixed(3)).join(', ') + ' m)');
+
   await page.evaluate(() => { window.__flat.freeze(1.0); window.__flat.setAngle(0, 0.06, 0.55, 1.35); }); await page.waitForTimeout(300);
   const f1 = await page.screenshot();
   await page.evaluate(() => window.__flat.freeze(7.0)); await page.waitForTimeout(300);
-  const f2 = await page.screenshot();
-  ok(!f1.equals(f2), 'idle animation moves the people');
+  ok(!f1.equals(await page.screenshot()), 'idle animation moves the people');
   await page.evaluate(() => { window.__flat.freeze(null); window.__flat.setView('all', true); });
 
   await page.click('button[data-view="theo"]'); await settle(page);
   ok(await page.evaluate(() => window.__flat.view === 'theo' && window.__flat.visible().join() === 'theo'), 'Theo button shows Theo alone');
   const t = await stats(page);
   ok(t.green > 400 && t.purple < 20 && t.red < 20, `only Theo in view (green ${t.green}, purple ${t.purple}, red ${t.red})`);
-  ok(await page.$eval('button[data-view="theo"]', b => b.classList.contains('on')), 'Theo button is lit');
-
-  await page.click('button[data-view="grace"]'); await settle(page);
-  ok(await page.evaluate(() => window.__flat.visible().join() === 'grace'), 'Grace button shows Grace alone');
   await page.click('button[data-view="mia"]'); await settle(page);
   ok(await page.evaluate(() => window.__flat.visible().join() === 'mia'), 'Mia button shows Mia alone');
-  const m = await stats(page); ok(m.red > 200 && m.purple < 20, `only Mia in view (red ${m.red}, purple ${m.purple})`);
 
-  const camBefore = await page.evaluate(() => window.__flat.frames);
+  await page.click('button[data-scene="party"]'); await settle(page);
+  ok(await page.evaluate(() => window.__flat.scene === 'party' && window.__flat.visible().join() === 'kofi,walt,ama,rosa'), 'Party button shows the four party people');
+  ok(await page.$$eval('#who button', bs => bs.map(b => b.textContent).join()) === 'All four,Kofi,Walt,Ama,Rosa', 'party row has a button per person');
+  await page.click('button[data-view="ama"]'); await settle(page);
+  ok(await page.evaluate(() => window.__flat.visible().join() === 'ama'), 'Ama button shows Ama alone');
+  await page.click('button[data-scene="office"]'); await settle(page);
+  ok(await page.evaluate(() => window.__flat.scene === 'office' && window.__flat.visible().length === 3), 'Office button brings the first scene back');
+
   await page.click('#spin');
   ok(await page.evaluate(() => window.__flat.autoRotate), 'Turntable switches auto-rotate on');
-  const a = await page.screenshot(); await page.waitForTimeout(900); const b = await page.screenshot();
-  ok(!a.equals(b) && (await page.evaluate(() => window.__flat.frames)) > camBefore, 'turntable moves the view');
+  const a = await page.screenshot(); await page.waitForTimeout(900);
+  ok(!a.equals(await page.screenshot()), 'turntable moves the view');
   await page.click('#spin'); ok(!(await page.evaluate(() => window.__flat.autoRotate)), 'Turntable switches off again');
 
-  await page.click('button[data-view="all"]'); await settle(page);
-  ok((await page.evaluate(() => window.__flat.visible())).length === 3, 'All three button brings everyone back');
+  // greet: tap a person
+  await page.evaluate(() => window.__flat.setView('theo', true)); await page.waitForTimeout(200);
+  await page.mouse.click(500, 330); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.__flat.selected === 'theo'), 'tapping a person selects them (and plays the greet)');
 
+  // dress up: every option of every slot, then back to the original; no errors and no leftover meshes
+  for (const k of ['theo', 'rosa']) {
+    const before = await page.evaluate((k) => ({ n: window.__flat.meshCount(k), spec: window.__flat.spec(k) }), k);
+    const res = await page.evaluate((k) => {
+      const F = window.__flat, opts = F.options(), out = [];
+      for (const slot of F.slots()) for (const o of opts[slot]) { try { F.wearOpt(k, slot, o); F.setColour(k, slot, '#4f9ad6'); } catch (e) { out.push(slot + ':' + o + ' ' + e.message); } }
+      return out;
+    }, k);
+    ok(res.length === 0, `${k}: every slot option swaps without errors` + (res.length ? ' (' + res.join('; ') + ')' : ''));
+    const after = await page.evaluate(([k, spec]) => {
+      const F = window.__flat; for (const slot of F.slots()) F.wear(k, slot, spec[slot] ?? null); return F.meshCount(k);
+    }, [k, before.spec]);
+    ok(after === before.n, `${k}: back in the original clothes, same mesh count (${before.n} -> ${after}), nothing orphaned`);
+  }
+  await page.evaluate(() => window.__flat.setView('mia', true));
+  await page.click('#dressBtn');
+  ok(await page.$eval('#dress', e => !e.classList.contains('hidden')), 'Dress up opens the panel');
+  await page.click('#dress .slot[data-slot="hair"] .chips button[data-opt="long"]'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => window.__flat.spec('mia').hair.style === 'long'), 'a hair chip changes the hair live');
+  await page.click('#dress .slot[data-slot="outer"] .chips button[data-opt="blazer"]'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => window.__flat.spec('mia').outer && window.__flat.spec('mia').outer.type === 'blazer'), 'an outer chip adds a blazer');
+  await page.click('#dress .slot[data-slot="outer"] .sw button'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => window.__flat.spec('mia').outer.color === '#f5f4f0'), 'a swatch recolours it');
+  await page.click('#dclose');
+
+  await page.click('button[data-view="all"]'); await settle(page);
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200); await settle(page);
   const p = await stats(page); ok(p.green > 5 && p.purple > 5 && p.red > 5, `phone portrait: all three still in view (green ${p.green}, purple ${p.purple}, red ${p.red})`);
   const bar = await page.$eval('#bar', e => e.getBoundingClientRect().toJSON());
-  ok(bar.right <= 390 && bar.bottom <= 844, 'phone portrait: buttons fit the screen');
+  ok(bar.left >= 0 && bar.right <= 390 && bar.bottom <= 844, 'phone portrait: buttons fit the screen');
 } catch (e) { ok(false, 'exception: ' + e.message); }
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await close();

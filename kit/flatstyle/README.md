@@ -1,78 +1,161 @@
 # Breneland flat style (prototype)
 
-Real 3D people in the soft flat vector look of `reference.png`: flat colours, a gentle two-tone shade, no textures,
-no outlines, simple face marks. Built only from code (smooth shapes), no models, no AI services.
+Real 3D people in the soft flat vector look of `reference.png` and `reference2.png`: flat colours, a gentle two-tone shade,
+no textures, no outlines, simple face marks. Built only from code (smooth shapes), no models, no AI services.
 
-Open `index.html` (it only needs three.js from the CDN). Drag to turn, pinch or scroll to zoom. Buttons: All three, Grace,
-Theo, Mia (each alone), Turntable (auto-rotate).
+Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pinch or scroll to zoom.
+- **Office** / **Party**: the two groups (the three people from `reference.png`, the four from `reference2.png`).
+- A button per person shows them alone; **All three** / **All four** go back to the group.
+- **Turntable** spins the view.
+- **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
+- **Dress up**: per slot a row of options and colour swatches; changes are live.
 
 ![front](shot-front.png)
 ![angle](shot-angle.png)
 ![side](shot-side.png)
+![party](shot-party.png)
+![dress up](shot-dressup.png)
+![close-ups](shot-closeups.png)
 
 ## Files
-- `flatstyle.js` - the module. `makePerson(THREE, spec)` returns `{ group, update(t), head, arms, spec }`.
-  Add `group` to the scene and call `update(seconds)` each frame for the idle breathing and sway.
-- `index.html` - the viewer. It carries a copy of `flatstyle.js` inline, so it works on its own.
-  After editing `flatstyle.js` run `node kit/flatstyle/build.mjs` to refresh that copy (the test fails if they differ).
-- `shot.mjs` - renders `shot-front.png`, `shot-angle.png` and `shot-side.png` (each person at 90 degrees) headlessly (Playwright).
-  `ANGLES=1` also renders every person at 0, 45, 90, 135 and 180 degrees, `HANDS=1` hand close-ups (pass an output folder).
-- `test.mjs` - headless check: no page errors, the canvas draws all three, each button shows the right person, the turntable
-  moves, the page fits a phone. Run `node kit/flatstyle/test.mjs`.
+- `flatstyle.js` - the module. `index.html` carries a copy of it inline so it works on its own; after editing
+  `flatstyle.js` run `node kit/flatstyle/build.mjs` (the test fails if the copy is stale).
+- `shot.mjs` - renders the screenshots headlessly (Playwright): front, angle, side (each person at 90 degrees), party,
+  dress-up and a close-up sheet (each person's face front and three-quarter, a hand, the raised or posed hand, the feet).
+  `ANGLES=1` also renders every person at 0, 45, 90, 135, 180 degrees, `HANDS=1` extra hand close-ups (pass an output folder).
+- `test.mjs` - headless check (see Tested below). Run `node kit/flatstyle/test.mjs`.
   If the sandbox cannot reach the CDN, `npm install three@0.170.0` in a folder outside the repo and set
-  `THREE_DIR=<that folder>/node_modules/three`; the CDN requests are then served from it (screenshots and test only).
+  `THREE_DIR=<that folder>/node_modules/three`; CDN requests are then served from it (screenshots and test only).
+- `reference.png`, `reference2.png`, `feedback-*.png` - Andrew's pictures and review screenshots.
 
-## The spec
+## Using it
 ```js
-makePerson(THREE, {
-  sex: 'f' | 'm', build: 0..1, height: 1, skin: '#f2c8a8', seed: 3,
-  hair: { style: 'curly' | 'swept' | 'bob' | 'long' | 'none', color, color2, fringe: 1 | -1, sweep: 1 | -1 },
-  top: { type: 'blouse' | 'sleeveless' | 'shirt' | 'tee', color, sleeves: 'long' | 'short' | 'none' },
-  outer: { type: 'blazer' | 'cardigan', color, lapel } | null,
-  bottom: { type: 'trousers' | 'skirt', color }, shoes: '#4a3328',
-  glasses: { shape: 'round' | 'rect', color } | null,
-  necklace: { type: 'pearls' | 'chain', color } | null, earrings: '#5aa7d6' | null,
-  face: { expression: 'neutral' | 'smile' | 'wince' | 'closed' | 'concerned' | 'worried', lips, brows, blush, look },
-  pose: { raiseHand: 'left' | 'right' | null, turn: radians },
-  anim: { blink: true, listen: true, nodPeriod: 5.5, glance: { yaw, pitch, period }, shrug: { period }, talk: true },
-});
+import * as THREE from 'three';
+import { makePerson, PARTY_PEOPLE } from './flatstyle.js';
+const kofi = makePerson(THREE, PARTY_PEOPLE.kofi);
+scene.add(kofi.group);
+renderer.setAnimationLoop(() => kofi.update(clock.getElapsedTime()));
+
+kofi.wear('outer', { type: 'cardigan', color: '#7d4ba0' });   // swap a part, live
+kofi.remove('headwear');                                       // take one off
+kofi.setColour('bottom', '#29406a');                           // recolour a part
+kofi.setBuild(0.9);                                            // change the build (rebuilds this person)
+kofi.setPose('left', 'hip');                                   // rest | raise | hip | chin | hold | toast
+kofi.greet(clock.getElapsedTime());                            // hop and wave once
 ```
-`REFERENCE_PEOPLE` holds the three from the picture (Grace, Theo, Mia; the names are placeholders).
+
+## Body and slots (the modular part)
+A person is a **body** plus **parts in slots**.
+
+The body (`makeBody`) holds the shared surface description for the person's sex and build, and every part is built from it:
+- `tr(y)`: torso half-width by height. `radial(y, theta)` adds the bust, seat and small-of-back curves for women, so the side
+  view has an S-curve. `torsoShape(off)` and `torsoShell({ y0, y1, off, gap, extra })` give a shell `off` metres above the skin.
+  `torsoPoint(x, y, off)` gives a point on the front of any layer.
+- `legP(y)`: the leg profile. `ctx.legs` are the leg groups.
+- `surf(yaw, pitch, lift)`, `headPatch(...)`, `place(...)` and `bake(...)`: points, patches and flat marks on the head surface.
+- `ctx.arms[side]`: shoulder, elbow and hand frames from the arm solver. `addArmTube(ctx, arm, { from, to, rad }, material)`
+  makes a surface that follows the arm (the skin and every sleeve use it).
+- Anchors: `body`, `hips`, `upper` (sways and breathes), `head`, and `hairRoot` (lags the head a little).
+
+Because garments are offset shells of these profiles, any garment fits any build and moves with it. There is no fitting step.
+
+**Slots:**
+
+| Slot | Spec | Options |
+| --- | --- | --- |
+| hair | `{ style, color, color2, fringe, sweep }` | none, buzz, swept, curly, bob, long, longcurly |
+| headwear | `{ type, color, color2 }` | partyhat, wrap |
+| glasses | `{ shape, color, thick }` | round, rect |
+| beard | `{ style, color }` | full, goatee (the mouth is drawn on top of it) |
+| earrings | colour | small studs with a little swing |
+| top | `{ type, color, neck, sleeves, tucked, loose }` | tee, blouse, shirt, sleeveless, vneck; neck crew, v, scoop, shirt |
+| tie | colour | only with a shirt |
+| bottom | `{ type, color }` | trousers, wide, skirt |
+| belt | `{ color, buckle, width }` | |
+| outer | `{ type, color, lapel }` | blazer, cardigan, longcardigan |
+| necklace | `{ type, color, gem }` | pearls, chain, pendant, choker |
+| shoes | colour (or `{ color, sole }`) | loafers; flats with a skirt |
+| held | `{ type: 'glass', color }` | a wine glass, held in a hold or toast pose |
+
+`SLOTS`, `SLOT_OPTIONS` and `SLOT_KEY` are exported for UIs.
+
+**What a swap rebuilds:**
+- Most slots rebuild only themselves.
+- The garment layers (top, tie, bottom, belt, outer, necklace, shoes) depend on each other: a neckline sets where the jacket
+  lapels lie, a skirt changes the shoes and the arm rest pose, a tucked top changes the waistband. So swapping any of them
+  rebuilds that layer set, not the body.
+- A beard also rebuilds the face marks, so the mouth sits on it.
+- `setBuild` and a skin colour change rebuild the whole person, inside the same `group`.
+
+Every mesh a part adds is recorded and disposed on removal; the test checks there is nothing left over.
+
+**Adding a garment** is a small entry in `BUILDERS` (or a new branch in an existing builder): a function `(ctx, spec)` that
+adds meshes through `ctx.mesh` / `ctx.U` / `ctx.add` / `addArmTube`, using the body's shells. For example, a waistcoat would be:
+```js
+waistcoat: (ctx, w) => {
+  const m = toonMat(ctx.THREE, w.color, { side: ctx.THREE.DoubleSide });
+  ctx.U(new ctx.THREE.Mesh(ctx.torsoShell({ y0: 0.95, y1: ctx.L.topTop, off: ctx.L.topOff + 0.008,
+    gap: (y) => 0.3 + Math.max(0, y - 1.2) * 2 }), m));
+},
+```
+Add the slot name to `SLOTS` (and to `CLOTHING` if it layers with the others) and its options to `SLOT_OPTIONS`.
 
 ## How it is built
-- One shape generator, `ringShell`: rings stacked up the body with an oval cross-section and an optional opening at the front.
-  It makes the torso, every top (necklines are the opening), open blazers and cardigans (lapels are a vertex-colour band at
-  the opening edge), trousers, skirts, legs and the bob and short hair. Clothes are thin shells a few millimetres off the
-  body, so there are no gaps and nothing to fit.
-- Arms are capsules on a shoulder, elbow and hand pivot, so poses are a few rotations.
-- Hands (`buildHand`): a soft palm, four two-part fingers and a two-part thumb, relaxed and slightly curled at the sides,
-  open with fingers up for a raised hand (that hand is kept palm-out in body space whatever the arm does).
-- Idle animation (`update(t)`): breathing, a slow weight shift, listening head turns and small nods, blinks (eyes squash, now and
-  then a double blink), plus per-person gestures from `anim`: Grace glances down at the cup, Theo shrugs now and then, Mia's
-  raised hand makes small talking gestures. All are smooth loops on the clock, no state.
-- Faces are flat unlit marks (`MeshBasicMaterial`) placed on the head ellipsoid: oval eyes or closed-eye arcs, brows tilted per
-  expression, a stroke or lip shape for the mouth, a soft nose bump, blush. Glasses are thin rings or rounded frames.
-- Shading: `MeshToonMaterial` with a 3-step ramp, a strong ambient fill and one soft key light. No shadows except a soft
-  blob under each person.
-- About 150 to 250 meshes per person, shared materials per colour. Fine for a handful of characters; for a town full of
-  people, merge each person's static parts per material (`BufferGeometryUtils.mergeGeometries`) to cut draw calls.
+- **Shells.** One generator, `ringShell`: rings stacked up the body with an oval cross-section, an optional front opening
+  and an extra radius by angle. It makes the torso, tops, jackets, trousers, skirts, legs and most hair.
+  - Jackets lie on the chest near their opening (the shell hugs the layer below there), and lapels are a colour band.
+  - Shirt collars and ties are flat pieces mapped onto the shirt surface.
+- **Arms.**
+  - A small two-bone solver puts the wrist on a target, with the elbow toward a pole and the hand oriented by finger and
+    palm directions. Poses: rest, raise (palm out), hip, chin, hold and toast (wine glass).
+  - Each arm is one continuous tapered surface rebuilt every frame along shoulder, elbow and wrist. The upper arm is fuller
+    at the bicep, there is a slight elbow, and the forearm is fuller near the elbow and narrows to a flat wrist (about 62
+    percent). The wrist runs straight into the back of the hand. Sleeves follow the same path.
+- **Hands.** A soft palm, four two-part fingers side by side and a two-part thumb on the forward side. At rest the palms
+  face the thighs.
+- **Shoes.** A footprint sole with thickness, plus an upper that is low at the toe, rises over the instep and holds the
+  heel. With a skirt they are flats showing the top of the foot.
+- **Faces.** Flat unlit marks baked onto the head surface (or onto the beard), so they never sink in at an angle. Each face
+  has open eyes with a highlight (or bold closed arcs for a wince or a laugh), brows tilted per expression, lips or a mouth
+  stroke or an open smile, a soft nose and optional blush.
+- **Hair and headwear.**
+  - Shells, curls (spheres scattered over the shell), and patches on the head that run between two pitch lines so their
+    edges are clean curves (buzz cut, beards, head wrap).
+  - Party hat and wrap knot.
+- **Shading.** `MeshToonMaterial` with a 3-step ramp, a strong ambient fill and one soft key light. No shadows except a
+  soft blob under each person.
+- **Motion.** All of it is a function of time, so it loops and can be frozen for screenshots, with a small one-shot greet
+  on top.
+  - Breathing, a rhythmic bob with slight squash and stretch, and a weight shift that steps side to side and settles with
+    a small overshoot.
+  - Listening head turns and nods with springy settles, and blinks.
+  - Hair, earrings and the pendant lag a little behind.
+  - Per-person gestures, each with its own tempo: Grace nods and glances at the cup, Theo shrugs, Mia's raised hand
+    talks, Kofi and Walt sip, Ama taps her chin, Rosa laughs.
+- **Draw calls.** About 80 to 530 meshes per person (curly hair is the most), with materials shared per colour. That is
+  fine for a handful of people. For a crowd, merge each person's static parts per material.
 
-## How close it is to the reference
-Clearly the same family: palette, flat faces, glasses, hair shapes, the cream room with arched windows, the cup and bowl.
-Differences: the bodies are simpler and stiffer than the drawing (tube arms, no fabric folds), the heads are a bit small, faces are more minimal (no eyelids, nose is a bump), Mia's ruffled neckline is a plain V, and Theo's wince reads
-more as "eyes shut, worried" than a grimace.
+## How close it is to the references
+It is clearly the same family: the palettes, flat faces, glasses, hair shapes, the cream room with arched windows, party
+hat, head wrap, wine glasses.
+
+What still differs:
+- Bodies are simpler than the drawings (no fabric folds or creases).
+- Heads are a bit small next to the drawings.
+- Mia's ruffled neckline is a plain V.
+- The goatee and the head wrap are simplified.
+
+See the update note for anything found in the last review.
 
 ## Direction for Breneland (not wired in)
 Breneland-Next already has code-built people (`human.js`) and toon materials (`toon.js`). I could not see that code, so this is
 a direction, not a drop-in:
-1. Keep the game's skeleton and animation, and swap the look: use `toonRamp`/`toonMat` (3-step ramp, ambient-heavy light) in
-   place of the current toon setup to get this softer flat shading.
-2. Use `ringShell` for bodies and clothes: the same profile function drives skin, tops, jackets and skirts, so a new outfit is
-   a colour and an opening shape, not a new model. For skinning, give each ring the weight of the bone it sits on (spine,
-   hips, thighs) instead of the plain groups used here.
-3. Reuse the face kit (eyes, brows, mouth, blush as flat marks on the head) for expressions: swapping marks is cheap, so
-   emotes can change the face too.
-4. The character creator could expose the spec above directly: build, skin, hair style and colour, top, outer, bottom,
-   glasses, jewellery, expression.
+1. Keep the game's skeleton and animation, and swap the look: `toonRamp` / `toonMat` (3-step ramp, ambient-heavy light) give
+   this softer flat shading.
+2. Use the body-plus-slots model for the character creator and shops: a shop item is a slot spec, `wear()` puts it on, and
+   garments fit every build because they are shells of the body's profiles. For skinning on the game's rig, give each ring the
+   weight of the bone it sits on (spine, hips, thighs) and drive the arm solver from the rig's arm bones.
+3. Reuse the face kit (flat marks baked on the head) for expressions and emotes, and `greet()`-style one-shots for emotes.
 
-Reusable as is: `toonRamp`, `toonMat`, `flatMat`, `ringShell`, the face builder, hair builders, glasses, and the spec format.
+Reusable as is: `toonRamp`, `toonMat`, `flatMat`, `ringShell`, the body context, the slot builders, `buildHand`, `buildShoe`,
+`buildGlass`, the arm solver and arm surface, and the spec format.
