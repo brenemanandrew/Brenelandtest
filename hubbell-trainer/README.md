@@ -367,6 +367,25 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - **Records:** a finished run appeared in everyone's records, and they are refused without the PIN.
   - **Not tested:** the container build itself (no Docker here) and a real Quest.
 
+## Palm gestures and a cleaner wrist menu (Andrew, 2026-11-30)
+- **The board lives in your left palm:**
+  - Hold the hand out palm up and open, and the board pops up over your palm and follows it.
+  - Close your hand and it locks where it is; drop your hand and it stays.
+  - Palm up again and it snaps back to your hand.
+  - X still brings it in front of you.
+  - This replaces the closed-fist version.
+- **The wristband shows when the back of your left hand is up** (and you look at it). It has your step and the Menu button for the round menu.
+- **On controllers,** the drawn left hand's palm is used: roll the controller palm up for the board, a firm grip with the trigger loose is a closed hand, and back up is the wristband.
+- **The round wrist menu is trimmed:**
+  - **Removed:** Board here (the palm does that), Pull to move (retired: walk with the stick or for real), and Comfort vignette (now always off, so the view looks like real life).
+  - **Left:** Hide board, Busy floor, Guide arrows, Screenshot, Record, Voice, Leave module (Main menu outside a module), Close.
+- **The controls check teaches it,** with three headset steps after "Touch a button": "The board in your hand" (palm up), "Leave the board there" (close it), and "Your wristband" (back of the hand up).
+- Tested in the Quest 3 emulator with a tracked left hand (`test/palm.mjs`):
+  - The board followed the open palm, locked when the hand closed, stayed when the hand dropped, and came back on palm up.
+  - The wristband showed with the back of the hand up and not with the palm up.
+  - The three tutorial steps advanced on the real gestures.
+  - **Not yet tried on a real Quest 3.** The palm direction for tracked hands follows the WebXR joint convention (the wrist joint's -Y leaves the palm). If it feels reversed on the headset, it is one setting to flip.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
