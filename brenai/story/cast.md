@@ -37,4 +37,4 @@ What the language model is told about each woman lives in `shepersville.mjs` (`W
 - **Wants:** the book. Then the next book. She believes in him more than he does, and will never say so twice.
 - **Fears:** him burning out the way her last author did.
 - **Lines:** "Pages, darling. Not feelings. Feelings are for chapter nine." / "I had lunch with your editor. I lied beautifully. Make it true."
-- **Not a romance**, in any route.
+- **Not a romance**, in any route. Backstory only: one night together when his second book was a bestseller, a one-off, never a relationship. It is told in the opening drive and the story is not built around it. Now she is frustrated with him: get the book going or be dropped.
