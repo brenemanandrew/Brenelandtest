@@ -1042,6 +1042,23 @@ async function handle(req, res) {
       // "Wizra: ..." typed by an owner: the line is put down as hers. It goes into the record as her own turn, so to her it is something she said.
       /* Story truths: something the player declares to have happened. POST { add: text } stores it (it is then in every prompt), { remove: text } takes one out, GET lists them. */
       // Little Shepersville (specs/little-shepersville-routes.md): the story mode's own save (db.story) and its routes. Free play is untouched.
+      /* Narration takes for the drive (public/record.html, owner only): the lines come from story/narration.md, each take is kept as sent in DATA_DIR/narration */
+      if (url.pathname.startsWith('/api/narration')) { if (!isOwner()) return json(res, 403, { error: 'Only an owner can record narration.' });
+        const ND = path.join(DATA_DIR, 'narration'); fs.mkdirSync(ND, { recursive: true }); const PF = path.join(ND, 'picks.json'); let picks = {}; try { picks = JSON.parse(fs.readFileSync(PF, 'utf8')); } catch {}
+        const okN = n => /^\d{2}$/.test(n), okId = id => /^\d{2}-\d+\.(webm|m4a|ogg|wav)$/.test(id);
+        if (url.pathname === '/api/narration' && req.method === 'GET') { let md = ''; try { md = fs.readFileSync(path.join(STORY_DIR, 'narration.md'), 'utf8'); } catch {}
+          const lines = []; for (const m of md.matchAll(/^\|\s*(\d{2})\s*\|\s*([^|]*?)\s*\|\s*([^|]+?)\s*\|\s*$/gm)) lines.push({ n: m[1], when: m[2], text: m[3] });
+          const takes = {}; for (const f of fs.readdirSync(ND)) if (okId(f)) { const st = fs.statSync(path.join(ND, f)); (takes[f.slice(0, 2)] = takes[f.slice(0, 2)] || []).push({ id: f, size: st.size, at: st.mtimeMs }); }
+          for (const k in takes) takes[k].sort((x, y) => x.at - y.at); return json(res, 200, { lines, takes, picks }); }
+        if (url.pathname === '/api/narration/take' && req.method === 'POST') { const n = String(url.searchParams.get('n') || ''); if (!okN(n)) return json(res, 400, { error: 'which line?' });
+          const t = String(req.headers['content-type'] || ''), ext = /mp4|m4a|aac/.test(t) ? 'm4a' : /ogg/.test(t) ? 'ogg' : /wav/.test(t) ? 'wav' : 'webm';
+          const parts = []; let size = 0; await new Promise((resolve, reject) => { req.on('data', c => { size += c.length; if (size > 12e6) req.destroy(); else parts.push(c); }); req.on('end', resolve); req.on('error', reject); });
+          if (size > 12e6 || size < 200) return json(res, 400, { error: size < 200 ? 'That take came through empty.' : 'That take is too long (12 MB at most).' });
+          const id = n + '-' + Date.now() + '.' + ext; fs.writeFileSync(path.join(ND, id), Buffer.concat(parts)); if (!picks[n]) { picks[n] = id; fs.writeFileSync(PF, JSON.stringify(picks)); } return json(res, 200, { id, size }); }
+        if (url.pathname === '/api/narration/pick' && req.method === 'POST') { const b = await readBody(req), n = String(b.n || ''), id = String(b.id || ''); if (!okN(n) || !okId(id) || id.slice(0, 2) !== n) return json(res, 400, { error: 'which take?' }); picks[n] = id; fs.writeFileSync(PF, JSON.stringify(picks)); return json(res, 200, { picks }); }
+        if (url.pathname === '/api/narration/delete' && req.method === 'POST') { const b = await readBody(req), id = String(b.id || ''); if (!okId(id)) return json(res, 400, { error: 'which take?' }); try { fs.unlinkSync(path.join(ND, id)); } catch {} const n = id.slice(0, 2); if (picks[n] === id) { delete picks[n]; fs.writeFileSync(PF, JSON.stringify(picks)); } return json(res, 200, { picks }); }
+        if (url.pathname === '/api/narration/file' && req.method === 'GET') { const id = String(url.searchParams.get('id') || ''); if (!okId(id)) return json(res, 400, { error: 'which take?' }); const ext = id.split('.').pop(); return sendFile(req, res, path.join(ND, id), { webm: 'audio/webm', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav' }[ext], 'no-store'); }
+        return json(res, 404, { error: 'no such route' }); }
       if (url.pathname.startsWith('/api/story/')) { const act = url.pathname.slice(11), S = db.story, post = req.method === 'POST', b = post ? await readBody(req) : {};
         const done = r => { if (r && r.error) return json(res, r.code || 400, { error: r.error }); save(); return json(res, 200, r); };
         if (act === 'state' && !post) return json(res, 200, S ? LS.view(S) : { on: false });

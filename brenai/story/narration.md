@@ -19,12 +19,13 @@ His thoughts on the drive into town. Each line plays with its floating text over
 | 12 | After black, the cabin | Okay. Unpack. Coffee. Find someone who knows this town better than I do. |
 
 ## How to record
+- Easiest: open **brenai.fly.dev/record.html** on your phone (signed in as the owner). Every line is there with Record, Play, Use and Delete; takes are saved on the server as you go.
 - Phone voice memo app is fine. A quiet room; a closet full of clothes is the best cheap booth.
 - Phone about a hand's width from your mouth, a little to the side (no puffs on P and B).
 - Say each line twice, with a two-second pause before, between and after.
 - Talk like he is thinking to himself: low, tired, a bit dry. Not acted big.
 - One file per line, named by number: 01, 02, ... 12. Any format (m4a, mp3, wav).
-- Send them here in the chat, or put them in a Google Drive folder and tell me its name.
+- Or with a voice memo app: send the files here in the chat, or put them in a Google Drive folder and tell me its name.
 
 ## What happens to them
 Best take of each picked, trimmed, cleaned of hiss, levelled, with a little car-cabin room sound and road hum under them. They sit on the drive's timeline with the text. Without recordings the drive plays with text only.

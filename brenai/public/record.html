@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Narration: the drive</title>
+<style>
+  :root { --bg:#16121f; --card:#221c30; --line:#3a3150; --text:#f2eef6; --dim:#a99fbd; --hot:#ff6fa5; --ok:#6fd3a0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding:14px 14px 90px; }
+  h1 { font-size:20px; margin:4px 0 2px; } .sub { color:var(--dim); font-size:14px; margin:0 0 12px; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0 10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .meter { flex:1; min-width:120px; height:10px; border-radius:5px; background:var(--line); overflow:hidden; } .meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),#ffd36f 70%,var(--hot)); transition:width .05s; }
+  .count { color:var(--dim); font-size:14px; }
+  button { font:inherit; border:0; border-radius:12px; padding:10px 14px; background:var(--line); color:var(--text); cursor:pointer; }
+  button:disabled { opacity:.45; }
+  .card { background:var(--card); border-radius:16px; padding:14px; margin:0 0 12px; border:2px solid transparent; }
+  .card.done { border-color:rgba(111,211,160,.35); } .card.rec { border-color:var(--hot); }
+  .top { display:flex; gap:8px; align-items:baseline; color:var(--dim); font-size:13px; } .num { font-weight:700; color:var(--text); font-size:15px; }
+  .text { font-size:21px; line-height:1.4; margin:8px 0 12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .recb { background:var(--hot); color:#fff; font-weight:700; min-width:130px; } .recb.on { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .time { color:var(--dim); font-variant-numeric:tabular-nums; min-width:44px; }
+  .takes { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  .take { display:flex; gap:6px; align-items:center; background:rgba(255,255,255,.05); border-radius:10px; padding:6px 8px; font-size:14px; }
+  .take .lbl { flex:1; color:var(--dim); } .take.pick .lbl { color:var(--ok); font-weight:600; }
+  .take button { padding:6px 10px; font-size:14px; }
+  .msg { color:#ffb070; font-size:14px; margin:6px 0 0; min-height:1em; }
+  .tips { background:var(--card); border-radius:14px; padding:10px 14px; color:var(--dim); font-size:14px; margin:0 0 12px; } .tips summary { color:var(--text); cursor:pointer; }
+</style>
+</head>
+<body>
+<h1>Narration: the drive</h1>
+<p class="sub">Tap Record, wait for the count, read the line, tap Stop. Each take is saved straight away. The green take is the one used; tap Use on another to change it.</p>
+<details class="tips"><summary>Recording tips</summary>
+  <p>A quiet room (a closet full of clothes is a good cheap booth). Phone a hand's width from your mouth, a little to the side. Low, tired, a bit dry: he is thinking to himself, not performing. Do as many takes as you like.</p>
+</details>
+<div class="bar">
+  <button id="micBtn">Turn the mic on</button>
+  <div class="meter" title="Your level: aim for the yellow on the loud words"><i id="lvl"></i></div>
+  <span class="count" id="count"></span>
+</div>
+<div id="list"></div>
+<p class="msg" id="msg"></p>
+<script>
+const $ = s => document.querySelector(s), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); for (const c of k) if (c != null) e.append(c); return e; };
+let stream = null, ctx = null, an = null, buf = null, data = { lines: [], takes: {}, picks: {} }, rec = null, recN = '', t0 = 0, tick = null, player = null;
+const say = t => { $('#msg').textContent = t || ''; };
+async function api(path, opt) { const r = await fetch(path, opt); let j = {}; try { j = await r.json(); } catch {} if (r.status === 401) throw new Error('Sign in on this site first (open the main page, sign in, then come back here).'); if (!r.ok) throw new Error(j.error || ('Error ' + r.status)); return j; }
+async function load() { try { data = await api('/api/narration'); draw(); } catch (e) { say(e.message); } }
+const fmt = ms => { const s = Math.max(0, ms / 1000); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+function draw() {
+  const list = $('#list'); list.textContent = '';
+  let done = 0;
+  for (const L of data.lines) {
+    const takes = data.takes[L.n] || [], pick = data.picks[L.n]; if (pick) done++;
+    const on = recN === L.n;
+    const b = el('button', { className: 'recb' + (on ? ' on' : ''), textContent: on ? '■ Stop' : (takes.length ? '● Record again' : '● Record'), disabled: !!recN && !on });
+    b.onclick = () => on ? stop() : start(L.n);
+    const tk = el('div', { className: 'takes' });
+    takes.forEach((t, i) => {
+      const isPick = t.id === pick;
+      tk.append(el('div', { className: 'take' + (isPick ? ' pick' : '') },
+        el('span', { className: 'lbl', textContent: 'Take ' + (i + 1) + (isPick ? '  (used)' : '') }),
+        el('button', { textContent: '▶', title: 'Play', onclick: () => play(t.id) }),
+        isPick ? null : el('button', { textContent: 'Use', onclick: () => pickTake(L.n, t.id) }),
+        el('button', { textContent: '✕', title: 'Delete this take', onclick: () => del(t.id) })));
+    });
+    list.append(el('div', { className: 'card' + (on ? ' rec' : pick ? ' done' : ''), id: 'c' + L.n },
+      el('div', { className: 'top' }, el('span', { className: 'num', textContent: L.n }), el('span', { textContent: L.when })),
+      el('div', { className: 'text', textContent: L.text }),
+      el('div', { className: 'row' }, b, el('span', { className: 'time', id: 't' + L.n, textContent: on ? fmt(performance.now() - t0) : '' })),
+      tk));
+  }
+  $('#count').textContent = done + ' of ' + data.lines.length + ' recorded';
+}
+async function mic() {
+  if (stream) return true;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }); }
+  catch (e) { say('The mic was not allowed: ' + e.message + '. Allow it in the browser and try again.'); return false; }
+  ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize); ctx.createMediaStreamSource(stream).connect(an);
+  const loop = () => { an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); $('#lvl').style.width = Math.min(100, p * 110) + '%'; requestAnimationFrame(loop); }; loop();
+  $('#micBtn').textContent = 'Mic on'; $('#micBtn').disabled = true; say(''); return true;
+}
+$('#micBtn').onclick = mic;
+const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'];
+async function start(n) {
+  if (!(await mic())) return; if (player) player.pause();
+  const type = TYPES.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  recN = n; draw(); document.getElementById('c' + n).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  for (const k of [3, 2, 1]) { $('#t' + n).textContent = k + '...'; await new Promise(r => setTimeout(r, 600)); if (recN !== n) return; }
+  const parts = []; rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined);
+  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+  rec.onstop = async () => { const blob = new Blob(parts, { type: rec.mimeType || type || 'audio/webm' }); clearInterval(tick); const was = recN; recN = ''; draw(); say('Saving take...');
+    try { await api('/api/narration/take?n=' + was, { method: 'POST', headers: { 'content-type': blob.type }, body: blob }); say(''); await load(); } catch (e) { say('Not saved: ' + e.message); } };
+  rec.start(); t0 = performance.now(); clearInterval(tick); tick = setInterval(() => { const e = document.getElementById('t' + n); if (e) e.textContent = fmt(performance.now() - t0); }, 250);
+}
+function stop() { if (rec && rec.state === 'recording') setTimeout(() => rec.stop(), 250); else { recN = ''; draw(); } }   /* (a quarter second more, so the last word is not cut) */
+function play(id) { if (player) player.pause(); player = new Audio('/api/narration/file?id=' + encodeURIComponent(id)); player.play().catch(e => say('Could not play: ' + e.message)); }
+async function pickTake(n, id) { try { data.picks = (await api('/api/narration/pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, id }) })).picks; draw(); } catch (e) { say(e.message); } }
+async function del(id) { if (!confirm('Delete this take?')) return; try { await api('/api/narration/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); await load(); } catch (e) { say(e.message); } }
+load();
+</script>
+</body>
+</html>
