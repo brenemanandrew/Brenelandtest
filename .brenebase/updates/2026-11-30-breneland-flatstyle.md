@@ -3,7 +3,7 @@ project: breneland
 by: Claude (cloud session)
 date: 2026-12-01
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations
+title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations, face shapes, beards, outlines
 ---
 ## Done
 - kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
@@ -45,7 +45,27 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
   - Breneland: the two walkers play Strut Walking and Female Walk and move at the clip's stride speed; the others idle or talk.
   - The seams moved so skin cannot show at the waist when the chest bends against the hips. Tucked waists, belts and waistbands have more room.
 
+- Round 6 (Andrew's notes on texting, jackets and faces):
+  - Texting While Standing: the phone is held in both hands in front of the chest, screen toward the eyes, thumbs on the screen, fingers round the edges, head tilted down. Talking On A Cell Phone: hand and phone at the ear. Wrists are slimmer.
+  - Jackets no longer clip the trousers: below the waist the jacket and the top follow the hips like the trousers, the jacket is pushed clear of the trouser legs (also the part above the hip joint, which swings back when sitting) and of the seat, belt and skirt, and a flat thigh lifts the hem off the lap. Under a jacket a short sleeve lies flat.
+  - New ray probe for cloth through cloth (trousers, skirt, belt, top through the jacket), run in the test at rest and in 8 clips on 6 people.
+  - Face shapes in Dress up: classic (the old head), round, oval, heart, long, soft, square, angular. Defaults: Grace round, Theo oval, Mia heart, Kofi square, Walt angular, Ama soft, Rosa long. Face marks, hair, hats, glasses and beards follow every shape in both proportions.
+  - Game proportions are now the default everywhere; the Proportions button is in every scene and switches everyone.
+  - Dark inverted-hull outlines on people, clothes, hair and props, a fixed number of pixels wide at any distance, following every animation. Face marks, beads, curls, glasses and glass have none. Outlines button, on by default.
+  - Facial hair in the beard slot: none, stubble, mustache, goatee, chin strap with goatee (Walt now wears it), full. The chin part rides on a jaw that drops when talking; colour defaults to the hair colour; a mouth over a beard turns lip coloured.
+  - Fixed: the arm and leg tubes were wound inside out (showed only once outlines were added).
+  - New sheets: shot-faces.png, shot-beards.png; shot-anim.png and shot-breneland.png refreshed with outlines.
+
 ## Tested
+- Round 6: node kit/flatstyle/test.mjs, 76 passed, 0 failed. New checks:
+  - game proportions are the default for all 7; the toggle is in every scene and switches everyone;
+  - all 8 face shapes build on Theo and Mia in both proportions with eyes, mouth, hair and clothes, and every shape gives a different head; square is wider for its height than long;
+  - all 6 beard styles on Walt with 5 face shapes, face marks kept, hair colour by default; the chin part sits on the jaw, which drops about 5 mm when the mouth opens;
+  - every person has outline hulls, none on face marks or see-through parts; the Outlines button turns them off and on;
+  - layer probe (trousers, skirt, belt, top through the jacket), 6 people in a blazer or their own jacket: 0 hits at rest in about 74,000 rays; at most 3 stray rays per frame in walks, sitting and dances, at most 8 in the deep crouches (Stand To Sit, Picking Up); with the fitting switched off the same probe finds 12 rays, so it does fail on real pokes;
+  - texting: both hands within 12 cm of the phone, screen facing the eyes (dot 0.96 to 0.97); a call puts a hand up at the head;
+  - the old checks still pass (skin through cloth at rest and mid-clip, every clip on every person, feet above the floor).
+- Looked at: contact sheets of texting and phone calls up close, jackets in walk, sit, crouch and dance, every face shape on Theo, Mia and Kofi, every beard on four faces, the party and the street with outlines.
 - node kit/flatstyle/test.mjs: 54 passed, 0 failed:
   - no page errors; index.html loads only three.js 0.170 from cdn.jsdelivr.net; the inline copy matches flatstyle.js; no em dashes;
   - all 7 people load; every person has 2 eye marks and a mouth; every hand has 4 fingers and a thumb; shoes are real (about 6 to 7.5 cm tall, more than one piece);
@@ -84,6 +104,13 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 ## Broken
 
 ## Open
+- Round 6, honest list of what is still off:
+  - Deep crouches (Stand To Sit mid-way, the start of Picking Up): the jacket hem still crumples and a few rays of trouser show at the hem (up to 7 on Ama). Walks, sitting and dances are clean.
+  - Face shapes are subtle at full-scene zoom; they read in close-ups (shot-faces.png), less so on a phone.
+  - Stubble barely shows on dark skin (Kofi). The chin strap shows a faint thin line across the cheek on some faces (looks like the seam where the beard is split for the jaw).
+  - The texting phone sits high in game proportions (about 4 cm below the shoulder joint), it reads as chest height in the renders but was not checked as-built in a render.
+  - Mia's call: the hand at the ear is mostly hidden by her bob, so the phone is hard to see.
+  - Outlines were checked in renders at desktop and phone size, not on a real phone; cost is one extra draw per mesh (about 50 to 70 per person).
 - Looks:
   - Bodies are simpler than the drawings (no fabric folds).
   - Heads are a little small.

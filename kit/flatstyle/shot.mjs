@@ -60,6 +60,31 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await c.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,300px)">${tiles.map((b, i) => `<div style="position:relative"><img src="data:image/png;base64,${b}" style="width:300px;height:400px;display:block"><div style="position:absolute;bottom:6px;left:6px;font:600 13px system-ui;background:#fffd;padding:2px 6px;border-radius:6px">${items[i][1]}</div></div>`).join('')}</body>`);
     await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, 'shot-anim.png') }); await c.close(); console.log('saved shot-anim.png');
   }
+  // a labelled contact sheet of close-ups, one person per tile (face shapes, beards)
+  const sheet = async (file, items, cols, w = 300, h = 360) => {
+    const sp = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    if (process.env.THREE_DIR) await sp.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(process.env.THREE_DIR, new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', ''))) }));
+    await sp.goto(page.url()); await sp.waitForFunction(() => window.__flat && window.__flat.frames > 2);
+    await sp.addStyleTag({ content: '#bar,#title,#hint{display:none!important}' });
+    const tiles = [];
+    for (const it of items) {
+      await sp.evaluate((it) => { const F = window.__flat; F.setView(it.k, true); for (const p of it.pre || []) F[p[0]](...p.slice(1)); F.noBlink(it.k); F.freeze(5.5); F.look(it.k, ...it.look); }, it);
+      await sp.waitForTimeout(250); tiles.push((await sp.screenshot({ type: 'png' })).toString('base64'));
+    }
+    await sp.close();
+    const rows = Math.ceil(items.length / cols), c = await browser.newPage({ viewport: { width: cols * w, height: rows * h }, deviceScaleFactor: 1 });
+    await c.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px)">${tiles.map((b, i) => `<div style="position:relative"><img src="data:image/png;base64,${b}" style="width:${w}px;height:${h}px;display:block"><div style="position:absolute;bottom:6px;left:6px;font:600 13px system-ui;background:#fffd;padding:2px 6px;border-radius:6px">${items[i].label}</div></div>`).join('')}</body>`);
+    await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, file) }); await c.close(); console.log('saved', file);
+  };
+  if (!process.env.NO_FACES) {
+    const shapes = await page.evaluate(() => window.__flat.faceShapes());
+    const faces = [];
+    for (const [k, yaw] of [['theo', 0.2], ['mia', -0.9], ['kofi', 0.1]]) for (const f of shapes) faces.push({ k, pre: [['setFaceShape', k, f]], look: ['head', yaw, 0.04, 2.0], label: `${k} - ${f}` });
+    await sheet('shot-faces.png', faces, shapes.length);
+    const styles = await page.evaluate(() => window.__flat.beardStyles()), beards = [];
+    for (const [k, f, yaw] of [['walt', 'angular', 0.4], ['kofi', 'square', 0.1], ['theo', 'round', 0.3], ['theo', 'long', -0.5]]) for (const b of styles) beards.push({ k, pre: [['setFaceShape', k, f], ['wearOpt', k, 'beard', b]], look: ['head', yaw, 0.04, 2.0], label: `${k} (${f}) - ${b}` });
+    await sheet('shot-beards.png', beards, styles.length);
+  }
   // Breneland: the street corner in both proportions, side by side
   const towns = [];
   for (const pr of ['game', 'built']) {

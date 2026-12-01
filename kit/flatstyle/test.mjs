@@ -41,6 +41,8 @@ try {
   ok((await page.evaluate(() => window.__flat.visible())).length === 3, 'starts on the three office people');
   const all = await page.evaluate(() => window.__flat.people());
   ok(all.length === 7, `all 7 people load (${all.join(', ')})`);
+  const props = await page.evaluate(() => window.__flat.people().map(k => [k, window.__flat.spec(k).proportions, window.__flat.headScale(k)]));
+  ok(props.every(([, p, h]) => p === 'game' && h > 1.8), 'game proportions are the default everywhere (' + props.map(([k, p]) => k + ' ' + p).join(', ') + ')');
   const fingers = await page.evaluate(() => window.__flat.fingers());
   ok(fingers.every(n => n === 10), `every hand has four fingers and a thumb (${fingers.join(', ')})`);
   const faces = await page.evaluate(() => window.__flat.faces());
@@ -106,6 +108,78 @@ try {
   await page.click('#dclose');
   await page.evaluate(() => { const F = window.__flat; F.wear('mia', 'outer', null); F.wear('mia', 'hair', { style: 'bob', color: '#e8c36a', fringe: -1 }); F.wear('mia', 'held', null); });
 
+  // face shapes: every shape on a man and a woman, in both proportions, with the face marks, hair, glasses still there
+  {
+    const shapes = await page.evaluate(() => window.__flat.faceShapes());
+    ok(['classic', 'round', 'oval', 'heart', 'long', 'soft', 'square', 'angular'].every(f => shapes.includes(f)), 'face shapes: ' + shapes.join(', '));
+    const defaults = await page.evaluate(() => window.__flat.people().map(k => window.__flat.spec(k).faceShape));
+    ok(new Set(defaults).size >= 6 && defaults.every(f => shapes.includes(f)), 'each character has a face shape of their own by default (' + defaults.join(', ') + ')');
+    const fr = await page.evaluate((shapes) => {
+      const F = window.__flat, out = { bad: [], boxes: {} };
+      for (const k of ['theo', 'mia']) {
+        const orig = F.spec(k).faceShape;
+        for (const pr of ['game', 'built']) {
+          F.setProportions(pr);
+          for (const f of shapes) {
+            F.setFaceShape(k, f); F.tick();
+            const fc = F.faces().find(x => x.k === k), n = F.meshCount(k);
+            if (!(fc.eyes >= 2 && fc.mouths >= 1)) out.bad.push(`${k} ${pr} ${f}: eyes ${fc.eyes} mouths ${fc.mouths}`);
+            if (n < 40) out.bad.push(`${k} ${pr} ${f}: only ${n} meshes`);
+            out.boxes[`${k} ${pr} ${f}`] = F.headBox(k).map(x => +x.toFixed(4));
+          }
+        }
+        F.setFaceShape(k, orig);
+      }
+      F.setProportions('game'); return out;
+    }, shapes);
+    ok(fr.bad.length === 0, 'every face shape builds with eyes, mouth, hair and clothes, game and as-built proportions' + (fr.bad.length ? ': ' + fr.bad.slice(0, 4).join('; ') : ''));
+    const sizes = (k, pr) => shapes.map(f => fr.boxes[`${k} ${pr} ${f}`].join());
+    ok(['theo', 'mia'].every(k => ['game', 'built'].every(pr => new Set(sizes(k, pr)).size === shapes.length)), 'every face shape gives a different head (head bounding boxes all differ)');
+    const sq = fr.boxes['theo game square'], lg = fr.boxes['theo game long'];
+    ok(sq[0] / sq[1] > lg[0] / lg[1] + 0.05, `square is wider for its height than long (${(sq[0] / sq[1]).toFixed(3)} vs ${(lg[0] / lg[1]).toFixed(3)})`);
+  }
+  // facial hair: every style on several face shapes, coloured like the hair, the chin part on the jaw that opens to talk
+  {
+    const styles = await page.evaluate(() => window.__flat.beardStyles());
+    ok(['none', 'stubble', 'mustache', 'goatee', 'chinstrap', 'full'].every(b => styles.includes(b)), 'beard styles: ' + styles.join(', '));
+    const br = await page.evaluate((styles) => {
+      const F = window.__flat, out = { bad: [], counts: {} }, orig = F.spec('walt');
+      for (const f of ['angular', 'square', 'round', 'heart', 'long']) {
+        F.setFaceShape('walt', f);
+        for (const b of styles) {
+          F.wearOpt('walt', 'beard', b); F.tick();
+          const fc = F.faces().find(x => x.k === 'walt'); out.counts[f + ' ' + b] = F.meshCount('walt');
+          if (!(fc.eyes >= 2 && fc.mouths >= 1)) out.bad.push(`${f} ${b}: face marks`);
+          const sp = F.spec('walt').beard;
+          if (b === 'none' ? sp : (!sp || sp.style !== b || sp.color !== F.spec('walt').hair.color)) out.bad.push(`${f} ${b}: spec ${JSON.stringify(sp)}`);
+        }
+      }
+      F.setFaceShape('walt', orig.faceShape); F.wear('walt', 'beard', orig.beard); return out;
+    }, styles);
+    ok(br.bad.length === 0, 'every beard style fits every face shape tried, with the face marks kept and the hair colour by default' + (br.bad.length ? ': ' + br.bad.slice(0, 4).join('; ') : ''));
+    ok(['angular', 'square', 'round', 'heart', 'long'].every(f => styles.filter(b => b !== 'none').every(b => br.counts[f + ' ' + b] > br.counts[f + ' none'])), 'each style adds beard meshes (none adds nothing)');
+    ok(await page.evaluate(() => window.__flat.spec('walt').beard.style === 'chinstrap'), 'Walt wears the chin strap with goatee by default');
+    const jaw = await page.evaluate(() => {
+      const F = window.__flat, ctx = F.dbg('walt').ctx; F.setView('walt', true);
+      F.greetAt('walt', -100); F.freeze(5.5); F.tick(); const shut = ctx.jaw.position.y;
+      F.greetAt('walt', 20); F.freeze(20.17); F.tick(); const open = ctx.jaw.position.y;
+      const kids = ctx.jaw.children.filter(c => c.isMesh).length; F.greetAt('walt', -100); F.freeze(null); return { shut, open, kids };
+    });
+    ok(jaw.kids > 0 && jaw.shut === 0 && jaw.open < -0.002, `the chin part of the beard rides on the jaw, which drops when the mouth opens (${jaw.kids} pieces, ${jaw.open.toFixed(4)} m)`);
+  }
+  // outlines: an inverted hull on every person, toggled from the bar, never on face marks or see-through things
+  {
+    const oc = await page.evaluate(() => window.__flat.people().map(k => window.__flat.outlineCount(k)));
+    ok(oc.every(n => n > 30), 'every person has outline hulls (' + oc.join(', ') + ')');
+    const clean = await page.evaluate(() => window.__flat.people().reduce((n, k) => n + window.__flat.outlineOnFlat(k), 0));
+    ok(clean === 0, 'no outline on a face mark, glass or other flat or see-through part');
+    ok(await page.evaluate(() => window.__flat.outlinesOn), 'outlines are on by default');
+    const on = await page.screenshot(); await page.click('#outlineBtn'); await page.waitForTimeout(200);
+    ok(!(await page.evaluate(() => window.__flat.outlinesOn)) && !on.equals(await page.screenshot()), 'the Outlines button turns them off');
+    await page.click('#outlineBtn'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => window.__flat.outlinesOn), 'and on again');
+  }
+
   // no skin through cloth: rays along every 3rd skin vertex normal, for everyone, at rest, at the greet's peak squash and stretch
   {
     const rep = [];
@@ -152,6 +226,51 @@ try {
       F.pause(false); F.freeze(null); return out;
     }, ix);
     ok(pk.length === 0, 'at most a few probe rays of torso or leg skin through cloth mid-clip (every clip, a suit, a skirt and a long cardigan, 2 frames each; any hits are listed as info)' + (pk.length ? ': ' + pk.slice(0, 5).join('; ') : ''));
+    // cloth through cloth: trousers, skirt, belt and top must stay inside the jacket or cardigan, at rest and in the
+    // walks, the sit, the crouches and the dances (Walt and Kofi as dressed, the others in a blazer)
+    const LC = ['Female Walk', 'Strut Walking', 'Sitting Talking', 'Stand To Sit', 'Picking Up', 'Dancing', 'Swing Dancing', 'Twist Dance'];
+    const lp = await page.evaluate(async ([ix, LC]) => {
+      const F = window.__flat, out = { rest: [], clip: [], info: [], tested: 0 }; F.pause(true);
+      for (const k of ['walt', 'kofi', 'theo', 'mia', 'ama', 'rosa']) {
+        const orig = F.spec(k).outer; if (!orig || orig.type !== 'blazer') F.wear(k, 'outer', { type: 'blazer', color: '#334455' });
+        F.setView(k, true); F.freeze(5.5); F.tick(); const r0 = F.layerPoke(k, 2); out.tested += r0.tested; if (r0.bad) out.rest.push(`${k}: ${r0.bad} ${JSON.stringify(r0.where[0])}`);
+        for (const name of LC) {
+          const c = ix.find(x => x.name === name); F.freeze(0); await F.playClip(k, name, { fade: 0, t: 0 });
+          for (const f of [0.25, 0.5, 0.75]) { F.freeze(c.dur * f); F.tick(); const r = F.layerPoke(k, 4); out.tested += r.tested; if (r.bad) out.info.push(`${k} ${name} at ${f}: ${r.bad}`); if (r.bad > (/Stand To Sit|Picking Up/.test(name) ? 8 : 3)) out.clip.push(`${k} ${name} at ${f}: ${r.bad} ${JSON.stringify(r.where[0])}`); }
+        }
+        F.playClip(k, null, { fade: 0 }); F.wear(k, 'outer', orig || null);
+      }
+      F.pause(false); F.freeze(null); return out;
+    }, [ix, LC]);
+    for (const l of lp.info) console.log('info layer probe ' + l);
+    ok(lp.rest.length === 0, `nothing under a jacket shows through it at rest (6 people, ${lp.tested} rays in all)` + (lp.rest.length ? ': ' + lp.rest.join('; ') : ''));
+    ok(lp.clip.length === 0, 'trousers, skirt, belt and top stay inside the jacket through walks, sitting and dancing (at most 3 stray rays a frame; deep crouches at most 8, listed as info)' + (lp.clip.length ? ': ' + lp.clip.slice(0, 4).join('; ') : ''));
+    const guard = await page.evaluate(async () => {
+      const F = window.__flat; F.pause(true); F.setView('walt', true); F.freeze(0); await F.playClip('walt', 'Picking Up', { fade: 0, t: 0 });
+      const ctx = F.dbg('walt').ctx, keep = ctx.pushers; ctx.pushers = []; F.freeze(1.0); F.tick(); const off = F.layerPoke('walt', 4).bad;
+      ctx.pushers = keep; F.tick(); const on = F.layerPoke('walt', 4).bad; F.playClip('walt', null, { fade: 0 }); F.pause(false); F.freeze(null); return { off, on };
+    });
+    ok(guard.off > 10 && guard.on <= 3, `the layer probe does catch trousers through a jacket: with the cloth fitting switched off it finds ${guard.off} rays, with it on ${guard.on}`);
+    // phone clips: texting cradles the phone in both hands in front of the chest, screen to the face; a call holds it to the ear
+    const ph = await page.evaluate(async () => {
+      const F = window.__flat, out = {}; F.pause(true);
+      for (const k of ['ama', 'theo']) {
+        F.setView(k, true); F.freeze(0); await F.playClip(k, 'Texting While Standing', { fade: 0, t: 0 }); F.freeze(4); F.tick(); F.tick();
+        const ctx = F.dbg(k).ctx, T = ctx.THREE, pp = ctx.phonePose; ctx.upper.updateMatrixWorld(true);
+        const C = ctx.upper.localToWorld(pp.C.clone()), n = pp.n.clone().transformDirection(ctx.upper.matrixWorld);
+        const head = new T.Vector3(...F.part(k, 'head')), L = new T.Vector3(...F.part(k, 'lhand')), R = new T.Vector3(...F.part(k, 'rhand'));
+        const sh = new T.Vector3(); ctx.arms.left.sh.getWorldPosition(sh);
+        out[k + ' text'] = { hands: Math.max(L.distanceTo(C), R.distanceTo(C)), face: head.clone().sub(C).normalize().dot(n), below: sh.y - C.y, front: ctx.upper.worldToLocal(C.clone()).z };
+        await F.playClip(k, 'Talking On A Cell Phone', { fade: 0, t: 0 }); F.freeze(4); F.tick(); F.tick();
+        const hand = new T.Vector3(...F.part(k, ctx.arms.right.poseName === 'rest' && false ? 'lhand' : 'rhand')), hand2 = new T.Vector3(...F.part(k, 'lhand')), hd = new T.Vector3(...F.part(k, 'head'));
+        out[k + ' call'] = { ear: Math.min(hand.distanceTo(hd), hand2.distanceTo(hd)) };
+        F.playClip(k, null, { fade: 0 });
+      }
+      F.pause(false); F.freeze(null); return out;
+    });
+    ok(['ama', 'theo'].every(k => { const t = ph[k + ' text']; return t.hands < 0.16 && t.face > 0.85 && t.below > 0.02 && t.below < 0.45 && t.front > 0.12; }),
+      'texting: both hands on the phone, in front of the chest below the shoulders, screen facing the eyes (' + ['ama', 'theo'].map(k => { const t = ph[k + ' text']; return `${k} hands ${t.hands.toFixed(3)} m, facing ${t.face.toFixed(2)}, ${t.below.toFixed(2)} m below the shoulder`; }).join('; ') + ')');
+    ok(['ama', 'theo'].every(k => ph[k + ' call'].ear < 0.3), 'a phone call holds a hand up at the head (' + ['ama', 'theo'].map(k => ph[k + ' call'].ear.toFixed(3)).join(', ') + ' m)');
     const fb = await page.evaluate(async () => { const r = await window.__flat.playClip('grace', 'No Such Clip'); return { r, clip: window.__flat.clipOf('grace') }; });
     ok(fb.r === false && fb.clip === null, 'a clip that fails to load leaves the natural idle playing');
     await page.evaluate(() => { window.__flat.setView('all', true); });
@@ -177,9 +296,10 @@ try {
   await page.waitForFunction(() => window.__flat.walkerInfo().every(w => w.clip), null, { timeout: 15000 }).catch(() => {});
   const wk = await page.evaluate(() => window.__flat.walkerInfo());
   ok(wk.length === 2 && wk.every(w => /Walk/.test(w.clip) && w.speed > 0.4 && w.speed < 1.6), 'Breneland walkers play the walk clips at stride speed (' + wk.map(w => `${w.clip} ${w.speed.toFixed(2)} m/s`).join(', ') + ')');
+  ok(await page.evaluate(() => window.__flat.people().every(k => window.__flat.headScale(k) === 1)), 'the toggle switches everyone, not only the street');
   await page.click('#propBtn');
   await page.click('button[data-scene="office"]'); await settle(page);
-  ok(await page.evaluate(() => document.getElementById('propBtn').style.display === 'none' && window.__flat.visible().length === 3), 'back to the office, the toggle hides');
+  ok(await page.evaluate(() => getComputedStyle(document.getElementById('propBtn')).display !== 'none' && window.__flat.visible().length === 3 && window.__flat.people().every(k => window.__flat.headScale(k) > 1.8)), 'back to the office: the toggle stays, everyone in game proportions again');
 
   await page.click('button[data-view="all"]'); await settle(page);
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200); await settle(page);

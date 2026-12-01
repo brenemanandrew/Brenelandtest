@@ -1,12 +1,14 @@
 # Breneland flat style (prototype)
 
 Real 3D people in the soft flat vector look of `reference.png` and `reference2.png`: flat colours, a gentle two-tone shade,
-no textures, no outlines, simple face marks. Built only from code (smooth shapes), no models, no AI services.
+no textures, simple face marks, and the game's dark ink outlines (switchable). Built only from code (smooth shapes), no models, no AI services.
 
 Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pinch or scroll to zoom.
 - **Office** / **Party**: the two groups (the three people from `reference.png`, the four from `reference2.png`).
 - **Breneland**: a concept of all seven on a street corner in the game's look, with a game-like camera, two of them walking.
-  **Proportions** switches between the people as built and Breneland's Mii-like proportions.
+- **Proportions** (every scene): Breneland's Mii-like game proportions are the default everywhere; the button switches
+  everyone to the proportions as built and back.
+- **Outlines**: the dark inverted-hull outlines, on by default.
 - A button per person shows them alone; **All three** / **All four** go back to the group.
 - **Turntable** spins the view.
 - **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
@@ -20,6 +22,9 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 ![party](shot-party.png)
 ![breneland](shot-breneland.png)
 ![dress up](shot-dressup.png)
+![face shapes](shot-faces.png)
+![facial hair](shot-beards.png)
+![clips](shot-anim.png)
 ![phone](shot-phone.png)
 ![close-ups](shot-closeups.png)
 
@@ -27,7 +32,8 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 - `flatstyle.js` - the module. `index.html` carries a copy of it inline so it works on its own; after editing
   `flatstyle.js` run `node kit/flatstyle/build.mjs` (the test fails if the copy is stale).
 - `shot.mjs` - renders the screenshots headlessly (Playwright): front, angle, side (each person at 90 degrees), party,
-  dress-up and a close-up sheet (each person's face front and three-quarter, a hand, the raised or posed hand, the feet).
+  dress-up, a clip sheet (`shot-anim.png`), the face shapes (`shot-faces.png`), the facial hair styles on four face shapes
+  (`shot-beards.png`) and a close-up sheet (each person's face front and three-quarter, a hand, the raised or posed hand, the feet).
   `ANGLES=1` also renders every person at 0, 45, 90, 135, 180 degrees, `HANDS=1` extra hand close-ups (pass an output folder).
 - `test.mjs` - headless check (see Tested below). Run `node kit/flatstyle/test.mjs`.
   If the sandbox cannot reach the CDN, `npm install three@0.170.0` in a folder outside the repo and set
@@ -48,7 +54,9 @@ kofi.setColour('bottom', '#29406a');                           // recolour a par
 kofi.setBuild(0.9);                                            // change the build (rebuilds this person)
 kofi.setPose('left', 'hip');                                   // rest | raise | hip | chin | hold | toast
 kofi.setWalk(1);                                               // legs and arms swing (move the group yourself)
-kofi.setProportions('game');                                   // 'game' (Breneland's Mii-like) or 'built'
+kofi.setProportions('game');                                   // 'game' (Breneland's Mii-like, the default) or 'built'
+kofi.setFaceShape('square');                                   // classic round oval heart long soft square angular
+kofi.wear('beard', { style: 'chinstrap' });                    // none stubble mustache goatee chinstrap full (hair colour by default)
 kofi.greet(clock.getElapsedTime());                            // hop and wave once
 ```
 
@@ -83,6 +91,28 @@ scales by the person's hip height.
   between the hands.
 - In the Breneland scene the two walkers play the walk clips and move along the street at the clip's stride speed. The
   others idle or talk.
+
+## Round 6: face shapes, facial hair, outlines, phones, jackets
+- **Face shapes** (`FACE_SHAPES`, `spec.faceShape`, `person.setFaceShape`, a Face row in Dress up): classic (the old head),
+  round, oval, heart, long, soft, square and angular. Each is a set of numbers for the head: width, height and depth, how much
+  the jaw tapers, how square the jaw's corner is and how short the chin is. Eyes, brows, nose, mouth, ears, hair, hats, glasses
+  and beards are all placed on that head's surface, so they follow every shape, in both proportions and in every clip.
+  Defaults: Grace round, Theo oval, Mia heart, Kofi square, Walt angular, Ama soft, Rosa long.
+- **Facial hair** (beard slot): none, stubble (a thin wash between hair and skin colour), mustache, goatee (with mustache),
+  chin strap with goatee (Walt's default) and the full beard. Patches are cut at the mouth line: the part below rides on a jaw
+  that drops a little when the person talks or greets, so the beard moves with the mouth. Colour defaults to the hair colour.
+  A mouth stroke that lands on a beard turns lip coloured so it stays visible.
+- **Outlines**: `addOutlines(THREE, root)` gives every lit mesh a child that shares its geometry, drawn back faces only and pushed
+  out along the normals by a fixed number of screen pixels (`setOutlines(THREE, { px, fov, height, visible })`), so the line is
+  the same thickness at any distance and follows every animated surface. Face marks, beads, curls, glasses and glass are left
+  out (`userData.noOutline`, flat and see-through materials), so nothing z-fights or draws over the face.
+- **Phones**: Texting While Standing now holds the phone in both hands in front of the chest, screen to the eyes, thumbs on it,
+  head tilted down. Talking On A Cell Phone holds it to the ear. Both are fitted on top of the clip (`phoneHold`).
+- **Jackets over trousers**: below the waist the jacket and the top now follow the hips (as the trousers do) instead of the
+  chest, so a bend at the waist folds them together. The jacket is kept outside the trouser legs (including the part above the
+  hip joint, which swings back when sitting) and outside the trouser seat, belt and skirt. `__flat.layerPoke(k)` in the viewer
+  is a ray probe for anything under the jacket showing through it; the test runs it at rest and in walks, sitting, crouching
+  and dances, and checks that it does find pokes when the fitting is switched off.
 
 ## Body and slots (the modular part)
 A person is a **body** plus **parts in slots**.

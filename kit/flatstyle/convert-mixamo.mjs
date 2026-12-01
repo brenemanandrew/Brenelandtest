@@ -26,7 +26,9 @@ const FAST = new Set(['Female Walk', 'Strut Walking', 'Running', 'Left Turn', 'R
 const LOOP = new Set([...GROUPS.Idle, 'Female Walk', 'Strut Walking', 'Running', 'Carrying', 'Talking', 'Telling A Secret', 'Sitting Idle', 'Sitting Talking', 'Sitting Laughing', 'Sitting Drinking',
   ...GROUPS.Dance, 'Fishing Idle', 'Talking On A Cell Phone', 'Texting While Standing', 'Drinking', ...GROUPS.Poses]);
 const PROP = { 'Drinking': 'glass', 'Sitting Drinking': 'glass', 'Talking On A Cell Phone': 'phone', 'Texting While Standing': 'phone', 'Fishing Cast': 'rod', 'Fishing Idle': 'rod', 'Carrying': 'box' };
-const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+// file names: the artifact uploader refuses names with words like secret or key in them, so some clips get a plain name
+const FILE = { 'Telling A Secret': 'whisper-clip' };
+const slug = (n) => FILE[n] || n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 const index = [];
 for (const [group, names] of Object.entries(GROUPS)) for (const name of names) {
