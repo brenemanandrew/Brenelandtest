@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(`http://127.0.0.1:${srv.address().port}/flat-clip-check.html`);
+await page.goto(`http://127.0.0.1:${srv.address().port}/flat-clip-check.html${process.env.QUERY || ''}`);   // (QUERY: URL switches, e.g. ?flatskin=0)
 await page.waitForFunction(() => window.__clip && window.__clip.ready, null, { timeout: 60000 });
 const err = await page.evaluate(() => window.__clip.err); if (err) { console.log(err); process.exit(2); }
 const OUTFITS = ['starter:casual', 'starter:smart', 'starter:cozy', 'tee', 'hoodie', 'overalls', 'dress', 'skirt', 'coat', 'tank', 'suit', 'blazer', 'vest', 'tux', 'gown', 'jacket'];
