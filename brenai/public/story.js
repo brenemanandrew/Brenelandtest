@@ -52,15 +52,17 @@
   #lsCast .chip3d { font:600 14px "Fredoka",sans-serif; padding:8px 14px; border-radius:999px; background:rgba(0,0,0,.55); min-height:40px; }
   #lsPlace { position:fixed; z-index:92; display:none; font:400 24px "Bangers","Fredoka",sans-serif; letter-spacing:.04em; text-shadow:0 2px 8px rgba(0,0,0,.7); pointer-events:none; } body.story3d #lsPlace { display:block; }
   .lsMenu { width:min(460px,94vw); text-align:center; } .lsMenu h2 { margin:0; font:400 44px/1 "Bangers","Fredoka",sans-serif; letter-spacing:.05em; color:#ffd166; } .lsMenu .sub { opacity:.75; }
-  #lsTitle { position:fixed; inset:0; z-index:94; display:none; background:#1b2a24 url('/art/town.webp') center / cover no-repeat; color:#fff; font-family:"Fredoka",system-ui,sans-serif; }
-  #lsTitle.on { display:block; } #lsTitle::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(10,14,20,0) 40%, rgba(10,14,20,.78) 72%); pointer-events:none; }
-  #lsTitle .tLogo { position:absolute; left:clamp(18px,5vw,64px); top:clamp(16px,6vh,60px); z-index:1; text-shadow:0 4px 18px rgba(0,0,0,.55); }
-  #lsTitle h1 { margin:0; font:400 clamp(54px,9vw,120px)/0.9 "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#fff6e0; -webkit-text-stroke:2px #3a2416; } #lsTitle .tLogo p { margin:6px 0 0 6px; font-size:clamp(16px,2vw,22px); color:#ffe1b0; font-weight:600; }
-  #lsTitle .tMenu { position:absolute; right:clamp(16px,5vw,64px); top:50%; transform:translateY(-50%); z-index:1; width:min(380px,88vw); display:flex; flex-direction:column; gap:10px; }
-  @media (max-width:640px) { #lsTitle .tMenu { top:auto; bottom:18px; transform:none; left:50%; right:auto; margin-left:min(-190px,-44vw); } #lsTitle::after { background:linear-gradient(180deg, rgba(10,14,20,0) 35%, rgba(10,14,20,.8) 70%); } }
-  #lsTitle .tBtn { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; border:0; border-radius:16px; padding:12px 18px; min-height:52px; cursor:pointer; font:600 20px "Fredoka",sans-serif; color:#fff; background:rgba(255,255,255,.12); backdrop-filter:blur(6px); }
-  #lsTitle .tBtn small { font-size:13px; font-weight:500; opacity:.8; } #lsTitle .tBtn:hover, #lsTitle .tBtn:focus-visible { background:rgba(255,255,255,.24); outline:none; } #lsTitle .tBtn.hot { background:#ff7ab8; color:#21102a; }
-  #lsTitle .tBrain { font-size:14px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 4px; opacity:.95; } #lsTitle .dot { width:10px; height:10px; border-radius:50%; background:#e45a5a; display:inline-block; } #lsTitle .dot.on { background:#5ae47a; }
+  #lsTitle { position:fixed; inset:0; z-index:94; display:none; background:#1b2a24 url('/art/title.webp') center / cover no-repeat; color:#fff; font-family:"Fredoka",system-ui,sans-serif; overflow:hidden; }
+  #lsTitle.on { display:block; }
+  #lsTitle::before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse 55% 45% at 0% 0%, rgba(8,12,10,.62), transparent 70%), radial-gradient(ellipse 45% 55% at 100% 100%, rgba(8,14,24,.58), transparent 72%); }
+  #tWx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }   /* the weather: mist and falling leaves over the town, kept clear of the logo and the menu */
+  #lsTitle .tLogo { position:absolute; left:clamp(18px,4vw,56px); top:clamp(14px,5vh,48px); z-index:2; text-shadow:0 4px 18px rgba(0,0,0,.6); }
+  #lsTitle h1 { margin:0; font:400 clamp(56px,8.5vw,128px)/0.88 "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#fff3dc; -webkit-text-stroke:2px #2a1a10; paint-order:stroke fill; }
+  #lsTitle .tLogo p { margin:8px 0 0 6px; font-size:clamp(15px,1.8vw,21px); color:#ffd9a0; font-weight:600; letter-spacing:.02em; }
+  #lsTitle .tMenu { position:absolute; right:clamp(14px,4vw,56px); bottom:clamp(14px,6vh,56px); z-index:2; width:min(340px,88vw); display:flex; flex-direction:column; gap:8px; }
+  #lsTitle .tBtn { display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; border:1px solid rgba(255,255,255,.18); border-radius:14px; padding:10px 16px; min-height:48px; cursor:pointer; font:600 19px "Fredoka",sans-serif; color:#fff; background:rgba(12,20,30,.55); backdrop-filter:blur(6px); box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  #lsTitle .tBtn small { font-size:12.5px; font-weight:500; opacity:.8; } #lsTitle .tBtn:hover, #lsTitle .tBtn:focus-visible { background:rgba(40,60,80,.75); outline:2px solid #ffd166; outline-offset:1px; } #lsTitle .tBtn.hot { background:#ff7ab8; color:#21102a; border-color:#ffb0d4; }
+  #lsTitle .tBrain { font-size:13.5px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 6px; text-shadow:0 1px 4px rgba(0,0,0,.8); } #lsTitle .dot { width:10px; height:10px; border-radius:50%; background:#e45a5a; display:inline-block; } #lsTitle .dot.on { background:#5ae47a; }
   #lsTitle .tStart { color:#ffd166; font-weight:600; }
   .lsBadge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:#ff7ab8; color:#21102a; font-size:13px; text-align:center; }`;
   let S = null, asked = '', in3d = false, cur3d = null, herShown = null, keep = null, castEl = null, placeEl = null, wrap, top, scene, thread, input, bar, sel = '', busy = false, card = null, audio = null, voiceOn = true;
@@ -168,16 +170,35 @@
   function menu() { closeCard(); if (!title) { title = $('div', { id: 'lsTitle', role: 'dialog', 'aria-label': 'Off Season' }); document.body.append(title); }
     const has = S && S.on, b = (t, fn, hot, sub) => $('button', { className: 'tBtn' + (hot ? ' hot' : ''), onclick: fn }, $('span', { textContent: t }), sub ? $('small', { textContent: sub }) : null);
     const brain = $('div', { className: 'tBrain', textContent: 'Checking your PC…' });
-    title.textContent = ''; title.append($('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' }), $('p', { textContent: 'A year in Little Shepersville' })),
+    title.textContent = ''; title.append($('canvas', { id: 'tWx' }), $('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' }), $('p', { textContent: 'A year in Little Shepersville' })),
       $('div', { className: 'tMenu' }, has ? b('Continue', () => { hideTitle(); render(); }, true, `${S.name} · ${S.date} · ${(PLACE[S.place] || PLACE.cabin)[0]}`) : null,
         b(has ? 'New year' : 'Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has, has ? 'the old year is kept as a backup' : 'a novelist, a deadline, a small mountain town'),
         S && (S.pages || []).length ? b('Your book so far', bookCard, false, 'the pages of The Quiet Hour') : null,
         b('Free mode', close, false, 'Wizra at home, the games, the Studio, mixed reality'),
         b(voiceOn ? 'Voices: on' : 'Voices: off', () => { voiceOn = !voiceOn; menu(); }), brain));
-    title.classList.add('on'); titleOn = true; checkBrain(brain); }
+    title.classList.add('on'); titleOn = true; checkBrain(brain); weather(); }
+  /* the title's weather: soft mist drifting across the valley and autumn leaves blowing down, never over the logo or the menu (those areas are cut out, with soft edges) */
+  let wxRaf = 0;
+  function weather() { cancelAnimationFrame(wxRaf); const cv = title.querySelector('#tWx'); if (!cv) return; const g = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const LEAF = ['#e0903a', '#d9622b', '#e8b440', '#c04a2a', '#f0c060'], leaves = [], mist = []; let W = 0, H = 0, holes = [];
+    const size = () => { const r = title.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      holes = [...title.querySelectorAll('.tLogo, .tMenu')].map(e => { const b = e.getBoundingClientRect(); return [b.left - r.left - 30, b.top - r.top - 30, b.width + 60, b.height + 60]; }); };
+    size(); const inHole = (x, y) => holes.some(([hx, hy, hw, hh]) => x > hx && x < hx + hw && y > hy && y < hy + hh);
+    for (let i = 0; i < 9; i++) mist.push({ x: Math.random() * W, y: H * (0.25 + Math.random() * 0.6), r: 160 + Math.random() * 220, v: 6 + Math.random() * 10, a: 0.08 + Math.random() * 0.09 });
+    for (let i = 0; i < 46; i++) leaves.push({ x: Math.random() * W, y: Math.random() * H, s: 4 + Math.random() * 5, vx: 18 + Math.random() * 30, vy: 22 + Math.random() * 30, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 3, ph: Math.random() * 6, c: LEAF[i % LEAF.length] });
+    let last = performance.now();
+    const frame = now => { if (!titleOn) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (cv.width !== Math.round(title.clientWidth * Math.min(2, devicePixelRatio || 1))) size();
+      g.clearRect(0, 0, W, H);
+      for (const m of mist) { m.x += m.v * dt; if (m.x - m.r > W) m.x = -m.r; const gr = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r); gr.addColorStop(0, `rgba(235,240,245,${m.a})`); gr.addColorStop(1, 'rgba(235,240,245,0)'); g.fillStyle = gr; g.fillRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2); }
+      for (const l of leaves) { l.x += (l.vx + Math.sin(now / 900 + l.ph) * 14) * dt; l.y += l.vy * dt; l.rot += l.vr * dt; if (l.y > H + 10 || l.x > W + 10) { l.x = Math.random() * W * 0.8 - 40; l.y = -10; } if (inHole(l.x, l.y)) continue;
+        g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.scale(1, 0.55 + 0.45 * Math.sin(now / 300 + l.ph)); g.fillStyle = l.c; g.beginPath(); g.ellipse(0, 0, l.s, l.s * 0.55, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+      /* keep the logo and menu clear: cut their areas out of the mist too, with soft edges */
+      g.save(); g.globalCompositeOperation = 'destination-out'; g.filter = 'blur(24px)'; g.fillStyle = '#000'; for (const [hx, hy, hw, hh] of holes) g.fillRect(hx, hy, hw, hh); g.restore();
+      if (!still) wxRaf = requestAnimationFrame(frame); };
+    wxRaf = requestAnimationFrame(frame); }
   function hideTitle() { if (title) title.classList.remove('on'); titleOn = false; }
   /* what has to run on your PC: Bionic with the model, and the bridge (start-wizra.ps1 does both); on Windows the link starts it (set up once: bridge/README.md) */
-  async function checkBrain(box) { let on = false; try { on = !!(await (await fetch('/api/brain')).json()).online; } catch {} box.textContent = ''; box.append($('span', { className: 'dot' + (on ? ' on' : '') }), document.createTextNode(on ? 'Your PC is online: they can talk.' : 'Your PC is offline: the story plays, but nobody can talk.'));
+  async function checkBrain(box) { let on = false; try { on = !!(await (await fetch('/api/brain')).json()).online; } catch {} box.textContent = ''; box.append($('span', { className: 'dot' + (on ? ' on' : '') }), $('span', { style: 'flex:1', textContent: on ? 'Your PC is online: they can talk.' : 'Your PC is offline: the story plays, but nobody can talk.' }));
     if (!on && /Windows/.test(navigator.userAgent)) box.append($('a', { href: 'brenai-brain://start', textContent: 'Start it on this PC', className: 'tStart' })); }
   let armed = 0; const confirmNew = () => { if (Date.now() - armed < 4000) return true; armed = Date.now(); sysLine('Starting a new year keeps the old one as a backup. Press it again to start over.'); return false; };
   async function bookCard() { const box = $('div', { className: 'opts' }); mkCard($('h3', { textContent: 'The Quiet Hour, so far' }), box, $('button', { textContent: 'Back', onclick: menu }));
