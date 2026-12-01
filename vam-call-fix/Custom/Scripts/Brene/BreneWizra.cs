@@ -40,7 +40,7 @@ namespace Brene
         {
             voiceOn = new JSONStorableBool("Their voices", true, (bool v) => { if (voiceBtn != null) { Ui.SetOn(voiceBtn, v); Ui.SetText(voiceBtn, v ? "Voice: on" : "Voice: off"); } });
             RegisterBool(voiceOn); CreateToggle(voiceOn);
-            InitCall();
+            InitCall(); InitOutfits();
             wizraBody = new JSONStorableString("Wizra's body (person)", "", (string v) => ShowBody()); RegisterString(wizraBody);   // kept from before the cast
             castBodies = new JSONStorableString("Cast bodies", "{}", (string v) => ShowBody()); RegisterString(castBodies);            // {"zoe":"Person#2", ...}
         }
@@ -169,7 +169,7 @@ namespace Brene
         // every frame: each voice follows its body's head, each mouth follows its voice, expressions fade on time
         void TickWizra()
         {
-            CheckTPose();
+            CheckTPose(); TickOutfits();
             foreach (var kv in new List<KeyValuePair<string, Voice>>(voices))
             {
                 var v = kv.Value; var body = BodyOf(kv.Key);

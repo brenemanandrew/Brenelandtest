@@ -9,3 +9,7 @@ Copy `Custom` over `D:\VaM\Custom` (replace when asked), then reload the Brene s
 - A cast body left in the T-pose gets its arms lowered once.
 
 Not compiled against VaM here (only a syntax parse). If VaM shows a compile error, send the line.
+
+## Outfits per story place (1 Dec)
+- New file BreneOutfits.cs (listed in Brene.cslist). Plugin settings: "Dress the cast for each place", "Save her clothes for this place", "... at night", "Save as her everyday clothes".
+- Dress her in VaM, have the story at that place, pick her in the Phone, press save, save the scene. When the story moves or night falls, she is dressed from the list (night here, else here, else everyday).
