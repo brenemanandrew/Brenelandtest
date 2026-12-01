@@ -7,7 +7,7 @@
 // accessory, build and age through every ANIM_CODE on the real driver.
 import * as THREE from 'three';
 
-const rc = new THREE.Raycaster(), v = new THREE.Vector3(), n = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(), nm = new THREE.Matrix3();
+const rc = new THREE.Raycaster(), fn = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(), nm = new THREE.Matrix3();
 const meshes = (g, f) => { const out = []; g.traverse((m) => { if (m.isMesh && m.visible && !m.userData.isOutline && f(m)) out.push(m); }); return out; };
 function each(m, step, fn) {
   const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal; if (!nor) return;
@@ -57,7 +57,8 @@ export function accThroughBody(group, step = 3) {
     // from just outside the accessory's surface, straight in: if body or clothes come before the accessory's own surface, the
     // accessory is sunk into them there
     rc.set(o.copy(p).addScaledVector(nn, 0.05), d.copy(nn).negate()); rc.far = 0.0495; tested++;
-    const hit = rc.intersectObjects(body, false)[0];
+    // (only a surface facing the ray counts: the back of a double-sided garment behind a bag is not the bag sinking in)
+    const hit = rc.intersectObjects(body, false).find((h) => h.face && fn.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(d) < 0);
     if (hit) { bad++; if (where.length < 6) where.push([m.userData.slot, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
   });
   return { tested, bad, where };

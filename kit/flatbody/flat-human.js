@@ -17,7 +17,7 @@
 // are, in the driver's hand, which sits where the flat hand is.
 import * as THREE from 'three';
 import { Human } from './human.js';
-import { makePerson, makePose, setOutlines } from './flatstyle.js';
+import { makePerson, makePose, setOutlines, decodeClip } from './flatstyle.js';
 import { flatSpec } from './flat-look.js';
 import { FLAT } from './flat-switch.js';
 
@@ -43,9 +43,31 @@ function flatDims(D, P) {
   return D;
 }
 
+// Mixamo clips that read better on this body than the driver's pose, by the game's anim key (ANIM_CODES), played in place on
+// the flat body while the driver keeps doing the game's pose underneath (so seats, props and anchors still follow the driver).
+// Only in-place clips with nothing in the hands: vault, climb, swim, lie, throw and the fishing poses stay the driver's.
+export const MIXAMO_FOR = { wave: 'Waving', cheer: 'Cheering', laugh: 'Laughing', dance: 'Dancing', hiphop: 'Hip Hop Dancing', ballroom: 'Salsa Dancing' };   // (point: Mixamo's Pointing crouches; the driver's reads better)
+export const FLAT_ANIMS = { base: './flat-anims/', index: null, clips: new Map() };   // base: where kit/flatstyle/anims is served from
+/** load the mapped clips ahead (optional: without it each loads the first time it is asked for, the driver's pose meanwhile) */
+export async function preloadFlatClips() {
+  for (const n of Object.values(MIXAMO_FOR)) clipFor(n);
+  for (let i = 0; i < 100 && Object.values(MIXAMO_FOR).some((n) => !FLAT_ANIMS.clips.get(n)); i++) await new Promise((r) => setTimeout(r, 50));
+  return Object.values(MIXAMO_FOR).filter((n) => FLAT_ANIMS.clips.get(n)).length;
+}
+function clipFor(name) {
+  const C = FLAT_ANIMS.clips; if (C.has(name)) return C.get(name);
+  C.set(name, null);
+  (FLAT_ANIMS.index ||= fetch(FLAT_ANIMS.base + 'index.json').then((r) => r.json()).catch(() => ({ clips: [] })))
+    .then((ix) => { const e = ix.clips.find((c) => c.name === name); return e ? fetch(FLAT_ANIMS.base + e.file).then((r) => r.json()) : null; })
+    .then((j) => { if (j) C.set(name, Object.assign(decodeClip(j), { prop: null })); }).catch(() => {});
+  return null;
+}
+
 const _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3();
 const _qr = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qt = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0), FWD = new THREE.Vector3(0, 0, 1);
+
+export const HAND_PROPS = new Set(['lantern', 'book', 'notepad', 'candle', 'balloon', 'trowel', 'rod']);
 
 export class FlatHuman extends Human {
   constructor(look = {}, build = null) {
@@ -54,6 +76,9 @@ export class FlatHuman extends Human {
     this.flat = true; this.flatSpec = spec; this.flatLook = look; this.pRemote = build?.skinned === 'later';
     // the driver goes unseen; what is put in its hands later shows
     this.root.traverse((m) => { if (m.isMesh) { m.layers.mask = 0; m.castShadow = false; m.userData.noMerge = true; m.userData.flatDriver = true; } });
+    // an NPC's hand prop (look.accessory: lantern, book, notepad, candle, balloon, trowel, rod): the driver's own, built after the
+    // driver is hidden so it shows, in the driver's hand (which the flat hand follows)
+    if (HAND_PROPS.has(look.accessory)) this.addAccessory(look.accessory);
     this.person = person; this.flatRoot = person.group; person.group.name = 'flat-body'; this.root.add(person.group);
     person.group.traverse((m) => { if (m.isMesh) { m.userData.noMerge = true; m.castShadow = !m.userData.isOutline; } });
     // the name tag over the flat head (and any hat)
@@ -111,7 +136,10 @@ export class FlatHuman extends Human {
     const want = EXPR_FOR[this.key] || this.flatSpec.face.expression;
     if (want !== this.fExpr) { this.fExpr = want; if (!first) person.setFace({ expression: want }); }
     const talk = this.voiceLevel > 0.08 ? Math.min(1, this.voiceLevel * 2) : this.talkT > 0 ? 0.8 : 0;
-    person.drive(P, talk);
+    // an emote with a Mixamo clip of its own (and nothing in the hands): the clip, in place; otherwise the driver's pose
+    const name = !this.armR.anchor.children.length && !this.armL.anchor.children.length && MIXAMO_FOR[this.key], clip = name && clipFor(name);
+    if (clip) { person.drive(null, talk); if (person.clip !== clip.name) person.play(clip, { t, fade: 0.2 }); this.mixamo = clip.name; }
+    else { if (this.mixamo) { person.stop({ t, fade: 0 }); this.mixamo = null; } person.drive(P, talk); }
     person.update(t);
   }
 
@@ -122,6 +150,9 @@ export class FlatHuman extends Human {
   setLod(n) {
     if (n === this.lod) return; this.lod = n;
     this.person.group.traverse((m) => { if (m.userData.isOutline) m.visible = n === 0; });
+    // past the near ring the fingers go (40 draw calls with their outlines): the palm and thumb stay, a mitten at that size
+    const c = this.person.debug.ctx;
+    for (const a of Object.values(c.arms)) for (const j of a.joints) j.base.traverse((m) => { if (m.isMesh) m.visible = n === 0; });
   }
 
   dispose() {

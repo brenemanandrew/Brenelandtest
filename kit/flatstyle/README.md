@@ -156,6 +156,19 @@ ripples and the body showing through it tinted, a tire swing whose branch is at 
 of the hands, a towel under a lying body, and the rod for fishing. Hands close on rungs, ledges, the rope, the rod and anything
 held before it is thrown. Lying clips keep the body on the floor; swims float (never through the pool floor).
 
+## Round 12: hats, merging, detail
+- **Hats.** Each hat covers the skull from its own hat line up (`HAT_LINE`), 5 mm off the head surface, so it fits every face
+  shape and both ages. A covering hat hides the hair and draws a band of hair below the hat line only (no speckles). Brims are
+  solid and sized from the head at the hat line. The test probes every hat on four heads for hair or head poking through and
+  for a hat floating off the skull (chef left out of the poke check, hood out of the float check). Sheet:
+  `../flatbody/shot-hats.png`.
+- **Merging.** `build()` merges each slot's still pieces per parent and material into one vertex-coloured mesh
+  (`spec.merge !== false`); moving pieces (tubes, neck, blinking eyes, flyers) are flagged `userData.dynamic` and stay apart.
+  A merged mesh keeps the frame of its first piece.
+- **Detail.** `spec.detail` (1 in the viewer, 0.5 in the game) scales rings, segments and spheres.
+- **Accessories** stand clear of every layer: the scarf loop, backpack, satchel and bow tie are placed from the outermost
+  layer, with straps lying on the clothes.
+
 ## Body and slots (the modular part)
 A person is a **body** plus **parts in slots**.
 

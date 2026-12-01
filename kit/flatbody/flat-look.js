@@ -77,9 +77,10 @@ export function flatSpec(look = {}) {
     if (pieces.top && HEX.test(a || '')) pieces.top.color = a; if (pieces.outer && HEX.test(b || '')) pieces.outer.color = b;
     if (pieces.bottom && HEX.test(c || '')) pieces.bottom.color = c; if (HEX.test(d || '')) pieces.shoes = d;
   }
-  const hat = HAT_OF[look.hat] || null, acc = ACC_OF[look.acc] || null, glasses = GLASSES_OF[look.glasses] || null;
+  const hat = HAT_OF[look.hat] || null, acc = ACC_OF[look.acc] || ACC_OF[look.accessory] || null,   // (an NPC's worn look.accessory: backpack, satchel, headphones, scarf)
+    glasses = GLASSES_OF[look.glasses] || null;
   return {
-    name: look.name, sex: base, age: kid ? 'kid' : 'adult', build, proportions: 'game',
+    name: look.name, sex: base, age: kid ? 'kid' : 'adult', build, proportions: 'game', detail: 0.5,   // (game bodies: every surface at half the viewer's rings and segments)
     height: kid ? 1 : clamp(0.94 + (h - 0.5) * 0.22, 0.85, 1.06),
     faceShape: pick(FLAT_FACES, fl.face, FACE_OF[look.faceShape] || (kid ? 'round' : 'classic')),
     skin: hex(look.skin, '#e9b892'),

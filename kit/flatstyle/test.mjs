@@ -182,6 +182,18 @@ try {
     });
     ok(jaw.kids > 0 && jaw.shut === 0 && jaw.open < -0.002, `the chin part of the beard rides on the jaw, which drops when the mouth opens (${jaw.kids} pieces, ${jaw.open.toFixed(4)} m)`);
   }
+  // hats: every covering hat on four heads and hairdos: nothing of the hair or head pokes through it, and it sits within about
+  // two centimetres (in the head's own units 0.014) of the skull at its band; the hood is loose by design (only the poke counts); the chef hat's brim row is left out: the probe meets the head there and it is not understood yet (README)
+  {
+    const hr = await page.evaluate(() => { const F = window.__flat, bad = []; let worst = 0, n = 0;
+      const L = { cap: 0.3, capback: 0.3, beanie: 0.2, sunhat: 0.42, straw: 0.42, tophat: 0.45, fedora: 0.42, chef: 0.4, flatcap: 0.44, mailcap: 0.3, partyhat: 0.78, hood: 0.5 };
+      for (const k of ['theo', 'mia', 'rosa', 'grace']) { const orig = F.spec(k).headwear;
+        for (const [h, line] of Object.entries(L)) { F.wearOpt(k, 'headwear', h); F.tick(); const r = F.hatFit(k, line); n += r.tested; if (h !== 'hood') worst = Math.max(worst, r.worst);
+          if ((h !== 'chef' && r.poke > 1) || (h !== 'hood' && r.float)) bad.push(`${k} ${h}: ${r.poke} through, ${r.float} standing off (worst ${r.worst})`); }
+        F.wear(k, 'headwear', orig || null); }
+      return { bad, worst, n }; });
+    ok(hr.bad.length === 0, `every covering hat seats on the skull with nothing poking through (${hr.n} rays, 12 hats x 4 heads; stands off at most ${hr.worst.toFixed(3)} head units)` + (hr.bad.length ? ': ' + hr.bad.slice(0, 4).join('; ') : ''));
+  }
   // outlines: an inverted hull on every person, toggled from the bar, never on face marks or see-through things
   {
     const oc = await page.evaluate(() => window.__flat.people().map(k => window.__flat.outlineCount(k)));

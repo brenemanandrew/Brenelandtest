@@ -65,7 +65,40 @@ setOutlines(THREE, { visible: true, px: 1.6, fov: camera.fov, height: window.inn
 
 ### Level of detail (recommended)
 Where the game already decides who is near (npcs.js update, the town cast), call `body.setLod?.(0 | 1 | 2)` on flat bodies:
-0 near, 1 middle (no outlines), 2 far (no outlines, the flat body posed every third frame; the driver keeps every frame).
+0 near, 1 middle (no outlines, no finger meshes), 2 far (as 1, and the flat body posed every third frame; the driver keeps
+every frame). A simple rule that met the triangle target in the measure: the nearest 6 at 0, the next 6 at 1, the rest at 2.
+
+### The Mixamo clips (round 12)
+Copy `kit/flatstyle/anims/` (index.json and the clip files) to the game's public folder as `flat-anims/`. FlatHuman fetches
+a clip the first time its anim key is asked for (the driver's pose meanwhile); to load them up front, once at start:
+```js
+import { preloadFlatClips, FLAT_ANIMS } from './flat-human.js';
+FLAT_ANIMS.base = './flat-anims/';   // (the default; change it if the folder sits elsewhere)
+preloadFlatClips();
+```
+The mapping is `MIXAMO_FOR` in flat-human.js, by ANIM_CODES key:
+| anim key | plays | why |
+|---|---|---|
+| wave | Waving | in place, hands empty |
+| cheer | Cheering | in place, hands empty |
+| laugh | Laughing | in place, hands empty |
+| dance | Dancing | in place, hands empty |
+| hiphop | Hip Hop Dancing | in place, hands empty |
+| ballroom | Salsa Dancing | in place, hands empty |
+| point | the driver's pose | Mixamo's Pointing crouches; the driver's reads better |
+| climb, vault, throw, swim, lie | the driver's pose | they move the body (ladder, fence, water, bed) or let go of a prop on the driver's timing; the clips would drift off the set piece |
+| everything else | the driver's pose | as before |
+A clip only plays while nothing is in either hand; with a held thing the driver's pose is used, so props and anchors keep
+working. The driver keeps posing underneath in every case, so seats, anchors and the game's logic do not change.
+
+### NPC hand props (round 12)
+Nothing to patch: a look with `accessory` lantern, book, notepad, candle, balloon, trowel or rod gets the driver's own prop
+(Human.addAccessory), shown in the hand the flat hand follows. A worn `accessory` (backpack, satchel, headphones, scarf) maps to
+the flat accessory when `acc` is empty. `shot-props.png`.
+
+### Detail and merging (round 12, no patch needed)
+flatSpec sets `detail: 0.5` (half the rings and segments of the viewer's bodies) and every person merges its still pieces per
+parent and material into vertex-coloured meshes (`spec.merge !== false`). Both are inside flatstyle.js and flat-look.js.
 
 ## 3. Switches
 - `flat-switch.js`: `FLAT.players` (default on) and `FLAT.npcs` (default OFF until the performance work in README is done).
@@ -96,7 +129,7 @@ for existing players: main.js's peak offer path (`peak-offer.js`, `editPeak`) ca
 3. Two browsers, one on the old page and one on the new: the old one should see the flat player as a classic body.
 4. `?flat=0`: everyone is back to how they were.
 5. Frame time on a phone with the player flat and `FLAT.npcs` off; then with `?flatnpc=1` (expect it to be too heavy until the
-   merge work is done).
+   draw-call work in README is done).
 
 ## 6. Known gaps
-See README.md (performance, creator, Mixamo clips on ANIM_CODES, per-pose fixes, Peak Threads pieces, NPC props).
+See README.md (performance, creator, per-pose fixes, own swim, Peak Threads pieces).

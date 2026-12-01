@@ -76,7 +76,10 @@ const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); retu
 // optional front opening. shape(y) -> { r, sx, sz, cz }, gap(y) -> half angle of the
 // opening at the front (0 = closed), radial(y, theta) -> extra radius, color(y, theta) -> THREE.Color.
 // This one generator makes torsos, tops, open jackets, skirts, trousers, legs and bob hair.
+// the detail every surface is built at while a person builds (makePerson sets it from spec.detail; 1 outside a build)
+let SHELL_DETAIL = 1;
 export function ringShell(THREE, { y0, y1, rings = 48, segs = 48, shape, gap = null, radial = null, color = null }) {
+  rings = Math.max(4, Math.round(rings * SHELL_DETAIL)); segs = Math.max(12, Math.round(segs * SHELL_DETAIL));
   const pos = [], col = [], idx = [];
   const closedRow = [];
   for (let i = 0; i <= rings; i++) {
@@ -168,6 +171,51 @@ export function addOutlines(THREE, root) {
   return todo.length;
 }
 
+// ---------- merging: a slot's still pieces into one mesh per parent and kind of material (vertex colours) ----------
+// A piece is still when nothing moves it after it is built: tubes and fitted cloth (rebuilt every frame), blinking marks,
+// and the few props moved each frame are flagged userData.dynamic (or carry userData.sy) and kept as they are. Everything
+// else under one parent (a head's marks, hair curls, a hat, beads, a shoe, a hand's pieces) becomes one mesh, so one draw
+// call and one outline instead of tens.
+const _mergeMats = new WeakMap();
+function mergedMat(THREE, m) {
+  if (!_mergeMats.has(THREE)) _mergeMats.set(THREE, new Map());
+  const c = _mergeMats.get(THREE), basic = !!m.isMeshBasicMaterial, key = (basic ? 'b' : 't') + m.side;
+  if (!c.has(key)) c.set(key, basic ? new THREE.MeshBasicMaterial({ vertexColors: true, side: m.side }) : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: m.gradientMap, side: m.side }));
+  return c.get(key);
+}
+function mergeStatic(THREE, part) {
+  const groups = new Map();
+  for (const [, root] of part.objs) root.traverse((o) => {
+    if (!o.isMesh || o.userData.dynamic || o.userData.sy !== undefined || o.userData.isOutline || !o.parent) return;
+    const m = o.material; if (!m || Array.isArray(m) || m.transparent || m.map || !(m.isMeshToonMaterial || m.isMeshBasicMaterial) || m.vertexColors) return;
+    if (o.children.some((c) => !c.userData.isOutline)) return;
+    let no = false; for (let q = o; q; q = q.parent) if (q.userData.noOutline) { no = true; break; }
+    const key = o.parent.uuid + '|' + (m.isMeshBasicMaterial ? 'b' : 't') + m.side + '|' + no + '|' + (o.userData.skin || '') + (o.userData.cloth || '') + (o.name || '');
+    if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o);
+  });
+  const col = new THREE.Color();
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const parent = list[0].parent; let n = 0;
+    list[0].updateMatrix(); const inv = list[0].matrix.clone().invert(), rel = new THREE.Matrix4();   // keep the first piece's frame, so body-coordinate pieces keep their own coordinates
+    const geos = list.map((o) => { o.updateMatrix(); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(rel.multiplyMatrices(inv, o.matrix)); n += g.attributes.position.count; return [g, o]; });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cols = new Float32Array(n * 3); let k = 0;
+    for (const [g, o] of geos) {
+      if (!g.attributes.normal) g.computeVertexNormals();
+      pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3);
+      col.copy(o.material.color).convertSRGBToLinear ? col.copy(o.material.color) : col.copy(o.material.color);
+      for (let i = 0; i < g.attributes.position.count; i++) { cols[(k + i) * 3] = col.r; cols[(k + i) * 3 + 1] = col.g; cols[(k + i) * 3 + 2] = col.b; }
+      k += g.attributes.position.count; g.dispose();
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeBoundingSphere();
+    const mm = new THREE.Mesh(geo, mergedMat(THREE, list[0].material)); mm.name = list[0].name; mm.userData = Object.assign({}, list[0].userData, { merged: list.length, outlined: false });
+    mm.castShadow = list[0].castShadow; mm.position.copy(list[0].position); mm.quaternion.copy(list[0].quaternion); mm.scale.copy(list[0].scale);
+    for (const o of list) { parent.remove(o); o.geometry.dispose(); }
+    parent.add(mm); part.objs.push([parent, mm]);
+  }
+}
+
 // ---------- the person: a body plus parts in slots ----------
 // A person is a body (torso, head, arms, hands, legs, built from shared profiles for the build)
 // and a set of slots. Each slot holds one part built FROM the body's profiles, so any part fits any build,
@@ -256,7 +304,8 @@ export function makePerson(THREE, spec = {}) {
   function build(slot, fn, val) {
     drop(slot);
     if (val == null || val === false) return;
-    const p = begin(slot); fn(ctx, val); parts[slot] = p; ctx.cur = null;
+    const p = begin(slot); SHELL_DETAIL = S.detail || 1; try { fn(ctx, val); } finally { SHELL_DETAIL = 1; } parts[slot] = p; ctx.cur = null;
+    if (S.merge !== false) mergeStatic(THREE, p);   // fewer draw calls: the slot's still pieces, one mesh per parent and kind of material
     for (const [, o] of p.objs) o.traverse((x) => { if (x.isMesh) x.userData.slot = slot; });   // for the layer checks
     addOutlines(THREE, root);
   }
@@ -519,7 +568,7 @@ function buildNeck(ctx, skin) {
   const { THREE, head, upper, neckR } = ctx, R = 14, S = 28, pos = new Float32Array((R + 1) * (S + 1) * 3), idx = [];
   for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, c = a + S + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
-  const mesh = ctx.add(upper, new THREE.Mesh(geo, skin)); mesh.name = 'skin-neck'; mesh.userData.neck = true;
+  const mesh = ctx.add(upper, new THREE.Mesh(geo, skin)); mesh.userData.dynamic = true; mesh.name = 'skin-neck'; mesh.userData.neck = true;
   // where the neck meets the head, in head coordinates: a ring round the underside, further back under the chin than at the
   // nape, flared wider than the neck itself
   const top = [], tdir = [], v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -668,7 +717,9 @@ function makeBody(THREE, S, root) {
   ctx.cloth = (m, part = 'body') => { m.traverse((o) => { if (o.isMesh) o.userData.cloth = part; }); return m; };
   ctx.U = (o) => { o.position.y -= 1.0; return ctx.add(upper, o); };          // add in body coordinates to the upper body
   ctx.mesh = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return ctx.add(parent, m); };
-  ctx.ell = (rx, ry, rz, mat, parent, x, y, z, ws = 24, hs = 16) => { const m = ctx.mesh(new THREE.SphereGeometry(1, ws, hs), mat, parent, x, y, z); m.scale.set(rx, ry, rz); return m; };
+  ctx.ell = (rx, ry, rz, mat, parent, x, y, z, ws = 24, hs = 16) => { const m = ctx.mesh(new THREE.SphereGeometry(1, ctx.lod(ws, 8), ctx.lod(hs, 6)), mat, parent, x, y, z); m.scale.set(rx, ry, rz); return m; };
+  // detail: 1 in the viewer; a game body asks for less (S.detail), every surface's rings and segments scaled by it
+  ctx.lod = (n, min = 4) => Math.max(min, Math.round(n * (S.detail || 1)));
   ctx.place = (m, yaw, pitch, lift, roll = 0) => {
     const { p, n } = surf(yaw, pitch, lift);
     m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(roll); ctx.add(head, m); return m;
@@ -686,6 +737,7 @@ function makeBody(THREE, S, root) {
   };
   // a patch on the head between two pitch lines: lo(yaw) .. hi(yaw); thick(yaw, pitch, v) with v 0..1 across it
   ctx.headPatch = (yaw0, yaw1, lo, hi, thick, mat, parent = head, nu = 72, nv = 24) => {
+    nu = ctx.lod(nu, 6); nv = ctx.lod(nv, 3);
     const g = surfacePatch(THREE, nu, nv, (u, v) => {
       const yaw = yaw0 + (yaw1 - yaw0) * u, a = lo(yaw), c = hi(yaw), pitch = a + (c - a) * v;
       return surf(yaw, pitch, thick(yaw, pitch, v, u)).p;
@@ -710,7 +762,7 @@ function buildBodyPart(ctx) {
   ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 0.97, y1: 1.49, off: 0, rings: 66, segs: 56 }), skin)));
   ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.80, y1: 0.98, off: 0, rings: 16, segs: 56 }), skin))).name = 'skin-hips';
   buildNeck(ctx, skin);
-  const g = new THREE.SphereGeometry(1, 40, 30), p = g.attributes.position;
+  const g = new THREE.SphereGeometry(1, ctx.lod(40, 16), ctx.lod(30, 12)), p = g.attributes.position;
   const q = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { ctx.shapePt(p.getX(i), p.getY(i), p.getZ(i), q); p.setXYZ(i, q.x, q.y, q.z); }
   g.computeVertexNormals(); ctx.mesh(g, skin, head);
@@ -769,8 +821,8 @@ function setLeg(leg, th, sh) {
 
 // a tube along an arm's path (skin or a sleeve); registered so it is rebuilt every frame and removed with its part
 function addArmTube(ctx, a, opts, mat, parent = ctx.upper) {
-  const tb = armTube(ctx.THREE, Object.assign({ Lu: a.Lu, Lf: a.Lf, ext: a.ext }, opts));
-  tb.mesh = ctx.mesh(tb.geo, mat, parent);
+  const tb = armTube(ctx.THREE, Object.assign({ Lu: a.Lu, Lf: a.Lf, ext: a.ext }, opts, { rings: ctx.lod(opts.rings || 36, 8), segs: ctx.lod(opts.segs || 18, 8) }));
+  tb.mesh = ctx.mesh(tb.geo, mat, parent); tb.mesh.userData.dynamic = true;   // (rebuilt every frame: never merged)
   a.tubes.push(tb); ctx.cur.tubes.push([a.tubes, tb]);
   if (a.path.S.lengthSq() > 0) tb.update(a.path);
   return tb;
@@ -1195,6 +1247,7 @@ function runPushers(ctx) {
 }
 const HIP_BLEND = [0.92, 0.99];   // the skin switches from hips to chest at about 0.97
 function addPusher(ctx, mesh, space, margin, yMax, pelvis = null, blend = null) {
+  mesh.userData.dynamic = true;
   const pu = { mesh, base: mesh.geometry.attributes.position.array.slice(), space, margin, yMax, pelvis, blend, dirty: false };
   ctx.pushers.push(pu); (ctx.cur.pushers || (ctx.cur.pushers = [])).push(pu);
 }
@@ -1222,7 +1275,7 @@ function buildClipProp(ctx, spec) {
     const n0 = ctx.cur.objs.length; SET_PROPS[spec.type](ctx, spec);
     for (const [, o] of ctx.cur.objs.slice(n0)) o.name = o.name || 'prop-' + spec.type;   // for tests and debugging
   } else if (spec.type === 'box') {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.3), toonMat(THREE, '#c8a06a')); ctx.add(ctx.upper, box);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.3), toonMat(THREE, '#c8a06a')); ctx.add(ctx.upper, box); box.userData.dynamic = true;
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.03, 0.31), toonMat(THREE, '#e8d4a8')); box.add(tape);
     const L = ctx.arms.left, Rr = ctx.arms.right, p1 = V(THREE, 0, 0, 0), p2 = V(THREE, 0, 0, 0);
     ctx.cur.update = () => {
@@ -1319,9 +1372,9 @@ const SET_PROPS = {
   // through the hands (they hold it) to the tire under the hips
   swing(ctx, spec) {
     const { THREE } = ctx, root = ctx.body.parent, clip = spec.clip, g = new THREE.Group(); ctx.add(root, g);
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 12, 28), toonMat(THREE, '#2d2b2c')); g.add(tire);
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 6), toonMat(THREE, '#c9a76b')); ctx.add(root, rope);
-    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3, 8), toonMat(THREE, '#7a5a3a')); branch.rotation.z = Math.PI / 2; ctx.add(root, branch);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 12, 28), toonMat(THREE, '#2d2b2c')); g.add(tire); tire.userData.dynamic = true;
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 6), toonMat(THREE, '#c9a76b')); ctx.add(root, rope); rope.userData.dynamic = true;
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3, 8), toonMat(THREE, '#7a5a3a')); branch.rotation.z = Math.PI / 2; ctx.add(root, branch); branch.userData.dynamic = true;
     // centre of the circle through the first, middle and last hip positions (in y and z)
     const H = 0.86 * ctx.legK, P = [0, (clip.frames - 1) >> 1, clip.frames - 1].map((i) => { const h = clipHip(ctx, clip, i); return [h[2], h[1] + H]; });
     const [[ax, ay], [bx, by], [cx, cy]] = P, dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
@@ -1363,7 +1416,7 @@ function flyer(ctx, spec, kind) {
   const side = catching ? 'right' : (clip.hand === 'left' ? 'left' : 'right');
   const g = new THREE.Group(); ctx.add(root, g);
   const obj = kind === 'disc' ? new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.025, 28), toonMat(THREE, '#ff7a3d')) : new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), toonMat(THREE, '#f2d34a'));
-  g.add(obj);
+  g.add(obj); obj.userData.dynamic = true;
   if (kind === 'disc') { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 28), toonMat(THREE, '#e05a22')); rim.rotation.x = Math.PI / 2; g.add(rim); }
   const tr = catching ? handPeak(ctx, clip, side, 'reach') : handPeak(ctx, clip, side), hand = V(THREE, 0, 0, 0), from = V(THREE, 0, 0, 0), fwd = V(THREE, 0, 0, 0);
   ctx.flyer = { tr, side, held: true };
@@ -1822,10 +1875,11 @@ function buildBeard(ctx, B) {
 // ---------- headwear ----------
 function buildHeadwear(ctx, W) {
   const { THREE, HR, head, hairRoot } = ctx;
+  if (HAT_LINE[W.type] !== undefined) { const L = HAT_LINE[W.type]; hairUnder(ctx, W.type === 'flatcap' ? (yaw) => L + 0.1 * Math.max(0, -Math.cos(yaw)) : W.type === 'hood' ? (yaw) => { const a = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))); return a < 0.9 ? 0.5 : 0.5 - (a - 0.9) / 2.24 * 1.4; } : () => L, W.type === 'crown'); }
   if (HATS2[W.type]) return HATS2[W.type](ctx, W);
   if (W.type === 'partyhat' || W.type === 'party') {
-    const hat = new THREE.Group(); hat.position.set(0.012, HR.y * 0.9, -0.004); hat.rotation.set(-0.12, 0, -0.22); ctx.add(hairRoot, hat);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.15, 28, 1, true), toonMat(THREE, W.color || '#59a85a', { side: THREE.DoubleSide })); cone.position.y = 0.075; cone.scale.z = 0.9; hat.add(cone);
+    const at = HATS2._at(ctx, HAT_LINE.partyhat), hat = new THREE.Group(); hat.position.set(0, at.y + BAND * 0.5, 0); ctx.add(head, hat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(at.rx * 1.1, 0.15, 28, 1, true), toonMat(THREE, W.color || '#59a85a', { side: THREE.DoubleSide })); cone.position.y = 0.075; cone.scale.z = at.rz / at.rx; hat.add(cone);
     const dots = toonMat(THREE, W.color2 || '#f2cf4a');
     for (let i = 0; i < 9; i++) {
       const h = 0.02 + (i % 3) * 0.035 + 0.01 * Math.floor(i / 3), a = i * 2.2, r = 0.055 * (1 - h / 0.15) + 0.001;
@@ -1842,7 +1896,7 @@ function buildHeadwear(ctx, W) {
     const vol = (yaw, p) => 0.008 + 0.034 * smoothstep(0.2, 1.2, p) + 0.012 * smoothstep(1.2, 2.6, Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))));
     ctx.headPatch(-Math.PI, Math.PI, line, () => Math.PI / 2 - 0.001, (yaw, p, v) => vol(yaw, p) * (0.35 + 0.65 * smoothstep(0, 0.12, v)), m, head, 96, 26);
     ctx.headPatch(-Math.PI, Math.PI, (yaw) => line(yaw) + 0.07, (yaw) => line(yaw) + 0.18, (yaw, p, v) => vol(yaw, p) + 0.003 + 0.003 * Math.sin(Math.PI * v), m2, head, 96, 6);
-    const top = HR.y * 1.0 + 0.04, kg = new THREE.Group(); ctx.add(hairRoot, kg);
+    const top = HR.y * 1.0 + 0.04, kg = new THREE.Group(); ctx.add(head, kg);
     const k1 = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m2); k1.scale.set(0.045, 0.03, 0.036); k1.position.set(-0.012, top, 0.025); k1.rotation.z = 0.5; kg.add(k1);
     const k2 = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m); k2.scale.set(0.04, 0.028, 0.034); k2.position.set(0.022, top + 0.006, 0.018); k2.rotation.z = -0.6; kg.add(k2);
     const k3 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), m2); k3.position.set(0.004, top + 0.004, 0.03); kg.add(k3);
@@ -1851,70 +1905,89 @@ function buildHeadwear(ctx, W) {
 
 // ---------- the game's hats (Breneland's HATS and the townsfolk's): a crown that sits over the hair (the hair squashes under it)
 // and the hat's own brim, visor, band or top. Every hat is built on the head's own surface, so it fits every face shape.
+// How a hat sits: the hair goes under it. A covering hat hides the whole hairdo and draws the hair that shows below its edge
+// instead (a band round the sides and back, longer behind for long styles, a little fringe at the front), in the hair's
+// colour, flush on the skull; the hat's crown sits just over that band. So no strand or curl can poke through any hat, and
+// every hat seats on the head itself, whatever the hairdo.
+const HAT_LINE = { cap: 0.3, capback: 0.3, mailcap: 0.3, flatcap: 0.34, beanie: 0.2, sunhat: 0.42, straw: 0.42, fedora: 0.42, tophat: 0.45, chef: 0.4, crown: 0.62, partyhat: 0.78, party: 0.78, hood: 0.45, wrap: 0.42 };
+const BAND = 0.005;   // the hair band's thickness over the skull
 function hatShell(ctx, W, lo, thick, color) {
   const { THREE, head } = ctx, m = toonMat(THREE, color, { side: THREE.DoubleSide });
-  // over the hair: the crown stands off the skull by the hair's own depth
-  const st = ctx.S.hair && ctx.S.hair.style, hairT = !st || ['none', 'bald', 'buzz'].includes(st) ? 0.004 : /curly/.test(st) ? 0.05 : 0.018;
-  return ctx.headPatch(-Math.PI, Math.PI, lo, () => Math.PI / 2 - 0.001, (yaw, p, v) => hairT + thick * (0.5 + 0.5 * smoothstep(0, 0.15, v)), m, head, 72, 18);
+  return ctx.headPatch(-Math.PI, Math.PI, lo, () => Math.PI / 2 - 0.001, (yaw, p, v) => BAND + 0.002 + thick * 0.25 * (0.5 + 0.5 * smoothstep(0, 0.15, v)), m, head, 72, 18);
 }
-function squashHair(ctx, k = 0.84) {
-  // the hair under a hat: lower and pressed in, so none pokes through the crown; put back when the hat goes
-  const hr = ctx.hairRoot; hr.scale.set(0.97, k, 0.97);
-  ctx.cur.onDrop = () => hr.scale.set(1, 1, 1);
+function hairUnder(ctx, line, top = false) {
+  const { THREE, S, hairRoot } = ctx, H = S.hair;
+  hairRoot.visible = false; ctx.cur.onDrop = () => { hairRoot.visible = true; };
+  if (!H || !H.style || ['none', 'bald'].includes(H.style)) return;
+  const m = toonMat(THREE, H.color || '#3a2a22', { side: THREE.DoubleSide }), st = H.style;
+  const long = /long/.test(st), bob = st === 'bob', curly = /curly/.test(st), buzz = st === 'buzz';
+  // the lowest the hair comes, round the head (0 the front): temples at the front, the nape (or the shoulders) at the back
+  const low = (yaw) => { const b = Math.max(0, -Math.cos(yaw)), sd = Math.abs(Math.sin(yaw)); return 0.22 - (buzz ? 0.35 : 0.55) * b - 0.25 * sd * (long || bob ? 1.6 : 1) - (long ? 0.6 : bob ? 0.25 : 0) * b; };
+  const hi = top ? () => Math.PI / 2 - 0.001 : (yaw) => line(yaw) + 0.02;   // top: an open hat (a crown): the hair covers the whole skull, flat
+  const front = (yaw) => Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) < 0.55;
+  const band = ctx.headPatch(-Math.PI, Math.PI, (yaw) => Math.min(hi(yaw) - 0.04, front(yaw) ? hi(yaw) - 0.1 : low(yaw)), hi, (yaw, p, v) => BAND * (curly ? 1.6 : 1) * (0.4 + 0.6 * smoothstep(0, 0.2, v)), m, ctx.head, 72, 10);
+  band.userData.hairBand = true; band.userData.dynamic = true;   // (kept apart from the hat when merging, for the fit test)
 }
-function brimDisc(ctx, r0, r1, color, y, tilt = 0, z = 0) {
-  const { THREE, hairRoot } = ctx, g = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48, 1), toonMat(THREE, color, { side: THREE.DoubleSide }));
-  g.rotation.x = -Math.PI / 2 + tilt; g.position.set(0, y, z); ctx.add(ctx.head, g); return g;
-}
-const hatLift = (ctx) => (ctx.S.hair && /curly/.test(ctx.S.hair.style || '') ? ctx.HR.y * 0.25 : 0);   // curls stand tall: things worn on top sit on them
+const hatLift = () => 0;   // (hats sit on the skull now; the hair goes under them)   // curls stand tall: things worn on top sit on them
 const HATS2 = {
+  // y of the hat's line on the head (its band sits there) and the head's half width there, in head units
+  _at(ctx, line) { const p = ctx.surf(0, line, 0).p, q = ctx.surf(Math.PI / 2, line, 0).p; return { y: p.y, rx: Math.abs(q.x), rz: p.z }; },
   cap(ctx, W, back = false) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#d9473a'; squashHair(ctx);
-    hatShell(ctx, W, () => 0.32, 0.014, c);
-    const v = new THREE.Mesh(new THREE.CircleGeometry(1, 32, Math.PI, Math.PI), toonMat(THREE, darken(THREE, c, 0.85), { side: THREE.DoubleSide }));
-    v.scale.set(HR.x * 0.85, HR.z * 0.7, 1); v.rotation.x = -Math.PI / 2 + 0.12; v.position.set(0, HR.y * 0.62, (back ? -1 : 1) * HR.z * 0.86);
-    if (back) v.rotation.z = Math.PI; ctx.add(ctx.head, v);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), toonMat(THREE, darken(THREE, c, 0.8))); b.position.set(0, HR.y * 1.02 + 0.02, 0); ctx.add(ctx.head, b);
+    const { THREE, HR, head } = ctx, c = W.color || '#d9473a';
+    hatShell(ctx, W, () => HAT_LINE.cap, 0.012, c);
+    const at = HATS2._at(ctx, HAT_LINE.cap), lift = BAND + 0.006;
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 32, 1, false, -Math.PI / 2, Math.PI), toonMat(THREE, darken(THREE, c, 0.85)));
+    v.scale.set(at.rx * 0.9, 1, HR.z * 0.62); v.rotation.y = back ? Math.PI : 0; v.rotation.x = (back ? -1 : 1) * 0.12; v.position.set(0, at.y + lift * 0.5, (back ? -1 : 1) * at.rz * 0.92); ctx.add(head, v);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), toonMat(THREE, darken(THREE, c, 0.8))); b.position.set(0, ctx.surf(0, Math.PI / 2 - 0.001, BAND + 0.005).p.y + 0.004, 0); ctx.add(head, b);
   },
   capback(ctx, W) { HATS2.cap(ctx, W, true); },
   mailcap(ctx, W) { HATS2.cap(ctx, Object.assign({ color: '#2f4f7a' }, W)); },
   flatcap(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#6b5a48'; squashHair(ctx, 0.8);
-    hatShell(ctx, W, (yaw) => 0.36 + 0.1 * Math.max(0, -Math.cos(yaw)), 0.012, c);
-    const v = new THREE.Mesh(new THREE.CircleGeometry(1, 32, Math.PI, Math.PI), toonMat(THREE, darken(THREE, c, 0.88), { side: THREE.DoubleSide }));
-    v.scale.set(HR.x * 0.8, HR.z * 0.45, 1); v.rotation.x = -Math.PI / 2 + 0.3; v.position.set(0, HR.y * 0.6, HR.z * 0.86); ctx.add(ctx.head, v);
+    const { THREE, HR, head } = ctx, c = W.color || '#6b5a48';
+    hatShell(ctx, W, (yaw) => HAT_LINE.flatcap + 0.1 * Math.max(0, -Math.cos(yaw)), 0.012, c);
+    const at = HATS2._at(ctx, HAT_LINE.flatcap);
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 32, 1, false, -Math.PI / 2, Math.PI), toonMat(THREE, darken(THREE, c, 0.88)));
+    v.scale.set(at.rx * 0.85, 1, HR.z * 0.4); v.rotation.x = 0.3; v.position.set(0, at.y + 0.008, at.rz * 0.92); ctx.add(head, v);
   },
   beanie(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#3f6fb0'; squashHair(ctx, 0.8);
-    hatShell(ctx, W, () => 0.22, 0.022, c);
-    ctx.headPatch(-Math.PI, Math.PI, () => 0.2, () => 0.36, (yaw, p, v) => 0.03 + 0.004 * Math.sin(Math.PI * v), toonMat(THREE, darken(THREE, c, 0.85), { side: THREE.DoubleSide }), ctx.head, 72, 4);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 10), toonMat(THREE, W.color2 || '#f4f1e8')); pom.position.set(0, HR.y * 1.08 + 0.02, 0); ctx.add(ctx.head, pom);
+    const { THREE, HR, head } = ctx, c = W.color || '#3f6fb0';
+    hatShell(ctx, W, () => HAT_LINE.beanie, 0.016, c);
+    ctx.headPatch(-Math.PI, Math.PI, () => HAT_LINE.beanie, () => HAT_LINE.beanie + 0.15, (yaw, p, v) => BAND + 0.024 + 0.004 * Math.sin(Math.PI * v), toonMat(THREE, darken(THREE, c, 0.85), { side: THREE.DoubleSide }), head, 72, 4);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), toonMat(THREE, W.color2 || '#f4f1e8')); pom.position.set(0, ctx.surf(0, Math.PI / 2 - 0.001, BAND + 0.006).p.y + 0.016, 0); ctx.add(head, pom);
   },
   sunhat(ctx, W, straw = false) {
-    const { THREE, HR } = ctx, c = W.color || (straw ? '#e3c27a' : '#f2e2c4'); squashHair(ctx, 0.86);
-    hatShell(ctx, W, () => 0.45, 0.02, c);
-    brimDisc(ctx, HR.x * 0.85, HR.x * (straw ? 1.75 : 1.95), c, HR.y * 0.48 + 0.008, -0.08);
-    ctx.headPatch(-Math.PI, Math.PI, () => 0.45, () => 0.58, () => 0.04, toonMat(THREE, W.color2 || (straw ? '#a5562e' : '#d17a5a'), { side: THREE.DoubleSide }), ctx.head, 72, 3);
+    const { THREE, head } = ctx, c = W.color || (straw ? '#e3c27a' : '#f2e2c4'), L = HAT_LINE.sunhat;
+    hatShell(ctx, W, () => L, 0.016, c);
+    const at = HATS2._at(ctx, L), brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.012, 56), toonMat(THREE, c));
+    brim.scale.set(at.rx * (straw ? 2.0 : 2.3), 1, at.rx * (straw ? 2.0 : 2.3) * 0.95); brim.position.set(0, at.y + BAND, 0); brim.rotation.x = -0.06; ctx.add(head, brim);
+    ctx.headPatch(-Math.PI, Math.PI, () => L, () => L + 0.14, () => BAND + 0.024, toonMat(THREE, W.color2 || (straw ? '#a5562e' : '#d17a5a'), { side: THREE.DoubleSide }), head, 72, 3);
   },
   straw(ctx, W) { HATS2.sunhat(ctx, W, true); },
   fedora(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#4a4038'; squashHair(ctx, 0.82);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.78, HR.x * 0.9, HR.y * 0.5, 32, 1, false), toonMat(THREE, c)); crown.scale.z = HR.z / HR.x; crown.position.y = HR.y * 0.85 + 0.01 + hatLift(ctx); ctx.add(ctx.head, crown);
-    const dent = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toonMat(THREE, darken(THREE, c, 0.9))); dent.scale.set(HR.x * 0.6, HR.y * 0.12, HR.z * 0.5); dent.position.y = crown.position.y + HR.y * 0.25; ctx.add(ctx.head, dent);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.905, HR.x * 0.92, HR.y * 0.12, 32, 1, true), toonMat(THREE, W.color2 || '#2a2422', { side: THREE.DoubleSide })); band.scale.z = HR.z / HR.x; band.position.y = crown.position.y - HR.y * 0.18; ctx.add(ctx.head, band);
-    brimDisc(ctx, HR.x * 0.85, HR.x * 1.45, c, crown.position.y - HR.y * 0.25, 0.06);
+    const { THREE, HR, head } = ctx, c = W.color || '#4a4038', at = HATS2._at(ctx, HAT_LINE.fedora), h = HR.y * 0.62;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 0.86, at.rx * 1.02, h, 32), toonMat(THREE, c)); crown.scale.z = at.rz / at.rx; crown.position.y = at.y + h / 2; ctx.add(head, crown);
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), toonMat(THREE, darken(THREE, c, 0.9))); dent.scale.set(at.rx * 0.7, HR.y * 0.1, at.rz * 0.6); dent.position.y = at.y + h; ctx.add(head, dent);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 1.0, at.rx * 1.03, h * 0.22, 32, 1, true), toonMat(THREE, W.color2 || '#2a2422', { side: THREE.DoubleSide })); band.scale.z = at.rz / at.rx; band.position.y = at.y + h * 0.14; ctx.add(head, band);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.01, 48), toonMat(THREE, c)); brim.scale.set(at.rx * 1.6, 1, at.rx * 1.6 * 0.95); brim.position.y = at.y + 0.004; ctx.add(head, brim);
   },
   tophat(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#2a2628'; squashHair(ctx, 0.82);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.72, HR.x * 0.72, HR.y * 0.95, 32), toonMat(THREE, c)); crown.scale.z = HR.z / HR.x; crown.position.y = HR.y * 1.12 + hatLift(ctx); ctx.add(ctx.head, crown);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.735, HR.x * 0.735, HR.y * 0.14, 32, 1, true), toonMat(THREE, W.color2 || '#a3302c', { side: THREE.DoubleSide })); band.scale.z = HR.z / HR.x; band.position.y = crown.position.y - HR.y * 0.36; ctx.add(ctx.head, band);
-    brimDisc(ctx, HR.x * 0.7, HR.x * 1.2, c, crown.position.y - HR.y * 0.47, 0);
+    const { THREE, HR, head } = ctx, c = W.color || '#2a2628', at = HATS2._at(ctx, HAT_LINE.tophat), h = HR.y * 1.05;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 0.98, at.rx * 0.98, h, 32), toonMat(THREE, c)); crown.scale.z = at.rz / at.rx; crown.position.y = at.y + h / 2; ctx.add(head, crown);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 1.0, at.rx * 1.0, h * 0.16, 32, 1, true), toonMat(THREE, W.color2 || '#a3302c', { side: THREE.DoubleSide })); band.scale.z = at.rz / at.rx; band.position.y = at.y + h * 0.12; ctx.add(head, band);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.01, 48), toonMat(THREE, c)); brim.scale.set(at.rx * 1.35, 1, at.rx * 1.35 * 0.95); brim.position.y = at.y + 0.004; ctx.add(head, brim);
   },
   crown(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#e8b730', g = new THREE.Group(); g.position.y = HR.y * 1.02 + 0.012 + hatLift(ctx); ctx.add(ctx.head, g);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.62, HR.x * 0.66, HR.y * 0.2, 32, 1, true), toonMat(THREE, c, { side: THREE.DoubleSide })); g.add(ring);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(HR.x * 0.12, HR.y * 0.26, 4), toonMat(THREE, c)); sp.position.set(Math.sin(a) * HR.x * 0.6, HR.y * 0.2, Math.cos(a) * HR.x * 0.6); g.add(sp); }
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), toonMat(THREE, '#d9354a')); gem.position.set(0, 0, HR.x * 0.67); g.add(gem);
+    const { THREE, HR, head } = ctx, c = W.color || '#e8b730', at = HATS2._at(ctx, HAT_LINE.crown), g = new THREE.Group(); g.position.y = at.y; ctx.add(head, g);
+    const h = HR.y * 0.26, ring = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 1.02, at.rx * 1.06, h, 32, 1, true), toonMat(THREE, c, { side: THREE.DoubleSide })); ring.scale.z = at.rz / at.rx; ring.position.y = h / 2; g.add(ring);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(HR.x * 0.13, HR.y * 0.3, 4), toonMat(THREE, c)); sp.position.set(Math.sin(a) * at.rx * 1.02, h + HR.y * 0.13, Math.cos(a) * at.rz * 1.02); g.add(sp); }
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), toonMat(THREE, '#d9354a')); gem.position.set(0, h / 2, at.rz * 1.08); g.add(gem);
+  },
+  chef(ctx, W) {
+    // a snug cap over the skull, its band at the brow, and the tall puffed top on it
+    const { THREE, HR, head } = ctx, c = W.color || '#fbfaf5', at = HATS2._at(ctx, HAT_LINE.chef);
+    hatShell(ctx, W, () => HAT_LINE.chef, 0.01, c);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(at.rx * 0.95, at.rx * 0.8, HR.y * 0.45, 32), toonMat(THREE, c)); top.scale.z = at.rz / at.rx; top.position.y = HR.y * 0.95 + HR.y * 0.1; ctx.add(head, top);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, p = new THREE.Mesh(new THREE.SphereGeometry(at.rx * 0.46, 14, 10), toonMat(THREE, c)); p.position.set(Math.sin(a) * at.rx * 0.42, HR.y * 1.3 + HR.y * 0.1, Math.cos(a) * at.rz * 0.38); ctx.add(head, p); }
   },
   bow(ctx, W) {
     const { THREE, HR, hairRoot } = ctx, c = W.color || '#e0567a', g = new THREE.Group(); g.position.set(HR.x * 0.45, HR.y * 0.98, HR.z * 0.2); g.rotation.z = -0.4; ctx.add(ctx.head, g);
@@ -1923,40 +1996,48 @@ const HATS2 = {
   },
   headband(ctx, W) { ctx.headPatch(-Math.PI, Math.PI, () => 0.55, () => 0.68, () => 0.022, toonMat(ctx.THREE, W.color || '#e05a6a', { side: ctx.THREE.DoubleSide }), ctx.head, 72, 3); },
   chef(ctx, W) {
-    const { THREE, HR, hairRoot } = ctx, c = W.color || '#fbfaf5'; squashHair(ctx, 0.82);
+    const { THREE, HR, hairRoot } = ctx, c = W.color || '#fbfaf5'; 
     const band = new THREE.Mesh(new THREE.CylinderGeometry(HR.x * 0.86, HR.x * 0.9, HR.y * 0.3, 32), toonMat(THREE, c)); band.scale.z = HR.z / HR.x; band.position.y = HR.y * 0.78 + hatLift(ctx); ctx.add(ctx.head, band);
     for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, p = new THREE.Mesh(new THREE.SphereGeometry(HR.x * 0.45, 14, 10), toonMat(THREE, c)); p.position.set(Math.sin(a) * HR.x * 0.35, band.position.y + HR.y * 0.5, Math.cos(a) * HR.x * 0.3); ctx.add(ctx.head, p); }
   },
   hood(ctx, W) { HATS2.wrapHood(ctx, Object.assign({ color: '#6c7a5a' }, W)); },
   wrapHood(ctx, W) {
-    const { THREE } = ctx, m = toonMat(THREE, W.color, { side: THREE.DoubleSide }); squashHair(ctx, 0.85);
+    const { THREE } = ctx, m = toonMat(THREE, W.color, { side: THREE.DoubleSide }); 
     const line = (yaw) => { const a = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))); return a < 0.9 ? 0.5 : 0.5 - (a - 0.9) / 2.24 * 1.4; };
     ctx.headPatch(-Math.PI, Math.PI, line, () => Math.PI / 2 - 0.001, (yaw, p, v) => 0.03 + 0.02 * smoothstep(0, 0.3, v), m, ctx.head, 96, 22);
   },
 };
+// a flat strap from a to b (body coordinates, both points already off the surface), facing out
+function strip(THREE, a, b, w, mat) {
+  const len = a.distanceTo(b), m = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.008), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return m;
+}
 // accessories: a scarf at the collar, a backpack on the back over any outer layer, a satchel on a strap across, a bow tie, headphones
 function buildAcc(ctx, A) {
   const { THREE, L, S } = ctx, c = A.color || '#c0463c', m = toonMat(THREE, c, { side: THREE.DoubleSide }), out = (S.outer ? 0.03 : 0) + Math.max(L.topOff || 0, 0.006) + 0.004;
   if (A.type === 'scarf') {
-    const ring = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(ctx.neckR + 0.03, 0.022, 10, 32), m)); ring.position.set(0, 1.45 - 1.0, -0.004); ring.rotation.x = Math.PI / 2 - 0.12; ring.scale.set(1, 0.92, 1.2);
-    const tail = ctx.U(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.014), m)); const p = ctx.torsoPoint(0.04, 1.34, out + 0.01); tail.position.set(p.x, p.y - 1.0, p.z + 0.01); tail.rotation.z = 0.12;
+    // a loop standing off the collar (and any jacket), and its tail lying on the front
+    const ring = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(ctx.neckR + 0.056 + out * 0.6 + (ctx.kid ? 0.026 : 0), 0.019, 10, 32), m)); ring.position.set(0, 1.462 - 1.0, -0.004); ring.rotation.x = Math.PI / 2 - 0.12; ring.scale.set(1, 0.92, 1.15);
+    const tail = ctx.U(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.014), m)); const p = ctx.torsoPoint(0.045, 1.34, out + 0.02); tail.position.set(p.x, p.y - 1.0, p.z); tail.rotation.z = 0.12;
   } else if (A.type === 'backpack') {
-    // on the back, standing off whatever is worn (an outer layer included), with straps over the shoulders
-    const back = ctx.torsoPoint(0, 1.2, 0); const depth = ctx.depth * ctx.tr(1.2) + out + 0.012;
+    // on the back, clear of whatever is worn (an outer layer included); straps lie on the front of the shoulders over the clothes
+    const depth = ctx.depth * ctx.tr(1.2) + out + 0.02;
     const g = ctx.U(new THREE.Group()); g.position.set(0, 1.2 - 1.0, -depth - 0.075);
     const bag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.14), m); g.add(bag);
     const flap = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.1, 0.145), toonMat(THREE, darken(THREE, c, 0.82))); flap.position.y = 0.11; g.add(flap);
     const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.03), toonMat(THREE, darken(THREE, c, 0.88))); pocket.position.set(0, -0.06, -0.085); g.add(pocket);
-    for (const s of [-1, 1]) for (const [y, z] of [[1.36, 0], [1.08, 0]]) {
-      const pt = ctx.torsoPoint(s * 0.085, y, out + 0.004); const st = ctx.U(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.012), toonMat(THREE, darken(THREE, c, 0.7)))); st.position.set(pt.x, pt.y - 1.0, pt.z); }
-    for (const s of [-1, 1]) { const st = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.009, 6, 16, Math.PI), toonMat(THREE, darken(THREE, c, 0.7)))); st.position.set(s * 0.1, 1.34 - 1.0, -0.02); st.rotation.y = Math.PI / 2; st.scale.set(1.6, 1, 1); }
-    void back;
+    const sm = toonMat(THREE, darken(THREE, c, 0.7));
+    for (const s of [-1, 1]) {
+      const a = ctx.torsoPoint(s * 0.09, 1.4, out + 0.012), b = ctx.torsoPoint(s * 0.1, 1.26, out + 0.016), st = ctx.U(strip(THREE, a, b, 0.032, sm)); void st;
+    }
   } else if (A.type === 'satchel') {
-    const g = ctx.U(new THREE.Group()); const p = ctx.torsoPoint(0.17, 0.98, out); g.position.set(0.2 + out, 0.98 - 1.0, 0.02);
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.22), m)); void p;
-    const strap = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.008, 6, 40), toonMat(THREE, darken(THREE, c, 0.7)))); strap.position.set(0.02, 1.2 - 1.0, 0); strap.rotation.set(0, 0, 0.6); strap.scale.set(0.7, 1, 1.15);
+    // the bag hangs at the hip outside everything, its strap across the front to the other shoulder
+    const g = ctx.U(new THREE.Group()); g.position.set(ctx.tr(0.98) + out + 0.05, 0.98 - 1.0, 0.03);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.22), m));
+    const a = ctx.torsoPoint(0.14, 1.05, out + 0.012), b = ctx.torsoPoint(-0.11, 1.4, out + 0.012);
+    ctx.U(strip(THREE, a, b, 0.026, toonMat(THREE, darken(THREE, c, 0.7))));
   } else if (A.type === 'bowtie') {
-    const p = ctx.torsoPoint(0, 1.43, out + 0.01), g = ctx.U(new THREE.Group()); g.position.set(p.x, p.y - 1.0, p.z);
+    const p = ctx.torsoPoint(0, 1.43, out + 0.03), g = ctx.U(new THREE.Group()); g.position.set(p.x, p.y - 1.0, p.z);
     for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.04, 4), m); w.rotation.z = s * Math.PI / 2; w.position.x = s * 0.02; g.add(w); }
     g.add(new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), toonMat(THREE, darken(THREE, c, 0.8))));
   } else if (A.type === 'headphones') {
