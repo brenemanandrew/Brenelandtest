@@ -32,7 +32,7 @@
 </head>
 <body>
 <h1>Narration: the drive</h1>
-<p class="sub">Tap Record, wait for the count, read the line, tap Stop. Each take is saved straight away. The green take is the one used; tap Use on another to change it.</p>
+<p class="sub">Tap Record, wait for "Speak now", read the line, tap Stop. Each take is saved straight away. The green take is the one used; tap Use on another to change it.</p>
 <details class="tips"><summary>Recording tips</summary>
   <p>A quiet room (a closet full of clothes is a good cheap booth). Phone a hand's width from your mouth, a little to the side. Low, tired, a bit dry: he is thinking to himself, not performing. Do as many takes as you like.</p>
 </details>
@@ -89,14 +89,18 @@ async function start(n) {
   if (!(await mic())) return; if (player) player.pause();
   const type = TYPES.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   recN = n; draw(); document.getElementById('c' + n).scrollIntoView({ behavior: 'smooth', block: 'center' });
-  for (const k of [3, 2, 1]) { $('#t' + n).textContent = k + '...'; await new Promise(r => setTimeout(r, 600)); if (recN !== n) return; }
+  /* recording starts at the tap, before the count (phones can take a moment to start, and nothing said early is lost); the silence before you speak is trimmed later */
   const parts = []; rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined);
   rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
   rec.onstop = async () => { const blob = new Blob(parts, { type: rec.mimeType || type || 'audio/webm' }); clearInterval(tick); const was = recN; recN = ''; draw(); say('Saving take...');
     try { await api('/api/narration/take?n=' + was, { method: 'POST', headers: { 'content-type': blob.type }, body: blob }); say(''); await load(); } catch (e) { say('Not saved: ' + e.message); } };
-  rec.start(); t0 = performance.now(); clearInterval(tick); tick = setInterval(() => { const e = document.getElementById('t' + n); if (e) e.textContent = fmt(performance.now() - t0); }, 250);
+  rec.start(250);
+  const tEl = () => document.getElementById('t' + n);
+  for (const k of [3, 2, 1]) { if (tEl()) tEl().textContent = k + '...'; await new Promise(r => setTimeout(r, 700)); if (recN !== n) return; }
+  t0 = performance.now(); clearInterval(tick); tick = setInterval(() => { const e = tEl(); if (e) e.innerHTML = '<b style="color:#6fd3a0">Speak now</b> ' + fmt(performance.now() - t0); }, 250);
+  if (tEl()) tEl().innerHTML = '<b style="color:#6fd3a0">Speak now</b> 0:00';
 }
-function stop() { if (rec && rec.state === 'recording') setTimeout(() => rec.stop(), 250); else { recN = ''; draw(); } }   /* (a quarter second more, so the last word is not cut) */
+function stop() { if (rec && rec.state === 'recording') setTimeout(() => rec.stop(), 600); else { recN = ''; draw(); } }   /* (a little more, so the last word is not cut) */
 function play(id) { if (player) player.pause(); player = new Audio('/api/narration/file?id=' + encodeURIComponent(id)); player.play().catch(e => say('Could not play: ' + e.message)); }
 async function pickTake(n, id) { try { data.picks = (await api('/api/narration/pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, id }) })).picks; draw(); } catch (e) { say(e.message); } }
 async function del(id) { if (!confirm('Delete this take?')) return; try { await api('/api/narration/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); await load(); } catch (e) { say(e.message); } }
