@@ -235,6 +235,7 @@ export function buildPlaces(THREE, A) {
     group.add(g);
   }
   addItems(dorm, 'dorm', (maps.dorm || {}).items); addItems(house, 'house', (maps.house || {}).items);
+  const storySeats = {};
   for (const m0 of maps.custom || []) {
     if (!m0 || !m0.id || groups[m0.id]) continue;
     /* furniture that was placed sticking through a wall is slid back inside the room (things hung on a wall are left alone). The saved map is not changed. */
@@ -276,6 +277,9 @@ export function buildPlaces(THREE, A) {
     groups[m.id] = g; names[m.id] = m.name || 'a new place'; bounds[m.id] = B; spawn[m.id] = [2.2, hip.z + 1.1];
     solid[m.id] = [solid.dorm[0], solid.dorm[1], solid.dorm[2], solid.dorm[3], solid.dorm[5]].map(r => [...r]); blocks[m.id] = blocks.dorm.slice(0, 4).map(r => [...r]);
     addItems(g, m.id, m.items);
+    /* story rooms: the chair nearest her own seat is yours, and you sit in it when you arrive (across the table from her) */
+    if (m.story) { let best = null, bd = 2.5; for (const it of m.items || []) if (it.kind === 'chair') { const d = Math.hypot(it.x || 0, it.z || 0); if (d < bd) { bd = d; best = it; } }
+      if (best) storySeats[m.id] = { tag: 'chair', at: [best.x || 0, best.z || 0], out: [(best.x || 0) + 0.7, best.z || 0], h: floorY + 1.15 }; }
   }
   // ---- weather you can see: rain and snow falling outside the windows (or all around, in a place under the open sky), and
   // lightning in a storm. Each place has its own drops, in boxes: just beyond its window walls, or over the whole of an outdoor place.
@@ -329,7 +333,8 @@ export function buildPlaces(THREE, A) {
     dorm, house, toon, outline, eyeH, solid,
     bounds, blocks, spawn, bare, dark, perches,
     live(name, t, night) { for (const f of alive[name] || []) f(t, night); },   // what moves in the room on screen
-    seat: { dorm: { tag: 'bed', at: [bedX + 0.62, bedZ + 0.2], out: [bedX + 0.95, bedZ + 0.2], h: floorY + 1.12 }, house: { tag: 'chair', at: [-0.78, hip.z + 0.22], out: [-2.6, hip.z + 0.5], h: seatTop + 0.66 } },
+    seat: { dorm: { tag: 'bed', at: [bedX + 0.62, bedZ + 0.2], out: [bedX + 0.95, bedZ + 0.2], h: floorY + 1.12 }, house: { tag: 'chair', at: [-0.78, hip.z + 0.22], out: [-2.6, hip.z + 0.5], h: seatTop + 0.66 }, ...storySeats },
+    sitOnArrive: storySeats,
     bed: { side: [bedX + 0.8, bedZ - 0.1], at: [bedX, bedZ - 0.1], top: floorY + 0.58 },
     mugAt: new THREE.Vector3(-0.55, tableTop + 0.045, tableZ + 0.16), lampAt: new THREE.Vector3(-2.15, floorY + 1.62, backZ + 0.05),
     tv: { screen: tvScreen, on: false, at: new THREE.Vector3(tvX, floorY + 1.02, tvZ) },

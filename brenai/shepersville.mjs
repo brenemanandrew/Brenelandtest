@@ -343,7 +343,7 @@ const WHO = {
   margo: n => `You are Margo Vance, 41, literary agent, in the city. Terrifyingly organised, dry, fond of ${n} under the steel. You call him "darling". You want pages, not feelings. You are his agent only: not a romance, and you turn any flirting into a deadline. You are on a video call or texting with him.` };
 const LEVEL_TEXT = ['You have only just met him.', 'You like him and you are getting to know him.', 'There is something between you: you have kissed, and you are seeing each other.', 'You are a couple, and close.', 'You are deeply in love with him.'];
 const ACT = /\*([^*]{1,160})\*/g;
-export function canSay(S, who) { if (!S || !S.on) return 'The story is over.'; if (!CAST.includes(who)) return 'No such person.'; if (who !== 'margo' && who !== 'wizra' && !S.done.includes(who === 'zoe' ? 'tp3' : 'tp4') && whereIs(S, who) !== S.place) return `You have not met ${NAME[who]} yet.`; if (who === 'wizra' && !S.done.includes('tp1')) return 'You have not met Wizra yet.'; return ''; }
+export function canSay(S, who) { if (!S || !S.on) return 'The story is over.'; if (!CAST.includes(who)) return 'No such person.'; if (who !== 'margo' && who !== 'wizra' && !S.done.includes(who === 'zoe' ? 'tp3' : 'tp4') && whereIs(S, who) !== S.place) return `You have not met ${NAME[who]} yet.`; if (who === 'wizra' && !S.done.includes('tp1') && whereIs(S, 'wizra') !== S.place) return 'You have not met Wizra yet.';   /* (sitting across from her at the first meeting counts) */ return ''; }
 export function sayPrompt(S, who, said) {
   const present = here(S), near = whereIs(S, who) === S.place, c = S.cast[who], others = present.filter(w => w !== who).map(w => NAME[w]);
   const lines = [WHO[who](S.name), VOICE[who] || '', '',

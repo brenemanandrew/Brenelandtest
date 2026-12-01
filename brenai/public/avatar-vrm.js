@@ -905,6 +905,7 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
   function presence(mode, o = {}) {
     if (inCall) call(false);
     if (mode === 'gone') return vanish();
+    if (mode === 'seated') return seatHer();   /* the story: you arrive and she is already in her seat (a meeting, not an entrance) */
     if (mode === 'leave') { if (rt.act === 'gone') return; if (OVER[rt.act]) rt.act = 'sit'; rt.leaving = true; rt.after = ''; if (rt.act === 'up') { rt.steps = [go(DOOR), run(() => { snd('door'); vanish(); })]; rt.i = 0; rt.label = 'heading out'; } else plan('heading out', [go(DOOR), run(() => { snd('door'); vanish(); })], '', true); return; }
     if (mode === 'return') { // she appears at the door and walks to her chair; sneaking is slow, low and watchful
       vrm.scene.visible = true; if (vrm.springBoneManager) vrm.springBoneManager.reset(); snd('door');
@@ -1224,6 +1225,8 @@ function setBuild(pct, slim) { if (window.WIZRA_BUILD != null) pct = window.WIZR
     if (open(x, z) < 15) { const b = places.bounds[here], sx = x, sz = z; let best = open(x, z) - 0.001;
       for (let gx = b.x0 + 0.4; gx <= b.x1 - 0.4; gx += 0.35) for (let gz = b.z0 + 0.4; gz <= b.z1 - 0.4; gz += 0.35) { const sc = open(gx, gz); if (sc < 0) continue; const v = sc - 0.9 * Math.hypot(gx - sx, gz - sz) - (Math.hypot(gx - rt.x, gz - rt.z) < 1 ? 6 : 0); if (v > best) { best = v; x = gx; z = gz; } } }
     Object.assign(fp, { on: true, x, z, cx: x, cz: z, ch: places.eyeH, goal: null, sit: null, pitch: -0.06, yaw: Math.atan2(-x, hip.z + 0.3 - z) });
+    const st = places.sitOnArrive && places.sitOnArrive[here];   /* a story room: you sit down across from her (a step or WASD stands you up) */
+    if (st) Object.assign(fp, { sit: st, x: st.at[0], z: st.at[1], cx: st.at[0], cz: st.at[1], ch: st.h, pitch: -0.12, yaw: Math.atan2(-st.at[0], hip.z + 0.3 - st.at[1]) });
     camera.fov = 62; camera.updateProjectionMatrix();
   }
   const standUp = () => { if (fp.sit) { fp.x = fp.sit.out[0]; fp.z = fp.sit.out[1]; fp.sit = null; } };

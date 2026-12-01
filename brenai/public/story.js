@@ -35,7 +35,7 @@
   #lsThread { flex:1; min-height:160px; overflow:auto; border-radius:18px; background:rgba(255,255,255,.06); padding:12px; display:flex; flex-direction:column; gap:8px; }
   .lsLine { max-width:92%; padding:8px 12px; border-radius:14px; background:rgba(255,255,255,.08); } .lsLine.you { align-self:flex-end; background:rgba(159,208,255,.16); } .lsLine .nm { font-weight:600; margin-right:6px; } .lsLine i { opacity:.8; }
   .lsLine.sys { align-self:center; background:none; opacity:.7; font-size:14px; text-align:center; }
-  #lsSay { display:flex; gap:8px; } #lsSay input { flex:1; font:16px "Fredoka",sans-serif; padding:10px 12px; border-radius:14px; border:0; background:rgba(255,255,255,.1); color:#fff; min-height:44px; }
+  #lsSay { display:flex; gap:8px; } #lsMic { width:44px; padding:0; font-size:19px; } #lsMic.on { background:linear-gradient(135deg,#ff6fa5,#ff9c6f); color:#fff; } #lsMic.on.hearing { animation:lsPulse 1s infinite; } @keyframes lsPulse { 50% { opacity:.6; } } #lsSay input { flex:1; font:16px "Fredoka",sans-serif; padding:10px 12px; border-radius:14px; border:0; background:rgba(255,255,255,.1); color:#fff; min-height:44px; }
   #lsBar { display:flex; gap:8px; flex-wrap:wrap; padding:10px 14px; background:rgba(0,0,0,.35); }
   #lsBar .sp { flex:1; }
   .lsCard { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:95; width:min(560px,94vw); max-height:88vh; overflow:auto; background:#21172e; border-radius:22px; padding:20px; box-shadow:0 20px 60px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:10px; }
@@ -73,8 +73,11 @@
   function build() { if (wrap) return; document.head.append($('style', { textContent: css }));
     top = $('div', { id: 'lsTop' }); scene = $('div', { id: 'lsScene' }); thread = $('div', { id: 'lsThread', 'aria-live': 'polite' }); input = $('input', { placeholder: 'Say something, or *do something*', maxLength: 600 });
     const send = $('button', { textContent: 'Say', className: 'hot', onclick: () => say() }); input.onkeydown = e => { if (e.key === 'Enter') say(); };
+    /* talk out loud: the app's own mic (it writes what it hears and sends it here); this button turns it on or off and shows when it is listening */
+    const mic = $('button', { id: 'lsMic', textContent: '🎤', title: 'Talk out loud (your microphone)', onclick: () => { const m = document.getElementById('mic'); if (!m || m.hidden) return sysLine('This browser cannot hear you. Use Chrome or Edge for talking out loud.'); m.click(); setTimeout(micLook, 50); } });
+    const micLook = () => { const m = document.getElementById('mic'); mic.classList.toggle('on', !!(m && m.classList.contains('on'))); mic.classList.toggle('hearing', !!(m && m.classList.contains('hearing'))); }; setInterval(micLook, 1000);
     bar = $('div', { id: 'lsBar' });
-    wrap = $('div', { id: 'lsWrap', role: 'dialog', 'aria-label': 'Off Season' }, top, $('div', { id: 'lsStage' }, scene, $('div', { id: 'lsSide' }, thread, $('div', { id: 'lsSay' }, input, send))), bar);
+    wrap = $('div', { id: 'lsWrap', role: 'dialog', 'aria-label': 'Off Season' }, top, $('div', { id: 'lsStage' }, scene, $('div', { id: 'lsSide' }, thread, $('div', { id: 'lsSay' }, input, mic, send))), bar);
     castEl = $('div', { id: 'lsCast' }); placeEl = $('div', { id: 'lsPlace' }); document.body.append(wrap, castEl, placeEl); addEventListener('resize', fit3d); }
   const sysLine = t => { thread.append($('div', { className: 'lsLine sys', textContent: t })); thread.scrollTop = 1e9; };
   function line(who, text, actions) { const d = $('div', { className: 'lsLine' + (who === 'you' ? ' you' : '') }); d.append($('span', { className: 'nm', textContent: who === 'you' ? (S && S.name || 'You') : NAME[who] || who, style: 'color:' + (COLOR[who] || '#fff') }));
@@ -166,7 +169,7 @@
     window.dispatchEvent(new Event('resize')); window.dispatchEvent(new Event('wizra-story-closed')); }
   function sync3d() { if (!in3d && S && wrap.classList.contains('on')) enter3d(); if (!in3d || !S) return;   /* (her model may finish loading after the story opened) */ fit3d(); const want = MAP3D[S.place] || 'house', her = !!(S.cast.wizra && S.cast.wizra.here);
     if (want !== cur3d) { cur3d = want; try { keep.visit(want); } catch {} herShown = null; }   /* a new room: whether she is in it is set again just below (if she was away, changing rooms does not bring her back by itself) */
-    if (her !== herShown) { herShown = her; try { keep.presence(her ? 'return' : 'gone'); } catch {} } }
+    if (her !== herShown) { const fresh = herShown === null; herShown = her; try { keep.presence(her ? (fresh ? 'seated' : 'return') : 'gone'); } catch {} } }   /* arriving in a room she is in: she is already sitting there; she walks in only when she joins you later */
   /* ---- the main menu ---- */
   /* ---- the title screen: the town from above, the logo, and the menu on the right. The game starts here; free mode is one of its choices ---- */
   let title = null, titleOn = false;
