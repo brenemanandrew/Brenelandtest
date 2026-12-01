@@ -32,6 +32,7 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 ![dress up](shot-dressup.png)
 ![face shapes](shot-faces.png)
 ![facial hair](shot-beards.png)
+![neck and chin strap](shot-neck.png)
 ![clips](shot-anim.png)
 ![create](shot-create.png)
 ![phone](shot-phone.png)
@@ -113,6 +114,12 @@ scales by the person's hip height.
   the ear down to a pointed chin for angular. Round and soft have full jaws and a soft receding chin, heart and oval a small
   forward chin, long a long chin. Classic is unchanged. Face marks are baked onto the surface with an exact inverse
   (`unsurf`), so eyes, mouth, beards, hats, glasses and hair still sit on every shape. `shot-faces.png` has a side-view row.
+- **Neck to jaw (round 9)**: the neck is one surface from inside the collar up into the underside of the head. Its top edge
+  lies just inside the head's own surface (under the jaw at the front, on the skull base at the back) and is recomputed every
+  frame after the head turns, so the jaw flows into the neck, the outline runs on from chin to neck to collar, and there is no
+  seam or gap in any clip. Square's jaw underside now slopes a little toward the neck.
+- **Goatee and chin strap (round 9)**: the mustache runs to full thickness at its ends and the goatee has side bars past the
+  mouth corners, so mustache, goatee and strap are one piece round the mouth. The mouth stays clear and keeps moving.
 - **Facial hair** (beard slot): none, stubble (a thin wash between hair and skin colour), mustache, goatee (with mustache),
   chin strap with goatee (Walt's default) and the full beard. Patches are cut at the mouth line: the part below rides on a jaw
   that drops a little when the person talks or greets, so the beard moves with the mouth. Colour defaults to the hair colour.

@@ -70,7 +70,14 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
   - name, birthday (month and day only) and a 4-digit PIN twice; Start drops the person into the Breneland street walking. Nothing is stored or sent; PIN and birthday are only checked.
   - Back on every step, a live preview to drag on every step, big tap targets. New shot-create.png with a panel per step.
 
+- Round 9 (Andrew: the neck stops hard under the jaw; the mustache floats apart from the beard):
+  - The neck is now one surface from the collar up into the underside of the head, flaring into the jaw at the front and the skull base at the back. Its top edge sits just inside the head and follows every head turn, so the jaw flows into the neck, the outline runs on from chin to neck to collar, and there is no seam line or gap. Below the collar line it is the same column as before.
+  - Square's jaw underside slopes a little toward the neck; its corner and chin stay.
+  - Goatee and chin strap: the mustache keeps its thickness to the ends and the goatee has side bars past the mouth corners, so mustache, goatee and strap are one piece round the mouth. The mouth stays clear and moves; the lip-coloured mouth line over a beard stays. The jaw seam in the beard overlaps more so no gap opens when the mouth drops. Mustache alone is unchanged.
+  - New sheet shot-neck.png: neck close-ups (front, three-quarter, side) on four people and the chin strap and goatee close-ups; shot-faces.png refreshed.
+
 ## Tested
+- Round 9: node kit/flatstyle/test.mjs 138 passed, 0 failed. New: the neck's top edge is inside the head for 8 shapes x 2 proportions x 4 people and through Shaking Head No, texting (head down), Dancing and Twist Dance (closest point several mm inside, so no seam line and no gap); rays round the mouth (mustache ends, side bars, goatee, strap) all hit beard for goatee and chin strap on every face shape in both proportions. Looked at neck close-ups front, three-quarter, side and back on Theo, Walt, Grace, Rosa, Mia, and in Shaking Head No, texting, Dancing, Twist Dance and Sitting Talking.
 - Round 8: node kit/flatstyle/test.mjs 136 passed, 0 failed (this run also covers the round 7 profile checks). New: the whole Create flow on a 390x844 viewport for M, NB and F (big buttons, both bases for NB, build presets, grey until a tone, fill, colour wheel, face shape, expression, facial hair, hair style and colour, 3 outfits and a swatch, Back keeps answers, 30 February and mismatched or non-digit PINs refused, Start puts the named person walking in the street, nothing in session or local storage, no requests beyond the page's own files and three.js), plus leaving from the start screen and a second Start replacing the first.
 - Round 7: full test run 77 passed, 2 failed; the 2 were the new profile checks measuring the chin at the wrong height (a test bug). After fixing the measure, both were checked on their own (square: level jaw line, drop -0.04 head heights vs classic 0.20, chin 0.82 vs 0.75; angular: slope -0.22, chin 0.79). The whole suite runs again in round 8.
 - Round 7 renders looked at: every shape in profile on Theo, Walt, Ama, Mia; beards on square, angular, round faces.
@@ -121,6 +128,7 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 ## Broken
 
 ## Open
+- Round 9: the neck is not a skinned mesh in the game sense; it is rebuilt every frame (14 by 28 points). Seen from the front the chin's outline still crosses the neck, which is the chin's real silhouette. The neck is probed for skin through cloth as info only (not part of the pass rule); at rest it finds 0 points on all 7 people. A connected goatee is wider than the old small goatee.
 - Round 8: Athletic is only a leaner build (there is no muscle shape). Eyes and brows have no separate options; the Expression row stands in for them. Log in does nothing (mock). The new person is not kept after a reload. On a phone the face step frames the head but the sheet still covers half the screen. Not tried on a real phone or with a screen reader.
 - Round 7: square, angular and long read in profile; round, soft, oval and heart differ less and mostly read in close-ups. Mia's and Rosa's hair hide the jaw from the side. The face marks now use the surface's real normal, so marks on classic sit a hair differently from before (not visible in the sheets).
 - Round 6, honest list of what is still off:

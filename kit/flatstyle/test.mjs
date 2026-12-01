@@ -203,6 +203,8 @@ try {
       await page.waitForTimeout(80);
       const r = await page.evaluate((k) => window.__flat.poke(k, 3), k); rep.push({ k, t, ...r });
     }
+    const nr = await page.evaluate(() => window.__flat.people().map(k => { const F = window.__flat; F.setView(k, true); F.freeze(5.5); F.tick(); const r = F.poke(k, 3, true); return [k, r.body, r.where.filter(w => w[4] === 'skin-neck').map(w => w[6])]; }));
+    console.log('info neck probe at rest (neck skin with cloth just behind it; contacts at the neckline): ' + nr.map(([k, n, d]) => `${k} ${n}${d.length ? ' (up to ' + Math.max(...d).toFixed(3) + ' m)' : ''}`).join(', '));
     const body = rep.reduce((n, r) => n + r.body, 0), armMax = Math.max(...rep.map(r => r.arm)), tested = rep.reduce((n, r) => n + r.tested, 0);
     const skirtLeg = rep.reduce((n, r) => n + (r.skirtLeg || 0), 0);
     console.log(`info thigh-under-skirt probe hits (renders show no skin there): ${skirtLeg}`);
@@ -211,6 +213,36 @@ try {
     await page.evaluate(() => window.__flat.freeze(null));
   }
 
+  // neck to jaw: the neck's top edge sits inside the head (so no seam line and no gap) for every shape, both proportions,
+  // men and women, and under head turns; and the facial hair is one piece round the mouth
+  {
+    const nk = await page.evaluate(async () => {
+      const F = window.__flat, out = { bad: [], worst: -1, n: 0, beard: [], beardTested: 0 };
+      for (const pr of ['game', 'built']) {
+        F.setProportions(pr);
+        for (const k of ['theo', 'mia', 'walt', 'ama']) {
+          const orig = F.spec(k).faceShape;
+          for (const f of F.faceShapes()) { F.setFaceShape(k, f); F.tick(); const c = F.neckCheck(k); out.n++; out.worst = Math.max(out.worst, c.out); if (!(c.out < 0)) out.bad.push(`${pr} ${k} ${f}: ${c.out.toFixed(4)}`); }
+          F.setFaceShape(k, orig);
+        }
+        for (const f of F.faceShapes()) for (const b of ['goatee', 'chinstrap']) {
+          F.setFaceShape('walt', f); F.wearOpt('walt', 'beard', b); F.tick(); const g = F.beardGap('walt'); out.beardTested += g.tested;
+          if (g.miss.length) out.beard.push(`${pr} ${f} ${b}: ${JSON.stringify(g.miss.slice(0, 2))}`);
+        }
+        F.setFaceShape('walt', 'angular'); F.wearOpt('walt', 'beard', 'chinstrap');
+      }
+      F.setProportions('game');
+      const ix = (await F.clipIndex()).clips; F.pause(true);
+      for (const [k, name] of [['theo', 'Shaking Head No'], ['ama', 'Texting While Standing'], ['kofi', 'Dancing'], ['walt', 'Shaking Head No'], ['mia', 'Twist Dance']]) {
+        const c = ix.find(x => x.name === name); F.setView(k, true); F.freeze(0); await F.playClip(k, name, { fade: 0, t: 0 });
+        for (const fr of [0.2, 0.45, 0.7, 0.9]) { F.freeze(c.frames / c.fps * fr); F.tick(); const r = F.neckCheck(k); out.n++; out.worst = Math.max(out.worst, r.out); if (!(r.out < 0)) out.bad.push(`${k} ${name} at ${fr}: ${r.out.toFixed(4)}`); }
+        F.playClip(k, null, { fade: 0 });
+      }
+      F.pause(false); F.freeze(null); return out;
+    });
+    ok(nk.bad.length === 0, `the neck flows into the head: its top edge is inside the head everywhere (${nk.n} checks: 8 shapes x 2 proportions x 4 people, and head turns, looking down at a phone, dances; closest ${(-nk.worst * 1000).toFixed(1)} mm inside)` + (nk.bad.length ? ': ' + nk.bad.slice(0, 3).join('; ') : ''));
+    ok(nk.beard.length === 0, `goatee and chin strap: the mustache runs down past the mouth corners into the goatee and the strap with no skin between (${nk.beardTested} rays round the mouth, every face shape, both proportions)` + (nk.beard.length ? ': ' + nk.beard.slice(0, 3).join('; ') : ''));
+  }
   // Mixamo clips: the index loads, every clip plays on every person, no skin through cloth mid-clip
   {
     const ix = await page.evaluate(async () => { const j = await window.__flat.clipIndex(); return j ? j.clips.map(c => ({ name: c.name, dur: c.frames / c.fps })) : null; });

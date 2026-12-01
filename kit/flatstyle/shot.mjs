@@ -83,6 +83,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // the same shapes in profile (two men, two women; Mia's bob would hide her jaw, so her hair is swept back here)
     for (const k of ['theo', 'walt', 'ama', 'mia']) for (const f of shapes) faces.push({ k, pre: [['setFaceShape', k, f]].concat(k === 'mia' ? [['wearOpt', k, 'hair', 'swept']] : []), side: Math.PI / 2 - 0.2, look: ['chin', 0, 0.02, 1.9], label: `${k}${k === 'mia' ? ' (hair back)' : ''} - ${f}, side` });
     await sheet('shot-faces.png', faces, shapes.length);
+    // neck to jaw, and the chin strap and goatee round the mouth: front, three-quarter and side close-ups
+    const neck = [];
+    for (const [k, f] of [['theo', 'square'], ['walt', 'angular'], ['mia', 'round'], ['ama', 'heart']]) for (const [side, l] of [[0, 'front'], [0.75, 'three-quarter'], [Math.PI / 2 - 0.1, 'side']]) neck.push({ k, pre: [['setFaceShape', k, f]].concat(k === 'mia' ? [['wearOpt', k, 'hair', 'swept']] : []), side, look: ['chin', 0, 0.05, 1.9], label: `${k} (${f}) neck - ${l}` });
+    for (const [k, f, b] of [['walt', 'angular', 'chinstrap'], ['theo', 'square', 'chinstrap'], ['kofi', 'round', 'goatee']]) for (const [side, l] of [[0, 'front'], [0.75, 'three-quarter'], [Math.PI / 2 - 0.1, 'side']]) neck.push({ k, pre: [['setFaceShape', k, f], ['wearOpt', k, 'beard', b]], side, look: ['head', 0, 0.04, 1.7], label: `${k} (${f}) ${b} - ${l}` });
+    await sheet('shot-neck.png', neck, 6);
     const styles = await page.evaluate(() => window.__flat.beardStyles()), beards = [];
     for (const [k, f, yaw] of [['walt', 'angular', 0.4], ['kofi', 'square', 0.1], ['theo', 'round', 0.3], ['theo', 'long', -0.5]]) for (const b of styles) beards.push({ k, pre: [['setFaceShape', k, f], ['wearOpt', k, 'beard', b]], look: ['head', yaw, 0.04, 2.0], label: `${k} (${f}) - ${b}` });
     await sheet('shot-beards.png', beards, styles.length);

@@ -208,7 +208,7 @@ export const FACE_SHAPES = {
   heart: { sx: 1.06, sy: 1.0, sz: 1, taper: 0.34, p: 1.1, tb: 0.2, chin: 1, zt: 0.1, d: { fwd: 0.1, len: 0.06, full: -0.07 } },
   long: { sx: 0.92, sy: 1.12, sz: 0.98, taper: 0.12, p: 1.5, chin: 1, zt: 0.07, d: { fwd: 0.05, len: 0.22 } },
   soft: { sx: 1.04, sy: 0.98, sz: 1.04, taper: 0.08, p: 2.0, chin: 1, zt: 0.04, d: { fwd: -0.1, full: 0.1, floor: [-0.6, -0.82, 0.35] } },
-  square: { sx: 1.06, sy: 0.98, sz: 1.0, taper: 0.1, p: 4.5, tb: 0.0, chin: 0.94, zt: 0.0, d: { fwd: 0.17, full: 0.07, floor: [-0.58, -0.7, 0.04, -0.42, -0.28] } },
+  square: { sx: 1.06, sy: 0.98, sz: 1.0, taper: 0.1, p: 4.5, tb: 0.0, chin: 0.94, zt: 0.0, d: { fwd: 0.17, full: 0.07, floor: [-0.53, -0.71, 0.05, -0.42, -0.28] } },
   angular: { sx: 1.0, sy: 1.04, sz: 0.98, taper: 0.3, p: 0.9, tb: 0.06, chin: 1, zt: 0.06, d: { fwd: 0.15, len: 0.1, floor: [-0.15, -1.05, 0.03] } },
 };
 export const BEARD_STYLES = SLOT_OPTIONS.beard;
@@ -491,6 +491,7 @@ export function makePerson(THREE, spec = {}) {
     for (const a of Object.values(ctx.arms)) for (const tb of a.tubes) tb.update(a.path);
     for (const leg of ctx.legs) { for (const tb of leg.tubes) tb.update(leg.path); placeShoe(ctx, leg); }
     runPushers(ctx);
+    if (ctx.neck) ctx.neck.update();   // after every head turn, so the neck meets the head where it is now
     for (const k in parts) if (parts[k].update) parts[k].update(t, g);
   }
   // clip layers are { clip, t0, rate }; samplePose reads the clip at the layer's own time
@@ -498,6 +499,50 @@ export function makePerson(THREE, spec = {}) {
 
   buildAll();
   return person;
+}
+
+// the neck: one surface from inside the collar up into the underside of the head. The lower rings stay with the chest;
+// the top ring lies on the head's own surface (under the jaw at the front, on the skull base at the back) and moves with
+// every head turn, so the jaw flows into the neck and the outline runs on from chin to neck to collar without a break.
+function buildNeck(ctx, skin) {
+  const { THREE, head, upper, neckR } = ctx, R = 14, S = 28, pos = new Float32Array((R + 1) * (S + 1) * 3), idx = [];
+  for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, c = a + S + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const mesh = ctx.add(upper, new THREE.Mesh(geo, skin)); mesh.name = 'skin-neck'; mesh.userData.neck = true;
+  // where the neck meets the head, in head coordinates: a ring round the underside, further back under the chin than at the
+  // nape, flared wider than the neck itself
+  const top = [], tdir = [], v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let j = 0; j <= S; j++) {
+    const phi = (j / S) * Math.PI * 2, cf = Math.cos(phi), front = Math.max(0, cf);
+    const pitch = -1.12 - 0.1 * front + 0.12 * Math.max(0, -cf), yaw = phi;
+    const c = Math.cos(pitch), ux = Math.sin(yaw) * c * 0.82, uz = Math.cos(yaw) * c * (cf > 0 ? 0.7 : 1) - 0.12, uy = Math.sin(pitch);
+    const l = Math.hypot(ux, uy, uz); top.push(ctx.shapePt(ux / l, uy / l, uz / l, new THREE.Vector3()).multiplyScalar(0.96));   // a little inside the head, so the seam and the neck's own outline edge stay hidden
+    tdir.push(new THREE.Vector3(Math.sin(phi) * 0.25, -1, Math.cos(phi) * 0.25).normalize());
+  }
+  // below the collar line (1.47) the neck stays the plain column it always was, so nothing changes where clothes meet it
+  const base = (j, out, y = 1.385, k = 1.1) => { const phi = (j / S) * Math.PI * 2; return out.set(Math.sin(phi) * neckR * k, y - 1.0, -0.008 + Math.cos(phi) * neckR * k * 0.93); };
+  const LOW = 3, Q0 = new THREE.Vector3();
+  const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3(), q = new THREE.Vector3();
+  ctx.neck = {
+    mesh, top, rings: R, segs: S,
+    update() {
+      head.updateMatrix();
+      for (let j = 0; j <= S; j++) {
+        base(j, Q0); base(j, P0, 1.47, 1.0); P1.copy(P0); P1.y += 0.03;
+        P3.copy(top[j]).applyMatrix4(head.matrix);
+        // arrive from below along the head's own down direction, so the neck flares into the jaw and the skull base
+        P2.copy(tdir[j]).transformDirection(head.matrix).multiplyScalar(0.028 * head.scale.y).add(P3);
+        for (let i = 0; i <= R; i++) {
+          const k = (i * (S + 1) + j) * 3;
+          if (i < LOW) q.lerpVectors(Q0, P0, i / LOW);
+          else { const t = (i - LOW) / (R - LOW), u = 1 - t; q.set(0, 0, 0).addScaledVector(P0, u * u * u).addScaledVector(P1, 3 * u * u * t).addScaledVector(P2, 3 * u * t * t).addScaledVector(P3, t * t * t); }
+          pos[k] = q.x; pos[k + 1] = q.y; pos[k + 2] = q.z;
+        }
+      }
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox();
+    },
+  };
+  ctx.neck.update();
 }
 
 // ---------- the body: shared profiles and anchors every part is built from ----------
@@ -650,7 +695,7 @@ function buildBodyPart(ctx) {
   // below the waist it stays with the hips (like the trousers over it), so no squash ever pushes skin through cloth
   ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 0.97, y1: 1.49, off: 0, rings: 66, segs: 56 }), skin)));
   ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.80, y1: 0.98, off: 0, rings: 16, segs: 56 }), skin))).name = 'skin-hips';
-  ctx.U(new THREE.Mesh(new THREE.CylinderGeometry(ctx.neckR, ctx.neckR * 1.1, 0.16, 20), skin)).position.set(0, 1.47 - 1.0, -0.008);
+  buildNeck(ctx, skin);
   const g = new THREE.SphereGeometry(1, 40, 30), p = g.attributes.position;
   const q = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { ctx.shapePt(p.getX(i), p.getY(i), p.getZ(i), q); p.setXYZ(i, q.x, q.y, q.z); }
@@ -1548,16 +1593,19 @@ function buildBeard(ctx, B) {
   const edge = (u, v, a = 0.2, b = 0.25) => smoothstep(0, a, Math.min(u, 1 - u)) * smoothstep(0, b, Math.min(v, 1 - v));
   const patches = [];   // [yaw0, yaw1, lo, hi, thick]
   // the mustache stays thin and clear of the mouth line, so it never hides the mouth from above
-  const mustache = () => patches.push([-0.48, 0.48, () => -0.395, (yaw) => -0.3 - 0.03 * (Math.abs(yaw) / 0.48) ** 2, (yaw, p, v, u) => 0.0012 + 0.003 * edge(u, v, 0.2, 0.3)]);
-  const goatee = () => patches.push([-0.36, 0.36, () => -1.3, (yaw) => -0.53 - 0.08 * (Math.abs(yaw) / 0.36) ** 2, (yaw, p, v, u) => 0.0013 + (0.0025 + 0.008 * smoothstep(-0.75, -1.15, p)) * smoothstep(0, 0.2, Math.min(u, 1 - u)) * smoothstep(0, 0.35, 1 - v)]);
+  const mustache = (joined = false) => patches.push([-0.5, 0.5, () => -0.395, (yaw) => -0.3 - 0.03 * (Math.abs(yaw) / 0.48) ** 2, (yaw, p, v, u) => 0.0012 + 0.003 * edge(u, v, joined ? 0.02 : 0.2, 0.3)]);   // joined: full thickness to its ends, where the goatee's side bars meet it
+  // the goatee runs up both sides of the mouth to the mustache's ends, so the two read as one piece round the mouth
+  // (the mouth is about 0.25 either side of the middle; the side bars start beyond that)
+  const goatee = () => patches.push([-0.5, 0.5, () => -1.3, (yaw) => -0.53 + 0.17 * smoothstep(0.27, 0.36, Math.abs(yaw)),
+    (yaw, p, v, u) => 0.0013 + (0.0025 + 0.008 * smoothstep(-0.75, -1.15, p) * (1 - smoothstep(0.3, 0.45, Math.abs(yaw)))) * smoothstep(0, 0.12, Math.min(u, 1 - u)) * smoothstep(0, 0.2, 1 - v)]);
   const fullHi = (yaw) => { const a = Math.abs(yaw); return a < 0.55 ? -0.31 : a < 1.25 ? -0.31 + (a - 0.55) / 0.7 * 0.38 : 0.07; };
   if (style === 'mustache') mustache();
-  else if (style === 'goatee') { mustache(); goatee(); }
+  else if (style === 'goatee') { mustache(true); goatee(); }
   else if (style === 'chinstrap') {
     // a narrow band along the jaw from ear to ear, plus a goatee and mustache
     const c = (yaw) => -1.12 + Math.pow(Math.min(1, Math.abs(yaw) / 1.62), 1.6) * 1.05;
     patches.push([-1.66, 1.66, (yaw) => c(yaw) - 0.12, (yaw) => c(yaw) + 0.1, (yaw, p, v, u) => 0.0014 + 0.0042 * edge(u, v, 0.05, 0.3)]);
-    mustache(); goatee();
+    mustache(true); goatee();
   } else {
     // full beard, or the same area as a thin stubble shadow
     patches.push([-1.72, 1.72, () => -1.45, fullHi, stub ? (yaw, p, v, u) => 0.0011 + 0.0007 * edge(u, v, 0.06, 0.2)
@@ -1576,7 +1624,7 @@ function buildBeard(ctx, B) {
     return out;
   };
   for (const [y0, y1, lo, hi, th] of patches) {
-    const loB = (yaw) => lo(yaw), hiB = (yaw) => Math.min(hi(yaw), cut + 0.02), loT = (yaw) => Math.max(lo(yaw), cut - 0.02);
+    const loB = (yaw) => lo(yaw), hiB = (yaw) => Math.min(hi(yaw), cut + 0.05), loT = (yaw) => Math.max(lo(yaw), cut - 0.05);   // wide overlap: no gap when the jaw drops
     const thick = (yaw, p, v, u) => (p > hi(yaw) || p < lo(yaw) ? 0.0006 : th(yaw, p, (p - lo(yaw)) / Math.max(1e-6, hi(yaw) - lo(yaw)), (yaw - y0) / (y1 - y0)));
     for (const [a0, a1] of spans(y0, y1, (yaw) => hiB(yaw) - loB(yaw) > 0.004)) ctx.headPatch(a0, a1, loB, hiB, thick, m, ctx.jaw, Math.max(8, Math.round(64 * (a1 - a0) / (y1 - y0))), 22);
     for (const [a0, a1] of spans(y0, y1, (yaw) => hi(yaw) - loT(yaw) > 0.004)) ctx.headPatch(a0, a1, loT, hi, thick, m, ctx.head, Math.max(8, Math.round(64 * (a1 - a0) / (y1 - y0))), 16);
