@@ -27,7 +27,7 @@ namespace Brene
         {
             callPoseOn = new JSONStorableBool("Video-chat pose on calls", true, (bool v) => { }); RegisterBool(callPoseOn); CreateToggle(callPoseOn);
             fixTPose = new JSONStorableBool("Lower arms of a T-posed body", true, (bool v) => { }); RegisterBool(fixTPose); CreateToggle(fixTPose);
-            callPose = new JSONStorableString("Call pose", ""); RegisterString(callPose);
+            callPose = new JSONStorableString("Call pose", "", (string v) => { }); RegisterString(callPose);
             // the phone hand's turn: VaM bodies differ, so it can be turned live during a call until the palm faces her
             handTurn = new JSONStorableFloat("Phone hand turn (degrees)", 0f, (float v) => { if (callBody != null && callPose.val == "") PhoneHand(callBody); }, -180f, 180f);
             RegisterFloat(handTurn); CreateSlider(handTurn);
@@ -89,9 +89,9 @@ namespace Brene
             {
                 foreach (var name in POSE_CTRLS)
                 {
-                    var c = saved[name]; if (c == null || c["p"] == null) continue;
-                    var lp = new Vector3(c["p"][0].AsFloat, c["p"][1].AsFloat, c["p"][2].AsFloat);
-                    var lr = new Quaternion(c["r"][0].AsFloat, c["r"][1].AsFloat, c["r"][2].AsFloat, c["r"][3].AsFloat);
+                    var c = saved[name]; if (c == null || c["px"] == null) continue;
+                    var lp = new Vector3(c["px"].AsFloat, c["py"].AsFloat, c["pz"].AsFloat);
+                    var lr = new Quaternion(c["rx"].AsFloat, c["ry"].AsFloat, c["rz"].AsFloat, c["rw"].AsFloat);
                     Place(body, name, hip.TransformPoint(lp), hip.rotation * lr);
                 }
                 return;
@@ -128,10 +128,10 @@ namespace Brene
             {
                 var t = Vam.Ctrl(Fc(body, name)); if (t == null) continue;
                 var lp = hip.InverseTransformPoint(t.position); var lr = Quaternion.Inverse(hip.rotation) * t.rotation;
-                var c = new JSONClass(); var p = new JSONArray(); var q = new JSONArray();
-                p.Add(new JSONData(lp.x)); p.Add(new JSONData(lp.y)); p.Add(new JSONData(lp.z));
-                q.Add(new JSONData(lr.x)); q.Add(new JSONData(lr.y)); q.Add(new JSONData(lr.z)); q.Add(new JSONData(lr.w));
-                c["p"] = p; c["r"] = q; j[name] = c;
+                var c = new JSONClass();
+                c["px"].AsFloat = lp.x; c["py"].AsFloat = lp.y; c["pz"].AsFloat = lp.z;
+                c["rx"].AsFloat = lr.x; c["ry"].AsFloat = lr.y; c["rz"].AsFloat = lr.z; c["rw"].AsFloat = lr.w;
+                j[name] = c;
             }
             callPose.val = j.ToString();
             Line("<i>Saved. Calls now use this pose (save the scene to keep it).</i>");
@@ -142,7 +142,10 @@ namespace Brene
         bool StartVideo(string who)
         {
             StopVideo();
-            var body = BodyOf(who); if (body == null || Fc(body, "headControl") == null) return false;
+            var body = BodyOf(who);
+            // Wizra with no body picked yet (a reload forgets it unless the scene was saved) and one person in the scene: that is her
+            if (body == null && who == "wizra") { var people = Atoms("Person"); if (people.Count == 1) { MakeWizra(people[0]); body = people[0]; ShowBody(); } }
+            if (body == null || Fc(body, "headControl") == null) return false;
             callBody = body;
             try { if (callPoseOn.val) PoseForCall(body); } catch (Exception e) { FrameError("call pose", e); }
             // eyes on the phone, not on you, while she is on the call
@@ -219,6 +222,10 @@ namespace Brene
             var sb = new System.Text.StringBuilder(); bool inside = false;
             foreach (var ch in reply ?? "") { if (ch == '*') { inside = !inside; continue; } if (!inside) sb.Append(ch); }
             var s = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+            // the model sometimes starts with a stray colon or wraps the whole line in quotes: ': "Hey..."'
+            s = s.TrimStart(':', ' ');
+            if (s.Length > 1 && s[0] == '"' && s.IndexOf('"', 1) == s.Length - 1) s = s.Substring(1, s.Length - 2).Trim();
+            else if (s.Length > 0 && s[0] == '"' && s.IndexOf('"', 1) < 0) s = s.Substring(1).Trim();
             if (s == "") { var a = ActionsOf(reply).Trim(); if (a != "") return "<i>(" + Esc(System.Text.RegularExpressions.Regex.Replace(a, @"\s+", " ")) + ")</i>"; }
             return Esc(s);
         }

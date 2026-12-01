@@ -44,12 +44,12 @@ namespace UnityEngine
     public class RectTransform : Transform { public void GetWorldCorners(Vector3[] c) { } public Vector2 anchorMin, anchorMax, pivot, anchoredPosition, sizeDelta, offsetMin, offsetMax; public Rect rect; }
     public struct Vector2 { public float x, y; public float magnitude; public Vector2(float x, float y) { this.x = x; this.y = y; magnitude = 0; } public static Vector2 zero, one;
         public static Vector2 operator +(Vector2 a, Vector2 b) { return a; } public static Vector2 operator -(Vector2 a, Vector2 b) { return a; } public static Vector2 operator /(Vector2 a, float b) { return a; } public static Vector2 operator *(Vector2 a, float b) { return a; } public static Vector2 operator *(float b, Vector2 a) { return a; } public static implicit operator Vector2(Vector3 v) { return new Vector2(v.x, v.y); } public static float Distance(Vector2 a, Vector2 b) { return 0; } }
-    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } public static Vector3 zero, one, up, forward; public static Vector3 operator -(Vector3 a) { return a; } public float sqrMagnitude { get { return 0; } } public float magnitude { get { return 0; } } public void Normalize() { } public static float Dot(Vector3 a, Vector3 b) { return 0; } public static Vector3 operator /(Vector3 a, float b) { return a; }
+    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } public static Vector3 zero, one, up, forward, right; public Vector3 normalized { get { return this; } } public static Vector3 operator -(Vector3 a) { return a; } public float sqrMagnitude { get { return 0; } } public float magnitude { get { return 0; } } public void Normalize() { } public static float Dot(Vector3 a, Vector3 b) { return 0; } public static Vector3 operator /(Vector3 a, float b) { return a; }
         public static Vector3 operator +(Vector3 a, Vector3 b) { return a; } public static Vector3 operator -(Vector3 a, Vector3 b) { return a; } public static Vector3 operator *(Vector3 a, float b) { return a; } public static Vector3 operator *(float b, Vector3 a) { return a; }
         public static bool operator ==(Vector3 a, Vector3 b) { return true; } public static bool operator !=(Vector3 a, Vector3 b) { return false; } public override bool Equals(object o) { return true; } public override int GetHashCode() { return 0; }
         public static float Distance(Vector3 a, Vector3 b) { return 0; } public static Vector3 ClampMagnitude(Vector3 v, float m) { return v; } public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { return a; } public static Vector3 Cross(Vector3 a, Vector3 b) { return a; } }
     public struct Vector4 { public Vector4(float a, float b, float c, float d) { } }
-    public struct Quaternion { public static Quaternion identity; public static Quaternion FromToRotation(Vector3 a, Vector3 b) { return identity; } public static Quaternion LookRotation(Vector3 f) { return identity; } public static Quaternion LookRotation(Vector3 f, Vector3 up) { return identity; } public static Quaternion Euler(float x, float y, float z) { return identity; } public static Quaternion Inverse(Quaternion q) { return q; } public static Quaternion Slerp(Quaternion a, Quaternion b, float t) { return a; }
+    public struct Quaternion { public float x, y, z, w; public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } public static Quaternion AngleAxis(float a, Vector3 v) { return identity; } public static Quaternion identity; public static Quaternion FromToRotation(Vector3 a, Vector3 b) { return identity; } public static Quaternion LookRotation(Vector3 f) { return identity; } public static Quaternion LookRotation(Vector3 f, Vector3 up) { return identity; } public static Quaternion Euler(float x, float y, float z) { return identity; } public static Quaternion Inverse(Quaternion q) { return q; } public static Quaternion Slerp(Quaternion a, Quaternion b, float t) { return a; }
         public static Quaternion operator *(Quaternion a, Quaternion b) { return a; } public static Vector3 operator *(Quaternion a, Vector3 b) { return b; }
         public static bool operator ==(Quaternion a, Quaternion b) { return true; } public static bool operator !=(Quaternion a, Quaternion b) { return false; } public override bool Equals(object o) { return true; } public override int GetHashCode() { return 0; } }
     public struct Color { public static Color white; public float r, g, b, a; public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; } public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
@@ -76,7 +76,7 @@ namespace UnityEngine
     public class Renderer : Component { public Material material, sharedMaterial; public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode; public bool receiveShadows; }
     public class Collider : Component { public bool enabled; }
     public class Rigidbody : Component { }
-    public class Camera : Behaviour { public static Camera main; public CameraClearFlags clearFlags; public Color backgroundColor; public static Camera[] allCameras; public bool stereoEnabled; public float fieldOfView, nearClipPlane, farClipPlane, depth, aspect; public int cullingMask; public Rect rect; public void CopyFrom(Camera c) { } public void ResetAspect() { }
+    public class Camera : Behaviour { public static Camera main; public CameraClearFlags clearFlags; public Color backgroundColor; public static Camera[] allCameras; public bool stereoEnabled; public float fieldOfView, nearClipPlane, farClipPlane, depth, aspect; public int cullingMask; public Rect rect; public void CopyFrom(Camera c) { } public void ResetAspect() { } public RenderTexture targetTexture; public StereoTargetEyeMask stereoTargetEye; public void ResetProjectionMatrix() { } public void ResetWorldToCameraMatrix() { }
         public Ray ScreenPointToRay(Vector3 p) { return new Ray(); } public Vector3 WorldToScreenPoint(Vector3 p) { return p; } }
     public class Canvas : Behaviour { public static Material GetDefaultCanvasMaterial() { return null; } public bool isRootCanvas; public RenderMode renderMode; public int sortingOrder; public float scaleFactor; public Camera worldCamera; public Canvas rootCanvas; public static void ForceUpdateCanvases() { } }
     public class CanvasGroup : Behaviour { public bool blocksRaycasts; public float alpha; }
@@ -143,7 +143,7 @@ namespace MVR.FileManagementSecure { public static class FileManagerSecure { pub
 public class JSONStorableUrl { public string val; }
 public class JSONStorable : UnityEngine.MonoBehaviour { public JSONStorableUrl GetUrlJSONParam(string n) { return null; } public void CallAction(string n) { } public List<string> GetFloatParamNames() { return null; } public JSONStorableFloat GetFloatJSONParam(string n) { return null; } public JSONStorableString GetStringJSONParam(string n) { return null; } public JSONStorableStringChooser GetStringChooserJSONParam(string n) { return null; } }
 public class Atom : UnityEngine.MonoBehaviour { public string uid, type; public FreeControllerV3 mainController; public FreeControllerV3[] freeControllers; public JSONStorable GetStorableByID(string id) { return null; } }
-public class FreeControllerV3 : UnityEngine.MonoBehaviour { public UnityEngine.Transform control; public Atom containingAtom; }
+public class FreeControllerV3 : UnityEngine.MonoBehaviour { public UnityEngine.Transform control; public Atom containingAtom; public enum PositionState { On, Off, Comply, Following, Hold, Lock, ParentLink, PhysicsLink } public enum RotationState { On, Off, Comply, Following, Hold, LookAt, Lock, ParentLink, PhysicsLink } public PositionState currentPositionState; public RotationState currentRotationState; }
 public class CameraTarget : UnityEngine.MonoBehaviour { }   // VaM 1.22: centerCameraTarget is this, not a Transform
 public class SuperController : UnityEngine.MonoBehaviour
 {
@@ -173,3 +173,14 @@ public class GenerateDAZMorphsControlUI { public List<DAZMorph> GetMorphs() { re
 public class DAZCharacterSelector : JSONStorable { public GenerateDAZMorphsControlUI morphsControlUI; }
 
 namespace UnityEngine.Rendering { public enum ShadowCastingMode { Off, On } }
+// for BreneCall.cs (the video call): render texture, light, controller states
+namespace UnityEngine
+{
+    public class RenderTexture : Texture { public RenderTexture(int w, int h, int d) { } public int width, height; public void Release() { } }
+    public enum LightType { Spot, Directional, Point }
+    public enum LightShadows { None, Hard, Soft }
+    public enum LightRenderMode { Auto, ForcePixel, ForceVertex }
+    public enum StereoTargetEyeMask { None, Left, Right, Both }
+    public class Light : Behaviour { public LightType type; public float range, intensity; public Color color; public LightShadows shadows; public LightRenderMode renderMode; }
+    public struct LayerMask { public static int NameToLayer(string n) { return 5; } }
+}

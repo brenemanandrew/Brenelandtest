@@ -448,7 +448,7 @@ namespace Brene
             var body = Obj("name", nm); if (again) body["again"].AsBool = true;
             StartCoroutine(Json("POST", "/story/start", body, (j, e) =>
             {
-                if (Flag(j, "running")) { Card("<b>A story is already running.</b>\nStart again keeps it as a backup and begins a new year.", "Start again", () => StartYear(true)); return; }
+                if (Flag(j, "running") || (e != null && e.Contains("already running"))) { Card("<b>A story is already running.</b>\nStart again keeps it as a backup and begins a new year.", "Start again", () => StartYear(true)); return; }
                 if (e != null) { Card(Esc(e), null, null); return; }
                 shownChoice = ""; shownEnding = ""; lastEnding = null; if (pEnd != null) pEnd.Root.gameObject.SetActive(false);
                 if (j != null) ApplyState(j["state"]);
