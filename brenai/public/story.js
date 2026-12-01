@@ -57,11 +57,14 @@
   #lsTitle::before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse 55% 45% at 0% 0%, rgba(8,12,10,.62), transparent 70%), radial-gradient(ellipse 45% 55% at 100% 100%, rgba(8,14,24,.58), transparent 72%); }
   #tWx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }   /* the weather: mist and falling leaves over the town, kept clear of the logo and the menu */
   #lsTitle .tLogo { position:absolute; left:clamp(18px,4vw,56px); top:clamp(14px,5vh,48px); z-index:2; text-shadow:0 4px 18px rgba(0,0,0,.6); }
-  #lsTitle h1 { margin:0; font:400 clamp(56px,8.5vw,128px)/0.88 "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#fff3dc; -webkit-text-stroke:2px #2a1a10; paint-order:stroke fill; }
-  #lsTitle .tLogo p { margin:8px 0 0 6px; font-size:clamp(15px,1.8vw,21px); color:#ffd9a0; font-weight:600; letter-spacing:.02em; }
+  @font-face { font-family:"Bevan"; src:url(fonts/bevan-latin-400-normal.woff2) format("woff2"); font-display:swap; }
+  #lsTitle h1 { position:relative; margin:0; padding:.06em .18em .1em; font:400 clamp(46px,7vw,108px)/1 "Bevan",Georgia,serif; letter-spacing:.015em; text-transform:uppercase; color:#f6e2bd; -webkit-text-fill-color:#f6e2bd;
+    -webkit-text-stroke:4px #3a2414; text-shadow:0 -2px 0 #fff6e2, 0 3px 0 #c99a5e; paint-order:stroke fill; filter:url(#tRough) drop-shadow(0 3px 0 #2a180c) drop-shadow(0 8px 14px rgba(0,0,0,.55)); }   /* carved, sun-bleached wood letters, their edges a little uneven (#tRough) */
+  #lsTitle .tLogo svg { position:absolute; width:clamp(40px,5vw,70px); height:auto; pointer-events:none; } #lsTitle .tLogo .twL { left:-.2em; top:58%; transform:rotate(-24deg); } #lsTitle .tLogo .twR { right:-.1em; top:-12%; transform:rotate(18deg) scaleX(-1); }
   #lsTitle .tMenu { position:absolute; right:clamp(14px,4vw,56px); bottom:clamp(14px,6vh,56px); z-index:2; width:min(340px,88vw); display:flex; flex-direction:column; gap:8px; }
-  #lsTitle .tBtn { display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; border:1px solid rgba(255,255,255,.18); border-radius:14px; padding:10px 16px; min-height:48px; cursor:pointer; font:600 19px "Fredoka",sans-serif; color:#fff; background:rgba(12,20,30,.55); backdrop-filter:blur(6px); box-shadow:0 6px 18px rgba(0,0,0,.25); }
-  #lsTitle .tBtn small { font-size:12.5px; font-weight:500; opacity:.8; } #lsTitle .tBtn:hover, #lsTitle .tBtn:focus-visible { background:rgba(40,60,80,.75); outline:2px solid #ffd166; outline-offset:1px; } #lsTitle .tBtn.hot { background:#ff7ab8; color:#21102a; border-color:#ffb0d4; }
+  #lsTitle .tBtn { display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; border:2px solid #24170e; border-radius:6px; padding:10px 16px; min-height:50px; cursor:pointer; font:600 19px "Fredoka",sans-serif; color:#f4e6cc; text-shadow:0 1px 2px rgba(0,0,0,.7);
+    background:repeating-linear-gradient(178deg, rgba(255,255,255,.035) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgba(92,70,52,.92), rgba(58,42,30,.94)); box-shadow:inset 0 1px 0 rgba(255,235,200,.18), inset 0 -2px 0 rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.35); }   /* weathered wooden planks */
+  #lsTitle .tBtn small { font-size:12.5px; font-weight:500; opacity:.8; } #lsTitle .tBtn:hover, #lsTitle .tBtn:focus-visible, #lsTitle .tBtn.hot { outline:none; border-color:#ffb24a; box-shadow:0 0 0 2px #ffb24a, 0 0 18px rgba(255,150,40,.75), inset 0 1px 0 rgba(255,235,200,.22), 0 6px 16px rgba(0,0,0,.35); } #lsTitle .tBtn.hot { color:#fff3dc; }   /* the chosen plank glows like lamplight */
   #lsTitle .tBrain { font-size:13.5px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 6px; text-shadow:0 1px 4px rgba(0,0,0,.8); } #lsTitle .dot { width:10px; height:10px; border-radius:50%; background:#e45a5a; display:inline-block; } #lsTitle .dot.on { background:#5ae47a; }
   #lsTitle .tStart { color:#ffd166; font-weight:600; }
   .lsBadge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:#ff7ab8; color:#21102a; font-size:13px; text-align:center; }`;
@@ -170,12 +173,15 @@
   function menu() { closeCard(); if (!title) { title = $('div', { id: 'lsTitle', role: 'dialog', 'aria-label': 'Off Season' }); document.body.append(title); }
     const has = S && S.on, b = (t, fn, hot, sub) => $('button', { className: 'tBtn' + (hot ? ' hot' : ''), onclick: fn }, $('span', { textContent: t }), sub ? $('small', { textContent: sub }) : null);
     const brain = $('div', { className: 'tBrain', textContent: 'Checking your PC…' });
-    title.textContent = ''; title.append($('canvas', { id: 'tWx' }), $('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' }), $('p', { textContent: 'A year in Little Shepersville' })),
+    title.textContent = ''; title.append($('canvas', { id: 'tWx' }), $('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' })),
       $('div', { className: 'tMenu' }, has ? b('Continue', () => { hideTitle(); render(); }, true, `${S.name} · ${S.date} · ${(PLACE[S.place] || PLACE.cabin)[0]}`) : null,
         b(has ? 'New year' : 'Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has, has ? 'the old year is kept as a backup' : 'a novelist, a deadline, a small mountain town'),
         S && (S.pages || []).length ? b('Your book so far', bookCard, false, 'the pages of The Quiet Hour') : null,
         b('Free mode', close, false, 'Wizra at home, the games, the Studio, mixed reality'),
         b(voiceOn ? 'Voices: on' : 'Voices: off', () => { voiceOn = !voiceOn; menu(); }), brain));
+    const twig = cls => { const d = document.createElement('div'); d.innerHTML = `<svg class="${cls}" viewBox="0 0 80 40" aria-hidden="true"><path d="M2 30 C24 26 46 18 78 6" stroke="#5a3a22" stroke-width="3" fill="none" stroke-linecap="round"/>${[10, 22, 34, 46, 58, 68].map((x, i) => { const y = 30 - x * 0.31; return `<path d="M${x} ${y} l${6 + i % 2 * 3} -10 M${x} ${y} l10 ${4 - i % 3}" stroke="#2f5a3e" stroke-width="2.4" stroke-linecap="round"/>`; }).join('')}</svg>`; return d.firstChild; };
+    title.querySelector('.tLogo').append(twig('twL'), twig('twR'));
+    { const d = document.createElement('div'); d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tRough"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter></svg>'; title.append(d.firstChild); }   /* the hand-carved wobble */   /* little pine sprigs on the sign */
     title.classList.add('on'); titleOn = true; checkBrain(brain); weather(); }
   /* the title's weather: soft mist drifting across the valley and autumn leaves blowing down, never over the logo or the menu (those areas are cut out, with soft edges) */
   let wxRaf = 0;
