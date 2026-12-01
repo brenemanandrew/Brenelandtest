@@ -372,7 +372,8 @@ function moodOf(S, who, actions, textOut) { const s = (actions.join(' ') + ' ' +
   if (/\b(blush|looks away|fidget|stammer|shy|hides)/.test(s)) return 'shy'; if (/\b(kiss|holds|hug|softly|gently|leans (in|against)|rests)/.test(s)) return 'tender'; if (/\b(bounce|squeal|beams|grins|giggl|excited|claps)|!!/.test(s)) return 'giddy';
   if (/\b(smile|laugh|chuckle|smirk|wink)/.test(s)) return 'happy'; if (/\b(deadpan|shrug|flat|blank)/.test(s)) return 'flat'; return MOODS.includes(c.mood) ? c.mood : 'happy'; }
 export function sayDone(S, who, said, raw) {
-  const actions = []; let out = String(raw || '').replace(ACT, (_, a) => { actions.push(a.trim()); return ' '; }).replace(/\s+/g, ' ').replace(/^["“]|["”]$/g, '').trim();
+  const actions = []; let out = String(raw || '').replace(ACT, (_, a) => { actions.push(a.trim()); return ' '; }).replace(/\s+/g, ' ').replace(/["”]\s+["“]/g, ' ').trim().replace(/^["“]|["”]$/g, '').trim();   /* (each sentence in its own quotes: one speech) */
+  if (actions.length > 3) actions.splice(3);   /* a line of seven stage directions reads as noise: the first three */
   if (!out && actions.length) out = '...';
   const near = whereIs(S, who) === S.place, events = [], T = S.talk[who] || (S.talk[who] = []);
   T.push({ me: 1, text: String(said).slice(0, 600) }, { text: String(raw || '').slice(0, 900) }); if (T.length > 40) T.splice(0, T.length - 40);
