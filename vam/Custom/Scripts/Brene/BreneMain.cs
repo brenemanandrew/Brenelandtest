@@ -494,7 +494,7 @@ namespace Brene
         void LateUpdate()
         {
             if (menuFit == null) return;   // Brene could not start
-            try { FitMenu(); TickVamMenu(); TickMR(); if (vit != null) { vit.LateUpdate(); vit.Hands(); } } catch (Exception e) { FrameError("late update", e); }
+            try { FitMenu(); TickVamMenu(); TickMR(); TickVideo(); if (vit != null) { vit.LateUpdate(); vit.Hands(); } } catch (Exception e) { FrameError("late update", e); }
         }
 
         // leaving (plugin removed or reloaded, scene closed): everything Brene changed in VaM is put back, each part on its own so
@@ -511,6 +511,7 @@ namespace Brene
             if (canvasGo != null) Destroy(canvasGo);
             if (radialGo != null) Destroy(radialGo);
             try { if (coach != null) coach.Destroy(); } catch (Exception) { }
+            try { StopVideo(); } catch (Exception) { }
             try { DropWizra(); } catch (Exception) { }
             try { DropHands(); } catch (Exception) { }
             Panel.All.Clear(); BreneEdit.On = false; BreneEdit.Changed = () => { }; BreneEdit.Save = () => { }; BreneHover.Strong = false;

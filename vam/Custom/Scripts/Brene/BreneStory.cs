@@ -314,7 +314,7 @@ namespace Brene
                 var t = box[i]; var who = Str(t, "who"); int k = Array.IndexOf(CAST, who); if (k < 0) continue;
                 if (!Flag(t, "read")) fresh[k]++;
                 var text = Str(t, "text"); if (!TextNew(who, text)) continue;
-                LineTo(who, "<b>" + Nice(who) + ":</b> " + Esc(text) + (Str(t, "date") != "" ? "  <color=#8a8a8a>" + Esc(Str(t, "date")) + "</color>" : ""));
+                LineTo(who, "<b>" + Nice(who) + ":</b> " + Spoken(text) + (Str(t, "date") != "" ? "  <color=#8a8a8a>" + Esc(Str(t, "date")) + "</color>" : ""));
             }
             if (j["unread"] == null)
                 for (int k = 0; k < CAST.Length; k++) { unreadState[k] = fresh[k]; if (unreadCleared[k] > unreadState[k]) unreadCleared[k] = unreadState[k]; }
@@ -420,7 +420,7 @@ namespace Brene
             {
                 var l = lines[i]; var who = Str(l, "who"); var text = Str(l, "text"); float until;
                 if (Array.IndexOf(CAST, who) < 0) { LineTo(talkTo, "<i>" + Esc(text) + "</i>"); continue; }
-                LineTo(who, "<b>" + Nice(who) + ":</b> " + Esc(text)); Unseen(who); WizraReplies++;
+                LineTo(who, "<b>" + Nice(who) + ":</b> " + Spoken(text)); Unseen(who); WizraReplies++;
                 if (who == "margo") MargoHeard(text);
                 var body = BodyOf(who);
                 if (body != null) { Express(who, body, text); LookAtMe(body); }
@@ -538,7 +538,7 @@ namespace Brene
             if (kind == "notice") { Notice(Str(e, "text")); return; }
             if (Array.IndexOf(CAST, who) < 0) return;
             if (kind == "text" && !TextNew(who, Str(e, "text"))) return;   // already in her thread from the inbox
-            if (kind == "text") { LineTo(who, "<b>" + Nice(who) + ":</b> " + Esc(Str(e, "text"))); Unseen(who); }
+            if (kind == "text") { LineTo(who, "<b>" + Nice(who) + ":</b> " + Spoken(Str(e, "text"))); Unseen(who); }
             else if (kind == "leaves" || kind == "arrives") { LineTo(talkTo, "<i>" + Nice(who) + (kind == "leaves" ? " leaves." : " arrives.") + "</i>"); nextStory = 0; }
         }
 

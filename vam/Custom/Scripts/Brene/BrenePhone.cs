@@ -289,6 +289,8 @@ namespace Brene
             callCaption.text = "Connecting..."; faceAsk++;
             LineTo(who, "<i>On a call</i>");
             Show(pChat); PhoneShow("call");
+            Canvas.ForceUpdateCanvases();
+            if (StartVideo(who)) { callCaption.text = Nice(who) + " - video call"; return; }   // a body in the scene: her live, phone held up (BreneCall.cs)
             if (who == "margo")
             {
                 if (margoInfo == null) StartCoroutine(Json("GET", "/story/margo", null, (j, e) => { margoInfo = j; if (e != null) callCaption.text = e; else if (callWho == "margo") Face("warm", ""); }));
@@ -309,6 +311,7 @@ namespace Brene
         {
             if (callWho == "") return;
             var w = callWho; callWho = ""; faceAsk++;
+            StopVideo();   /* her pose given back, camera and light gone */
             if (report) CallReport(w, "end");
             LineTo(w, "<i>Call ended</i>");
             if (callFace != null) { callFace.texture = null; callFace.color = new Color(1, 1, 1, 0); }

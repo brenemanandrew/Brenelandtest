@@ -40,6 +40,7 @@ namespace Brene
         {
             voiceOn = new JSONStorableBool("Their voices", true, (bool v) => { if (voiceBtn != null) { Ui.SetOn(voiceBtn, v); Ui.SetText(voiceBtn, v ? "Voice: on" : "Voice: off"); } });
             RegisterBool(voiceOn); CreateToggle(voiceOn);
+            InitCall();
             wizraBody = new JSONStorableString("Wizra's body (person)", "", (string v) => ShowBody()); RegisterString(wizraBody);   // kept from before the cast
             castBodies = new JSONStorableString("Cast bodies", "{}", (string v) => ShowBody()); RegisterString(castBodies);            // {"zoe":"Person#2", ...}
         }
@@ -113,7 +114,7 @@ namespace Brene
                 if (chatWaiting > 0) chatWaiting--; chatBusy = chatWaiting > 0;
                 var log = LogOf(who); int at = log.LastIndexOf(thinking); if (at >= 0) log.RemoveAt(at);
                 if (err != null) { LineTo(who, "<color=#ff8a8a>" + Esc(err) + "</color>"); return; }
-                LineTo(who, "<b>" + Nice(who) + ":</b> " + Esc(reply));
+                LineTo(who, "<b>" + Nice(who) + ":</b> " + Spoken(reply));
                 Unseen(who);
                 Heard(who, reply, voiceId);
                 if (after != null) after(reply);
@@ -168,6 +169,7 @@ namespace Brene
         // every frame: each voice follows its body's head, each mouth follows its voice, expressions fade on time
         void TickWizra()
         {
+            CheckTPose();
             foreach (var kv in new List<KeyValuePair<string, Voice>>(voices))
             {
                 var v = kv.Value; var body = BodyOf(kv.Key);
@@ -218,6 +220,7 @@ namespace Brene
 
         void LookAtMe(Atom body)
         {
+            if (body == callBody) return;   // on a video call she looks at her phone
             try { var eyes = body.GetStorableByID("Eyes"); if (eyes == null) return; var look = eyes.GetStringChooserJSONParam("lookMode"); if (look != null) look.val = "Player"; } catch (Exception) { }
         }
 
