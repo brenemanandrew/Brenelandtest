@@ -46,7 +46,9 @@ Adult themes, violence with weight; romance up to kisses and the morning after, 
 5. **Music:** a few lo-fi tracks by mood (needs sourcing or generating; licence must allow use in the game).
 6. **VaM side:** each place swaps the VaM scene and poses her for the scene, using the same story save.
 
-## Open questions
-- Name: keep "Off Season" or pick another later.
-- Music: where the lo-fi tracks come from.
-- Whether the drive is playable (steering) or watched only. Notes say watched, hands turning a little.
+## Decided (1 Dec, later)
+- **Name:** left off for now (title screen and story bar show no name; `GAME_NAME` in `public/story.js` brings it back).
+- **Drive:** watch only. You can look around; no steering, no leaving the car.
+- **Narration:** Andrew records his own lines for the drive (`story/narration.md`); text only until then.
+- **Music:** openly licensed lo-fi, one consistent sound (one artist or one set), melancholy where the story is.
+- **Sound effects:** to be redone: softer, faded in and out, nothing abrupt.

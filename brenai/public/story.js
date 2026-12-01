@@ -68,6 +68,8 @@
   #lsTitle .tBrain { font-size:13.5px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 6px; text-shadow:0 1px 4px rgba(0,0,0,.8); } #lsTitle .dot { width:10px; height:10px; border-radius:50%; background:#e45a5a; display:inline-block; } #lsTitle .dot.on { background:#5ae47a; }
   #lsTitle .tStart { color:#ffd166; font-weight:600; }
   .lsBadge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:#ff7ab8; color:#21102a; font-size:13px; text-align:center; }`;
+  /* the game's name: left off for now (Andrew, 1 Dec); set it here to bring the title logo and the top bar name back */
+  const GAME_NAME = '';
   let S = null, asked = '', in3d = false, cur3d = null, herShown = null, keep = null, castEl = null, placeEl = null, wrap, top, scene, thread, input, bar, sel = '', busy = false, card = null, audio = null, voiceOn = true;
   const portrait = who => '/story/portraits/' + who + '.webp';
   function build() { if (wrap) return; document.head.append($('style', { textContent: css }));
@@ -86,7 +88,7 @@
   async function speak(who, text) { if (!voiceOn || !text || text === '...') return; try { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, cast: who }) }); if (!r.ok) return; const b = await r.blob(); if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(b)); await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); }); } catch {} }
   function render() { if (!S) return; const P = PLACE[S.place] || PLACE.cabin; top.textContent = '';
     const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0);
-    top.append($('b', { textContent: 'Off Season' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: `Chapter ${S.chapter || 1} of 12 · ${S.season}` }),
+    top.append(GAME_NAME ? $('b', { textContent: GAME_NAME }) : '', $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: `Chapter ${S.chapter || 1} of 12 · ${S.season}` }),
       $('span', { className: 'chip', textContent: `✍️ Book 3, ch. ${S.book.chapter}: ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()} words` }), $('span', { className: 'sp' }),
       $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '☰', title: 'Menu', onclick: () => menu() }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
     scene.style.background = `linear-gradient(180deg, ${P[2]} 0%, ${P[1]} 75%)`; scene.textContent = ''; scene.append($('div', { className: 'where', textContent: P[3] + ' ' + P[0] }));
@@ -111,7 +113,7 @@
   function mkCard(...kids) { closeCard(); card = $('div', { className: 'lsCard xr-show', role: 'dialog' }, ...kids); document.body.append(card); return card; }   /* (on the page itself, above the 3D view, which sits above the story screen) */
   async function load() { try { S = await api('state'); } catch (e) { S = null; sysLine(e.status === 401 ? 'Sign in first.' : 'The story could not load: ' + e.message); return; } if (titleOn) return menu(); if (!S.on && !S.ending) return menu(); render(); }
   function startCard() { const nm = $('input', { value: (S && S.name) || '', placeholder: 'Your name', maxLength: 24, style: 'font:18px Fredoka,sans-serif;padding:10px 12px;border-radius:12px;border:0;min-height:44px' });
-    hideTitle(); mkCard($('h3', { textContent: 'Off Season' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to Little Shepersville, a small mountain town in its quiet months, for one year to finish it.\n\nA year of seasons, a town full of people, and whoever you let close.' }),
+    hideTitle(); mkCard($('h3', { textContent: GAME_NAME || 'A new year' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to Little Shepersville, a small mountain town in its quiet months, for one year to finish it.\n\nA year of seasons, a town full of people, and whoever you let close.' }),
       $('p', { textContent: 'What should people call you?' }), nm, $('button', { className: 'hot', textContent: 'Arrive in town ▶', onclick: async () => { try { S = await api('start', { name: nm.value.trim() || 'Sam', again: true }); closeCard(); thread.textContent = ''; sysLine('You arrive at the cabin at dusk. The car is still packed. One bar of signal. A voicemail is waiting.'); render(); } catch (e) { sysLine(e.message); } } })); nm.focus(); }
   function sceneCard(p) { if (p.id === 'tp1') return townHire(p); const ans = $('div', { className: 'opts' }); for (const a of p.answers) ans.append($('button', { textContent: a.text, onclick: () => choose(p.id, a.id) }));
     if (/^call\d+$/.test(p.id)) return mkCard($('h3', { textContent: '📞 Margo · video call' }), $('img', { src: '/story/margo/call/listening.webp', alt: 'Margo on a video call', style: 'width:100%;max-height:42vh;object-fit:cover;object-position:top;border-radius:14px' }), $('p', { textContent: p.question }), ans);   /* her weekly call: her face, listening */
@@ -176,14 +178,14 @@
   function menu() { closeCard(); if (!title) { title = $('div', { id: 'lsTitle', role: 'dialog', 'aria-label': 'Off Season' }); document.body.append(title); }
     const has = S && S.on, b = (t, fn, hot, sub) => $('button', { className: 'tBtn' + (hot ? ' hot' : ''), onclick: fn }, $('span', { textContent: t }), sub ? $('small', { textContent: sub }) : null);
     const brain = $('div', { className: 'tBrain', textContent: 'Checking your PC…' });
-    title.textContent = ''; title.append($('canvas', { id: 'tWx' }), $('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' })),
+    title.textContent = ''; title.append($('canvas', { id: 'tWx' }), ...(GAME_NAME ? [$('div', { className: 'tLogo' }, $('h1', { textContent: GAME_NAME }))] : []),
       $('div', { className: 'tMenu' }, has ? b('Continue', () => { hideTitle(); render(); }, true, `${S.name} · ${S.date} · ${(PLACE[S.place] || PLACE.cabin)[0]}`) : null,
         b(has ? 'New year' : 'Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has, has ? 'the old year is kept as a backup' : 'a novelist, a deadline, a small mountain town'),
         S && (S.pages || []).length ? b('Chapter openings', bookCard, false, 'the pages that opened each chapter of your year') : null,
         b('Free mode', close, false, 'Wizra at home, the games, the Studio, mixed reality'),
         b('Voices', voicesCard, false, voiceOn ? 'pick how each of them sounds' : 'voices are off'), brain));
     const twig = cls => { const d = document.createElement('div'); d.innerHTML = `<svg class="${cls}" viewBox="0 0 80 40" aria-hidden="true"><path d="M2 30 C24 26 46 18 78 6" stroke="#5a3a22" stroke-width="3" fill="none" stroke-linecap="round"/>${[10, 22, 34, 46, 58, 68].map((x, i) => { const y = 30 - x * 0.31; return `<path d="M${x} ${y} l${6 + i % 2 * 3} -10 M${x} ${y} l10 ${4 - i % 3}" stroke="#2f5a3e" stroke-width="2.4" stroke-linecap="round"/>`; }).join('')}</svg>`; return d.firstChild; };
-    title.querySelector('.tLogo').append(twig('twL'), twig('twR'));
+    if (GAME_NAME) title.querySelector('.tLogo').append(twig('twL'), twig('twR'));
     { const d = document.createElement('div'); d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tRough"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter></svg>'; title.append(d.firstChild); }   /* the hand-carved wobble */   /* little pine sprigs on the sign */
     title.classList.add('on'); titleOn = true; checkBrain(brain); weather(); }
   /* the title's weather: soft mist drifting across the valley and autumn leaves blowing down, never over the logo or the menu (those areas are cut out, with soft edges) */
