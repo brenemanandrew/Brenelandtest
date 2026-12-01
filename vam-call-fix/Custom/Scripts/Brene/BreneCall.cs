@@ -20,7 +20,7 @@ namespace Brene
         class Held { public FreeControllerV3 fc; public Vector3 pos; public Quaternion rot; public FreeControllerV3.PositionState ps; public FreeControllerV3.RotationState rs; }
         JSONStorableBool callPoseOn, fixTPose; JSONStorableString callPose; JSONStorableFloat handTurn, viewAim;
         List<Held> callHeld = new List<Held>();
-        Atom callBody; Transform callEyeL, callEyeR; Camera callCam; RenderTexture callRt; Light callLight; string callLookWas;
+        Atom callBody; Camera callCam; RenderTexture callRt; Light callLight; string callLookWas;
         HashSet<string> tposeChecked = new HashSet<string>();
 
         void InitCall()
@@ -53,6 +53,15 @@ namespace Brene
             r.y = 0; if (r.sqrMagnitude < 0.0001f) r = body.mainController != null ? body.mainController.transform.right : Vector3.right;
             right = r.normalized; fwd = Vector3.Cross(right, Vector3.up).normalized;
             return true;
+        }
+
+        // where her eyes are (midpoint of the eye bones), else a guess below the head controller
+        Atom eyesOf; Transform eyeL, eyeR;
+        Vector3 Eyes(Atom body)
+        {
+            if (eyesOf != body) { eyesOf = body; eyeL = null; eyeR = null; foreach (var t in body.GetComponentsInChildren<Transform>(true)) { if (t == null) continue; if (t.name == "lEye") eyeL = t; else if (t.name == "rEye") eyeR = t; } }
+            if (eyeL != null && eyeR != null) return (eyeL.position + eyeR.position) * 0.5f;
+            return P(body, "headControl") - Vector3.up * 0.05f;
         }
 
         // ---- holding and giving back her controllers ----
@@ -100,14 +109,14 @@ namespace Brene
             var up = Vector3.up;
             var rs = P(body, "rShoulderControl"); var ls = P(body, "lShoulderControl");
             if (Fc(body, "rShoulderControl") == null) { rs = head - up * 0.22f + r * 0.17f; ls = head - up * 0.22f - r * 0.17f; }
-            var phone = head + f * 0.40f + r * 0.04f - up * 0.20f;
+            var eyes = Eyes(body); var phone = eyes + f * 0.38f + r * 0.03f - up * 0.24f;   /* her wrist: the phone above it, its screen level with her chin */
             Place(body, "rHandControl", phone, null); PhoneHand(body);
             Place(body, "rElbowControl", rs - up * 0.26f + f * 0.14f + r * 0.06f, null);
             Place(body, "lHandControl", ls - up * 0.58f + f * 0.06f - r * 0.04f, null);
             Place(body, "lElbowControl", ls - up * 0.29f - r * 0.03f, null);
             // head: turned from straight ahead toward the phone, keeping its own tilt
             var hc = Fc(body, "headControl");
-            if (hc != null) { var ht = Vam.Ctrl(hc); Place(body, "headControl", ht.position, Quaternion.FromToRotation(f, (phone - head).normalized) * ht.rotation); }
+            if (hc != null) { var ht = Vam.Ctrl(hc); Place(body, "headControl", ht.position, Quaternion.FromToRotation(f, (phone + up * 0.12f - eyes).normalized) * ht.rotation); }
         }
         // the phone hand: fingers up, palm toward her face (from VaM's T-pose hand, palm down with the fingers out to her right)
         void PhoneHand(Atom body)
@@ -146,8 +155,7 @@ namespace Brene
             // Wizra with no body picked yet (a reload forgets it unless the scene was saved) and one person in the scene: that is her
             if (body == null && who == "wizra") { var people = Atoms("Person"); if (people.Count == 1) { MakeWizra(people[0]); body = people[0]; ShowBody(); } }
             if (body == null || Fc(body, "headControl") == null) return false;
-            callBody = body; callEyeL = null; callEyeR = null;
-            foreach (var t in body.GetComponentsInChildren<Transform>(true)) { if (t == null) continue; if (t.name == "lEye") callEyeL = t; else if (t.name == "rEye") callEyeR = t; }
+            callBody = body;
             try { if (callPoseOn.val) PoseForCall(body); } catch (Exception e) { FrameError("call pose", e); }
             // eyes on the phone, not on you, while she is on the call
             try { var eyes = body.GetStorableByID("Eyes"); var look = eyes != null ? eyes.GetStringChooserJSONParam("lookMode") : null; if (look != null) { callLookWas = look.val; look.val = "None"; } } catch (Exception) { }
@@ -181,16 +189,10 @@ namespace Brene
             if (callCam == null) return;
             if (callBody == null || callWho == "") { StopVideo(); return; }
             Vector3 head, f, r; if (!Frame(callBody, out head, out f, out r)) return;
-            var eyes = callEyeL != null && callEyeR != null ? (callEyeL.position + callEyeR.position) * 0.5f : head + Vector3.up * 0.02f;
+            // the phone's front camera: in front of her, a little below her eyes, looking up at her face (the way people hold a phone on a call)
+            var eyes = Eyes(callBody);
             var face = eyes - Vector3.up * 0.03f + Vector3.up * viewAim.val;
-            // the hand nearest the spot in front of her face holds the phone
-            var spot = head + f * 0.40f - Vector3.up * 0.20f; Vector3 phone = spot;
-            var rh = Fc(callBody, "rHandControl"); var lh = Fc(callBody, "lHandControl");
-            float best = 0.25f;
-            foreach (var h in new[] { rh, lh }) { if (h == null) continue; var p = Vam.Ctrl(h).position; float d = Vector3.Distance(p, spot); if (d < best) { best = d; phone = p; } }
-            // a touch toward her from the hand, so the camera is the phone's screen and not inside her fingers
-            var pos = phone + Vector3.up * 0.10f + (face - phone).normalized * 0.04f;
-            if (Vector3.Distance(pos, face) < 0.28f) pos = face + (pos - face).normalized * 0.22f;
+            var pos = eyes + f * 0.32f - Vector3.up * 0.10f;   /* just in front of her palm, so her fingers are behind the camera */
             callCam.transform.position = pos; callCam.transform.rotation = Quaternion.LookRotation(face - pos, Vector3.up);
         }
 
