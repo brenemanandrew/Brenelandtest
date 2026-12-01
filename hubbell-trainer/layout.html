@@ -353,7 +353,7 @@ function side() {
       <p style="color:#777;font-size:13px">One grid square is 1 m in the 3D warehouse.</p>`;
   } else if (s.kind === 'piece') {
     const p = ST.map.pieces.find(q => q.id === s.id), T = ST.base.types[p.type]; let extra = '';
-    if (p.type === 'lanes') extra = field('Group (like E02)', 'prefix', p.prefix, 'text') + field('First lane number', 'first', p.first || 1) + field('Number of lanes', 'count', p.count) + field('Lane width (m)', 'lanew', r2(p.w / (p.count || 1)));
+    if (p.type === 'lanes') extra = field('Carrier sign (like FedEx)', 'sign', p.sign || '', 'text', 'wide') + field('Group (like E02)', 'prefix', p.prefix, 'text') + field('First lane number', 'first', p.first || 1) + field('Number of lanes', 'count', p.count) + field('Lane width (m)', 'lanew', r2(p.w / (p.count || 1)));
     if (p.type === 'station') extra = field('Station number', 'num', p.num || '', 'text');
     if (/sign|office|zone/.test(p.type)) extra = field(p.type === 'sign' ? 'Sign text' : 'Label', 'text', p.text || '', 'text', 'wide');
     if (p.type === 'zone') extra += field('Line colour', 'color', '', 'select', Object.keys(ZCOL).map(c => `<option ${p.color === c ? 'selected' : ''}>${c}</option>`).join(''));
@@ -418,7 +418,7 @@ function setField(k, raw) {
     else if (k === 'lanew' && num) p.w = r2(Math.max(.5, n) * (p.count || 1));
     else if (k === 'first' && num) p.first = Math.max(0, Math.round(n));
     else if (k === 'prefix') p.prefix = raw.trim().toUpperCase().slice(0, 6) || 'E00';
-    else if (k === 'num' || k === 'text' || k === 'color') p[k] = raw.slice(0, 200);
+    else if (k === 'num' || k === 'text' || k === 'color' || k === 'sign') p[k] = raw.slice(0, 200);
   } else if (s && s.kind === 'area') { const t = ST.map.areas[s.id] = ST.map.areas[s.id] || {}; if (num) t[k] = k === 'rot' ? ((n % 360) + 360) % 360 : n; }
   commit(before); side(); draw();
 }

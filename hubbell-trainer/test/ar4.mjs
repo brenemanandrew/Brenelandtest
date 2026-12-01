@@ -40,7 +40,7 @@ out.atBoxStep = await title();
 const bx = await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray());
 await hand([bx[0], bx[1] + .08, bx[2]], 1); await w(250); await ev(R => window.TR.selectFrom(R), R); await w(200);
 out.held = await ev(() => !!window.TR.S.held);
-await hand([-.5, 1.1, -.9], 1); await w(300); await hand([-.5, 1.1, -.9], 0); await w(500);   // let go on the table, away from the scale
+await hand([.75, 1.1, -.95], 1); await w(300); await hand([.75, 1.1, -.95], 0); await w(500);   // let go on the table, away from the scale
 out.missed = { title: await title(), held: await ev(() => !!window.TR.S.held), box: await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray().map(n => +n.toFixed(2))) };
 const bx2 = await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray());
 await hand([bx2[0], bx2[1] + .08, bx2[2]], 1); await w(250); await ev(R => window.TR.selectFrom(R), R); await w(200);

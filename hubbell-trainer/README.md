@@ -443,6 +443,13 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
 - **Practice station**: the virtual kit sits on your real table turned to face you, at the table's real height. Things that are off the table in the layout get a virtual stand, a box shelf or a short outfeed conveyor under them, plus a monitor stand.
 - **Natural handling**: "Box on the scale" and "Send it" are now carried with your hand (not a tap). Let go at the right place and the item glides onto it; let go anywhere else and it stays there, upright, resting on whatever is under it (table, shelf, another item, the floor), so you can pick it up again. Before, it jumped back to where it started.
 
+## From the floor walk videos (Andrew, 2026-12-01, Drive Walkthru2)
+- **Parcel stations** rebuilt like station 5 in the video: Ranpak on a pole at the left, laser and label printers, the monitor on an arm, keyboard and trackball on an arm, the ball-top scale plate in front of rollers, the scale display and PC tower on the number post, a shelf above with #8 boxes, flat boxes, sleeves and mailers, totes down a chute at the right, and the blue lift table in front on the aisle side with the packer between.
+- **Default station layout** (AR) is now station 5 from the video, not PK04.
+- **Lane groups** can carry a carrier sign (FedEx, Canada, Fastenal...) like the hanging signs over the staging by the dock doors.
+- **Lead Hub** desks are yellow work tables like the video.
+- **Nothing overlaps, nothing cramped**: `test/overlap.mjs` checks every walk footprint. Stations are 3.15 m apart; the Slow Moving racks, VA, raw boxes (now east of the controls-check area), the pack supply cart, order picker parking (now on the south wall by the outbound dock) and the east storage racks moved in the default map; the induction pallet moved off the ball table; building columns leave themselves out wherever something stands within about 0.55 m (rechecked after every map change). The only gaps under 0.55 m left are stations 16 and 17 backing onto the PK04 conveyor they feed.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
