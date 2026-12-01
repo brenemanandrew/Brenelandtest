@@ -20,7 +20,7 @@ namespace Brene
         class Held { public FreeControllerV3 fc; public Vector3 pos; public Quaternion rot; public FreeControllerV3.PositionState ps; public FreeControllerV3.RotationState rs; }
         JSONStorableBool callPoseOn, fixTPose; JSONStorableString callPose; JSONStorableFloat handTurn, viewAim;
         List<Held> callHeld = new List<Held>();
-        Atom callBody; Camera callCam; RenderTexture callRt; Light callLight; string callLookWas;
+        Atom callBody; Transform callEyeL, callEyeR; Camera callCam; RenderTexture callRt; Light callLight; string callLookWas;
         HashSet<string> tposeChecked = new HashSet<string>();
 
         void InitCall()
@@ -100,7 +100,7 @@ namespace Brene
             var up = Vector3.up;
             var rs = P(body, "rShoulderControl"); var ls = P(body, "lShoulderControl");
             if (Fc(body, "rShoulderControl") == null) { rs = head - up * 0.22f + r * 0.17f; ls = head - up * 0.22f - r * 0.17f; }
-            var phone = head + f * 0.36f + r * 0.05f - up * 0.08f;
+            var phone = head + f * 0.40f + r * 0.04f - up * 0.20f;
             Place(body, "rHandControl", phone, null); PhoneHand(body);
             Place(body, "rElbowControl", rs - up * 0.26f + f * 0.14f + r * 0.06f, null);
             Place(body, "lHandControl", ls - up * 0.58f + f * 0.06f - r * 0.04f, null);
@@ -146,15 +146,16 @@ namespace Brene
             // Wizra with no body picked yet (a reload forgets it unless the scene was saved) and one person in the scene: that is her
             if (body == null && who == "wizra") { var people = Atoms("Person"); if (people.Count == 1) { MakeWizra(people[0]); body = people[0]; ShowBody(); } }
             if (body == null || Fc(body, "headControl") == null) return false;
-            callBody = body;
+            callBody = body; callEyeL = null; callEyeR = null;
+            foreach (var t in body.GetComponentsInChildren<Transform>(true)) { if (t == null) continue; if (t.name == "lEye") callEyeL = t; else if (t.name == "rEye") callEyeR = t; }
             try { if (callPoseOn.val) PoseForCall(body); } catch (Exception e) { FrameError("call pose", e); }
             // eyes on the phone, not on you, while she is on the call
             try { var eyes = body.GetStorableByID("Eyes"); var look = eyes != null ? eyes.GetStringChooserJSONParam("lookMode") : null; if (look != null) { callLookWas = look.val; look.val = "None"; } } catch (Exception) { }
             var size = callFace.rectTransform.rect.size; float aspect = size.x > 1 && size.y > 1 ? size.x / size.y : 0.75f;
             callRt = new RenderTexture(512, Mathf.Clamp(Mathf.RoundToInt(512 / aspect), 256, 1024), 24); callRt.name = "Brene call";
             var go = new GameObject("Brene call camera"); callCam = go.AddComponent<Camera>();
-            var main = Vam.MonitorCam(); if (main != null) { int ui = LayerMask.NameToLayer("UI"); callCam.cullingMask = ui >= 0 ? main.cullingMask & ~(1 << ui) : main.cullingMask; callCam.backgroundColor = main.backgroundColor; }
-            callCam.targetTexture = callRt; callCam.ResetProjectionMatrix(); callCam.ResetWorldToCameraMatrix(); callCam.aspect = (float)callRt.width / callRt.height; callCam.fieldOfView = 46; callCam.nearClipPlane = 0.06f; callCam.farClipPlane = 60; callCam.depth = -20;
+            var main = Vam.MonitorCam(); if (main != null) { callCam.CopyFrom(main); int ui = LayerMask.NameToLayer("UI"); callCam.cullingMask = ui >= 0 ? main.cullingMask & ~(1 << ui) : main.cullingMask; callCam.backgroundColor = main.backgroundColor; }
+            callCam.enabled = true; callCam.targetTexture = callRt; callCam.ResetProjectionMatrix(); callCam.ResetWorldToCameraMatrix(); callCam.aspect = (float)callRt.width / callRt.height; callCam.fieldOfView = 46; callCam.nearClipPlane = 0.06f; callCam.farClipPlane = 60; callCam.depth = -20;
             callCam.clearFlags = CameraClearFlags.Skybox; callCam.stereoTargetEye = StereoTargetEyeMask.None;
             var lg = new GameObject("Brene call light"); lg.transform.SetParent(go.transform, false); lg.transform.localPosition = new Vector3(0, 0.04f, 0);
             callLight = lg.AddComponent<Light>(); callLight.type = LightType.Point; callLight.range = 1.1f; callLight.intensity = 0.9f;
@@ -180,15 +181,16 @@ namespace Brene
             if (callCam == null) return;
             if (callBody == null || callWho == "") { StopVideo(); return; }
             Vector3 head, f, r; if (!Frame(callBody, out head, out f, out r)) return;
-            var face = head + Vector3.up * (0.02f + viewAim.val);
+            var eyes = callEyeL != null && callEyeR != null ? (callEyeL.position + callEyeR.position) * 0.5f : head + Vector3.up * 0.02f;
+            var face = eyes - Vector3.up * 0.03f + Vector3.up * viewAim.val;
             // the hand nearest the spot in front of her face holds the phone
-            var spot = head + f * 0.36f; Vector3 phone = spot;
+            var spot = head + f * 0.40f - Vector3.up * 0.20f; Vector3 phone = spot;
             var rh = Fc(callBody, "rHandControl"); var lh = Fc(callBody, "lHandControl");
             float best = 0.25f;
             foreach (var h in new[] { rh, lh }) { if (h == null) continue; var p = Vam.Ctrl(h).position; float d = Vector3.Distance(p, spot); if (d < best) { best = d; phone = p; } }
             // a touch toward her from the hand, so the camera is the phone's screen and not inside her fingers
-            var pos = Vector3.Lerp(phone, face, 0.12f);
-            if (Vector3.Distance(pos, face) < 0.22f) pos = face + (pos - face).normalized * 0.22f;
+            var pos = phone + Vector3.up * 0.10f + (face - phone).normalized * 0.04f;
+            if (Vector3.Distance(pos, face) < 0.28f) pos = face + (pos - face).normalized * 0.22f;
             callCam.transform.position = pos; callCam.transform.rotation = Quaternion.LookRotation(face - pos, Vector3.up);
         }
 
