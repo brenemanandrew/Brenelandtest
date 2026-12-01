@@ -380,6 +380,488 @@
    "loop": true,
    "speed": 0,
    "prop": null
+  },
+  {
+   "name": "Breathing Idle",
+   "group": "Breneland",
+   "file": "breathing-idle.json",
+   "fps": 15,
+   "frames": 149,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Neutral Idle",
+   "group": "Breneland",
+   "file": "neutral-idle.json",
+   "fps": 15,
+   "frames": 131,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Walking",
+   "group": "Breneland",
+   "file": "walking.json",
+   "fps": 30,
+   "frames": 31,
+   "loop": true,
+   "speed": 1.551,
+   "travel": 1.718,
+   "prop": null
+  },
+  {
+   "name": "Jogging",
+   "group": "Breneland",
+   "file": "jogging.json",
+   "fps": 30,
+   "frames": 77,
+   "loop": true,
+   "speed": 1.47,
+   "travel": 1.911,
+   "prop": null
+  },
+  {
+   "name": "Jump",
+   "group": "Breneland",
+   "file": "jump.json",
+   "fps": 30,
+   "frames": 28,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Jumping",
+   "group": "Breneland",
+   "file": "jumping.json",
+   "fps": 30,
+   "frames": 57,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Running Jump",
+   "group": "Breneland",
+   "file": "running-jump.json",
+   "fps": 30,
+   "frames": 27,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Waving",
+   "group": "Breneland",
+   "file": "waving.json",
+   "fps": 15,
+   "frames": 8,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Standing Greeting",
+   "group": "Breneland",
+   "file": "standing-greeting.json",
+   "fps": 15,
+   "frames": 76,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Laughing",
+   "group": "Breneland",
+   "file": "laughing.json",
+   "fps": 15,
+   "frames": 146,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Pointing",
+   "group": "Breneland",
+   "file": "pointing.json",
+   "fps": 15,
+   "frames": 52,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Cheering",
+   "group": "Breneland",
+   "file": "cheering.json",
+   "fps": 15,
+   "frames": 44,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Standing Cheering",
+   "group": "Breneland",
+   "file": "standing-cheering.json",
+   "fps": 15,
+   "frames": 52,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Standing Clap",
+   "group": "Breneland",
+   "file": "standing-clap.json",
+   "fps": 15,
+   "frames": 67,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Standing Thumbs Up",
+   "group": "Breneland",
+   "file": "standing-thumbs-up.json",
+   "fps": 15,
+   "frames": 62,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Throw",
+   "group": "Breneland",
+   "file": "throw.json",
+   "fps": 30,
+   "frames": 66,
+   "loop": false,
+   "speed": 0,
+   "prop": "ball"
+  },
+  {
+   "name": "Throw Object",
+   "group": "Breneland",
+   "file": "throw-object.json",
+   "fps": 30,
+   "frames": 146,
+   "loop": false,
+   "speed": 0,
+   "prop": "ball"
+  },
+  {
+   "name": "Frisbee Throw",
+   "group": "Breneland",
+   "file": "frisbee-throw.json",
+   "fps": 30,
+   "frames": 99,
+   "loop": false,
+   "speed": 0,
+   "prop": "frisbee"
+  },
+  {
+   "name": "Goalkeeper Catch",
+   "group": "Breneland",
+   "file": "goalkeeper-catch.json",
+   "fps": 30,
+   "frames": 63,
+   "loop": false,
+   "speed": 0,
+   "prop": "frisbee"
+  },
+  {
+   "name": "Swinging",
+   "group": "Breneland",
+   "file": "swinging.json",
+   "fps": 15,
+   "frames": 30,
+   "loop": true,
+   "speed": 0,
+   "prop": "swing"
+  },
+  {
+   "name": "Pushing",
+   "group": "Breneland",
+   "file": "pushing.json",
+   "fps": 15,
+   "frames": 60,
+   "loop": true,
+   "speed": 0,
+   "prop": "crate"
+  },
+  {
+   "name": "Climbing Ladder",
+   "group": "Breneland",
+   "file": "climbing-ladder.json",
+   "fps": 15,
+   "frames": 11,
+   "loop": true,
+   "speed": 0,
+   "prop": "ladder"
+  },
+  {
+   "name": "Climbing Up Wall",
+   "group": "Breneland",
+   "file": "climbing-up-wall.json",
+   "fps": 15,
+   "frames": 30,
+   "loop": false,
+   "speed": 0,
+   "prop": "wall"
+  },
+  {
+   "name": "Freehang Climb",
+   "group": "Breneland",
+   "file": "freehang-climb.json",
+   "fps": 15,
+   "frames": 58,
+   "loop": false,
+   "speed": 0,
+   "prop": "wall"
+  },
+  {
+   "name": "Hanging Idle",
+   "group": "Breneland",
+   "file": "hanging-idle.json",
+   "fps": 15,
+   "frames": 70,
+   "loop": true,
+   "speed": 0,
+   "prop": "wall"
+  },
+  {
+   "name": "Jump Over",
+   "group": "Breneland",
+   "file": "jump-over.json",
+   "fps": 30,
+   "frames": 68,
+   "loop": false,
+   "speed": 0,
+   "prop": "fence"
+  },
+  {
+   "name": "Vault Over Box",
+   "group": "Breneland",
+   "file": "vault-over-box.json",
+   "fps": 30,
+   "frames": 106,
+   "loop": false,
+   "speed": 0,
+   "prop": "fence"
+  },
+  {
+   "name": "Swimming",
+   "group": "Breneland",
+   "file": "swimming.json",
+   "fps": 15,
+   "frames": 68,
+   "loop": true,
+   "speed": 0,
+   "travel": 0.464,
+   "prop": "water"
+  },
+  {
+   "name": "Treading Water",
+   "group": "Breneland",
+   "file": "treading-water.json",
+   "fps": 15,
+   "frames": 45,
+   "loop": true,
+   "speed": 0,
+   "prop": "water"
+  },
+  {
+   "name": "Swimming To Edge",
+   "group": "Breneland",
+   "file": "swimming-to-edge.json",
+   "fps": 15,
+   "frames": 75,
+   "loop": false,
+   "speed": 0,
+   "prop": "water"
+  },
+  {
+   "name": "Hip Hop Dancing",
+   "group": "Breneland",
+   "file": "hip-hop-dancing.json",
+   "fps": 30,
+   "frames": 190,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Salsa Dancing",
+   "group": "Breneland",
+   "file": "salsa-dancing.json",
+   "fps": 30,
+   "frames": 78,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Laying Idle",
+   "group": "Breneland",
+   "file": "laying-idle.json",
+   "fps": 15,
+   "frames": 32,
+   "loop": true,
+   "speed": 0,
+   "prop": "towel"
+  },
+  {
+   "name": "Lying Down",
+   "group": "Breneland",
+   "file": "lying-down.json",
+   "fps": 15,
+   "frames": 86,
+   "loop": false,
+   "speed": 0,
+   "prop": "towel"
   }
+ ],
+ "actions": [
+  {
+   "action": "idle",
+   "clips": [
+    "Breathing Idle",
+    "Neutral Idle"
+   ]
+  },
+  {
+   "action": "walk",
+   "clips": [
+    "Walking"
+   ]
+  },
+  {
+   "action": "run",
+   "clips": [
+    "Jogging"
+   ]
+  },
+  {
+   "action": "jump",
+   "clips": [
+    "Jump",
+    "Jumping",
+    "Running Jump"
+   ]
+  },
+  {
+   "action": "wave",
+   "clips": [
+    "Waving",
+    "Standing Greeting"
+   ]
+  },
+  {
+   "action": "cheer",
+   "clips": [
+    "Cheering",
+    "Standing Cheering",
+    "Standing Clap",
+    "Standing Thumbs Up"
+   ]
+  },
+  {
+   "action": "laugh",
+   "clips": [
+    "Laughing"
+   ]
+  },
+  {
+   "action": "point",
+   "clips": [
+    "Pointing"
+   ]
+  },
+  {
+   "action": "fish",
+   "clips": [
+    "Fishing Cast",
+    "Fishing Idle"
+   ]
+  },
+  {
+   "action": "throw",
+   "clips": [
+    "Throw",
+    "Throw Object"
+   ]
+  },
+  {
+   "action": "frisbee",
+   "clips": [
+    "Frisbee Throw",
+    "Goalkeeper Catch"
+   ]
+  },
+  {
+   "action": "swing",
+   "clips": [
+    "Swinging"
+   ]
+  },
+  {
+   "action": "push",
+   "clips": [
+    "Pushing"
+   ]
+  },
+  {
+   "action": "climb",
+   "clips": [
+    "Climbing Ladder",
+    "Climbing Up Wall",
+    "Freehang Climb",
+    "Hanging Idle"
+   ]
+  },
+  {
+   "action": "vault",
+   "clips": [
+    "Jump Over",
+    "Vault Over Box"
+   ]
+  },
+  {
+   "action": "swim",
+   "clips": [
+    "Swimming",
+    "Treading Water",
+    "Swimming To Edge"
+   ]
+  },
+  {
+   "action": "dance",
+   "clips": [
+    "Hip Hop Dancing",
+    "Salsa Dancing",
+    "Dancing",
+    "Swing Dancing",
+    "Twist Dance",
+    "Chicken Dance"
+   ]
+  },
+  {
+   "action": "lie",
+   "clips": [
+    "Laying Idle",
+    "Lying Down"
+   ]
+  }
+ ],
+ "missing": [
+  "fishing reel-in",
+  "bowling",
+  "ballet",
+  "waltz",
+  "high five"
  ]
 }

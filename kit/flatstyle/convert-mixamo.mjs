@@ -1,5 +1,5 @@
 // Converts Mixamo FBX clips (Y Bot skeleton, motion only) into small JSON clips for flatstyle.js.
-// Run: node kit/flatstyle/convert-mixamo.mjs <three package dir> <folder of .fbx> [out dir]
+// Run: node kit/flatstyle/convert-mixamo.mjs <three package dir> <folder of .fbx>[:<another folder>...] [out dir]
 // The FBX files are Andrew's downloads and stay out of the repo; only the JSON in anims/ is committed.
 //
 // Per frame (integers, x1000): hips offset / hip height (3), hips rotation (4), chest in hips (4), head in chest (4),
@@ -21,19 +21,37 @@ const GROUPS = {
   Dance: ['Dancing', 'Swing Dancing', 'Twist Dance', 'Chicken Dance'],
   Fishing: ['Fishing Cast', 'Fishing Idle'],
   Poses: ['Female Standing Pose', 'Male Standing Pose', 'Female Dance Pose', 'Female Action Pose'],
+  // batch 2: the things Breneland players do (the game's ANIM_CODES)
+  Breneland: ['Breathing Idle', 'Neutral Idle', 'Walking', 'Jogging', 'Jump', 'Jumping', 'Running Jump', 'Waving', 'Standing Greeting', 'Laughing', 'Pointing',
+    'Cheering', 'Standing Cheering', 'Standing Clap', 'Standing Thumbs Up', 'Throw', 'Throw Object', 'Frisbee Throw', 'Goalkeeper Catch', 'Swinging', 'Pushing',
+    'Climbing Ladder', 'Climbing Up Wall', 'Freehang Climb', 'Hanging Idle', 'Jump Over', 'Vault Over Box', 'Swimming', 'Treading Water', 'Swimming To Edge',
+    'Hip Hop Dancing', 'Salsa Dancing', 'Laying Idle', 'Lying Down'],
 };
-const FAST = new Set(['Female Walk', 'Strut Walking', 'Running', 'Left Turn', 'Right Turn', 'Dancing', 'Swing Dancing', 'Twist Dance', 'Chicken Dance']);
+// the game's actions, in the order the Breneland group shows them (a clip can serve more than one; earlier groups' clips are reused)
+const ACTIONS = [['idle', ['Breathing Idle', 'Neutral Idle']], ['walk', ['Walking']], ['run', ['Jogging']], ['jump', ['Jump', 'Jumping', 'Running Jump']],
+  ['wave', ['Waving', 'Standing Greeting']], ['cheer', ['Cheering', 'Standing Cheering', 'Standing Clap', 'Standing Thumbs Up']], ['laugh', ['Laughing']], ['point', ['Pointing']],
+  ['fish', ['Fishing Cast', 'Fishing Idle']], ['throw', ['Throw', 'Throw Object']], ['frisbee', ['Frisbee Throw', 'Goalkeeper Catch']], ['swing', ['Swinging']], ['push', ['Pushing']],
+  ['climb', ['Climbing Ladder', 'Climbing Up Wall', 'Freehang Climb', 'Hanging Idle']], ['vault', ['Jump Over', 'Vault Over Box']], ['swim', ['Swimming', 'Treading Water', 'Swimming To Edge']],
+  ['dance', ['Hip Hop Dancing', 'Salsa Dancing', 'Dancing', 'Swing Dancing', 'Twist Dance', 'Chicken Dance']], ['lie', ['Laying Idle', 'Lying Down']]];
+const MISSING = ['fishing reel-in', 'bowling', 'ballet', 'waltz', 'high five'];
+const FAST = new Set(['Female Walk', 'Strut Walking', 'Running', 'Left Turn', 'Right Turn', 'Dancing', 'Swing Dancing', 'Twist Dance', 'Chicken Dance',
+  'Walking', 'Jogging', 'Jump', 'Jumping', 'Running Jump', 'Jump Over', 'Vault Over Box', 'Throw', 'Throw Object', 'Frisbee Throw', 'Goalkeeper Catch', 'Hip Hop Dancing', 'Salsa Dancing']);
 const LOOP = new Set([...GROUPS.Idle, 'Female Walk', 'Strut Walking', 'Running', 'Carrying', 'Talking', 'Telling A Secret', 'Sitting Idle', 'Sitting Talking', 'Sitting Laughing', 'Sitting Drinking',
-  ...GROUPS.Dance, 'Fishing Idle', 'Talking On A Cell Phone', 'Texting While Standing', 'Drinking', ...GROUPS.Poses]);
-const PROP = { 'Drinking': 'glass', 'Sitting Drinking': 'glass', 'Talking On A Cell Phone': 'phone', 'Texting While Standing': 'phone', 'Fishing Cast': 'rod', 'Fishing Idle': 'rod', 'Carrying': 'box' };
+  ...GROUPS.Dance, 'Fishing Idle', 'Talking On A Cell Phone', 'Texting While Standing', 'Drinking', ...GROUPS.Poses,
+  'Breathing Idle', 'Neutral Idle', 'Walking', 'Jogging', 'Jumping', 'Laughing', 'Cheering', 'Standing Clap', 'Swinging', 'Pushing', 'Climbing Ladder', 'Hanging Idle',
+  'Swimming', 'Treading Water', 'Hip Hop Dancing', 'Salsa Dancing', 'Laying Idle']);
+const PROP = { 'Drinking': 'glass', 'Sitting Drinking': 'glass', 'Talking On A Cell Phone': 'phone', 'Texting While Standing': 'phone', 'Fishing Cast': 'rod', 'Fishing Idle': 'rod', 'Carrying': 'box',
+  'Frisbee Throw': 'frisbee', 'Goalkeeper Catch': 'frisbee', 'Throw': 'ball', 'Throw Object': 'ball', 'Jump Over': 'fence', 'Vault Over Box': 'fence', 'Climbing Ladder': 'ladder',
+  'Climbing Up Wall': 'wall', 'Freehang Climb': 'wall', 'Hanging Idle': 'wall', 'Swimming': 'water', 'Treading Water': 'water', 'Swimming To Edge': 'water', 'Swinging': 'swing',
+  'Laying Idle': 'towel', 'Lying Down': 'towel', 'Pushing': 'crate' };
 // file names: the artifact uploader refuses names with words like secret or key in them, so some clips get a plain name
 const FILE = { 'Telling A Secret': 'whisper-clip' };
 const slug = (n) => FILE[n] || n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 const index = [];
 for (const [group, names] of Object.entries(GROUPS)) for (const name of names) {
-  const file = path.join(SRC, name + '.fbx');
-  if (!fs.existsSync(file)) { console.log('missing', name); continue; }
+  const file = SRC.split(':').map((d) => path.join(d, name + '.fbx')).find((f) => fs.existsSync(f));
+  if (!file) { console.log('missing', name); continue; }
   const buf = fs.readFileSync(file);
   const obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
   const clip = obj.animations[0];
@@ -90,13 +108,32 @@ for (const [group, names] of Object.entries(GROUPS)) for (const name of names) {
     if (row.length !== LAYOUT) throw new Error('layout ' + row.length);
     data.push(...row);
   }
+  // batch 2 clips come with root motion and some start away from the origin or turned round (the ladder clip starts a hip
+  // height to the side, facing back): start every one at the origin facing forward; loops that travel (walk, jog, swim) are
+  // made to stay in place and their travel speed is kept, so the viewer moves the person instead
+  let travel = 0;
+  if (GROUPS.Breneland.includes(name)) {
+    const x0 = data[0] / 1000, z0 = data[2] / 1000, q0 = new THREE.Quaternion();
+    q0.set(data[3] / 1000, data[4] / 1000, data[5] / 1000, data[6] / 1000).normalize();
+    const f0 = new THREE.Vector3(0, 0, 1).applyQuaternion(q0); const yaw0 = Math.atan2(f0.x, f0.z);
+    const unturn = Math.abs(yaw0) > 2 ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw0) : new THREE.Quaternion();
+    const zN = data[(N - 1) * LAYOUT + 2] / 1000, inPlace = ['Walking', 'Jogging', 'Swimming'].includes(name);
+    if (inPlace) travel = +(((zN - z0) / Math.max(1e-6, (N - 1) / fps))).toFixed(3);
+    const v = new THREE.Vector3(), Q = new THREE.Quaternion();
+    for (let i = 0; i < N; i++) {
+      const o = i * LAYOUT;
+      v.set(data[o] / 1000 - x0, data[o + 1] / 1000, data[o + 2] / 1000 - z0 - (inPlace ? (zN - z0) * i / Math.max(1, N - 1) : 0)).applyQuaternion(unturn);
+      Q.set(data[o + 3] / 1000, data[o + 4] / 1000, data[o + 5] / 1000, data[o + 6] / 1000).premultiply(unturn).normalize();
+      data[o] = q(v.x); data[o + 1] = q(v.y); data[o + 2] = q(v.z); data[o + 3] = q(Q.x); data[o + 4] = q(Q.y); data[o + 5] = q(Q.z); data[o + 6] = q(Q.w);
+    }
+  }
   footSpeed.sort((a, b) => a - b);
-  const speed = /Walk|Running/.test(name) ? +footSpeed[Math.floor(footSpeed.length * 0.5)].toFixed(3) : 0;
-  const out = { name, group, fps, frames: N, loop: LOOP.has(name), speed, sitY: +hipsMinY.toFixed(3), prop: PROP[name] || null,
+  const speed = /Walk|Running|Jogging/.test(name) && name !== 'Running Jump' ? +footSpeed[Math.floor(footSpeed.length * 0.5)].toFixed(3) : 0;
+  const out = { name, group, fps, frames: N, loop: LOOP.has(name), ...(name === 'Swinging' ? { pingpong: true } : {}), speed, ...(travel ? { travel } : {}), sitY: +hipsMinY.toFixed(3), prop: PROP[name] || null,
     hand: handY.Left > handY.Right ? 'left' : 'right', layout: LAYOUT, data };
   const fn = slug(name) + '.json';
   fs.writeFileSync(path.join(OUT, fn), JSON.stringify(out));
-  index.push({ name, group, file: fn, fps, frames: N, loop: out.loop, speed, prop: out.prop });
+  index.push({ name, group, file: fn, fps, frames: N, loop: out.loop, speed, ...(travel ? { travel } : {}), prop: out.prop });
   console.log(name.padEnd(26), group.padEnd(8), (N / fps).toFixed(1) + 's', fps + 'fps', (fs.statSync(path.join(OUT, fn)).size / 1024).toFixed(0) + ' KB', speed ? 'speed ' + speed : '');
 }
-fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ layout: LAYOUT, clips: index }, null, 1));
+fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ layout: LAYOUT, clips: index, actions: ACTIONS.map(([action, clips]) => ({ action, clips: clips.filter((c) => index.some((e) => e.name === c)) })), missing: MISSING }, null, 1));

@@ -18,6 +18,11 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
   outfit (3 starter outfits, then swatches per piece), and name, birthday (month and day) and a 4-digit PIN entered twice.
   Start drops the new person into the Breneland street, walking. Nothing is stored or sent; the PIN and birthday are only
   checked and then dropped.
+- **Breneland day**: a showcase on three people in the street, no tapping needed: walk in, wave, a frisbee thrown and caught,
+  a vault over a box, a ladder climb and a hang, swimming and treading water, fishing, dancing, lying down; then again.
+- **Animate > Breneland**: the game's actions (Breneland-Next's ANIM_CODES: idle, walk, run, jump, wave, cheer, laugh, point,
+  fish, throw, frisbee, swing, push, climb, vault, swim, dance, lie), each with its clips; a chip plays it in game proportions
+  with outlines on. Actions with no clip yet are listed (fishing reel-in, bowling, ballet, waltz, high five).
 - **Turntable** spins the view.
 - **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
 - **Dress up**: per slot a row of options and colour swatches; changes are live.
@@ -35,6 +40,7 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 ![neck and chin strap](shot-neck.png)
 ![clips](shot-anim.png)
 ![create](shot-create.png)
+![actions](shot-actions.png)
 ![phone](shot-phone.png)
 ![close-ups](shot-closeups.png)
 
@@ -135,6 +141,20 @@ scales by the person's hip height.
   hip joint, which swings back when sitting) and outside the trouser seat, belt and skirt. `__flat.layerPoke(k)` in the viewer
   is a ray probe for anything under the jacket showing through it; the test runs it at rest and in walks, sitting, crouching
   and dances, and checks that it does find pokes when the fitting is switched off.
+
+## Batch 2 clips and set pieces (round 10)
+34 more Mixamo clips (Drive folder Mixamo, batch 2) are converted into `anims/` (72 clips, about 2.3 MB in all). Batch 2 clips
+come with root motion; the converter starts each at the origin facing forward (the ladder clip starts turned round and a hip
+height to the side), makes the walk, jog and swim loops stay in place (their travel speed is kept as `travel`), and plays
+Swinging back and forth (`pingpong`).
+
+Set pieces are built with the clip in the person's own frame and placed from the clip's data, so they fit any build and both
+proportions: a frisbee or ball that leaves the hand at the fastest point of the throw and flies off (or flies in and lands in
+the hands for the catch), a fence or vaulting box where the hips are highest, a ladder in front of the hands with rungs spaced
+to the clip's climb, a wall whose top is where the hands grip, water at chest height (neck height when treading) with
+ripples and the body showing through it tinted, a tire swing whose branch is at the centre of the hips' arc, a crate in front
+of the hands, a towel under a lying body, and the rod for fishing. Hands close on rungs, ledges, the rope, the rod and anything
+held before it is thrown. Lying clips keep the body on the floor; swims float (never through the pool floor).
 
 ## Body and slots (the modular part)
 A person is a **body** plus **parts in slots**.

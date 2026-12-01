@@ -246,7 +246,7 @@ try {
   // Mixamo clips: the index loads, every clip plays on every person, no skin through cloth mid-clip
   {
     const ix = await page.evaluate(async () => { const j = await window.__flat.clipIndex(); return j ? j.clips.map(c => ({ name: c.name, dur: c.frames / c.fps })) : null; });
-    ok(ix && ix.length === 38, `clip index loads (${ix ? ix.length : 0} clips)`);
+    ok(ix && ix.length === 72, `clip index loads (${ix ? ix.length : 0} clips: 38 from batch 1, 34 from batch 2)`);
     const bad = await page.evaluate(async (ix) => {
       const F = window.__flat, out = []; F.pause(true);
       for (const c of ix) for (const k of F.people()) {
@@ -262,7 +262,7 @@ try {
       for (const k of F.people()) F.playClip(k, null, { fade: 0 });
       F.pause(false); F.freeze(null); return out;
     }, ix);
-    ok(bad.length === 0, `every clip plays on every person (38 x 7), feet above the floor` + (bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''));
+    ok(bad.length === 0, `every clip plays on every person (72 x 7), feet above the floor` + (bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''));
     const pk = await page.evaluate(async (ix) => {
       const F = window.__flat, out = []; F.pause(true);
       for (const c of ix) for (const k of ['theo', 'mia', 'rosa']) {
@@ -322,11 +322,63 @@ try {
     ok(fb.r === false && fb.clip === null, 'a clip that fails to load leaves the natural idle playing');
     await page.evaluate(() => { window.__flat.setView('all', true); });
     await page.click('#animBtn'); await page.waitForTimeout(400);
-    ok(await page.$$eval('#arows .grp', g => g.map(x => x.querySelector('span').textContent).join()) === 'Idle,Moves,Talk,Hands,Sit,Dance,Fishing,Poses', 'Animate panel lists the clip groups');
+    ok(await page.$$eval('#arows .grp', g => g.map(x => x.querySelector('span').textContent).join()) === 'Idle,Moves,Talk,Hands,Sit,Dance,Fishing,Poses,Breneland (the game\'s actions)', 'Animate panel lists the clip groups');
     await page.click('#arows button[data-clip="Happy Idle"]'); await page.waitForTimeout(300);
     ok(await page.evaluate(() => window.__flat.clipOf(window.__flat.selected) === 'Happy Idle'), 'a clip chip plays the clip on the selected person');
     await page.click('#natural'); await page.waitForTimeout(700);
     await page.click('#aclose');
+    // the Breneland group: the game's actions, each with clips; a chip plays it in game proportions with outlines on
+    {
+      await page.evaluate(() => { window.__flat.setProportions('built'); window.__flat.outlines(false); window.__flat.setView('theo', true); });
+      await page.click('#animBtn'); await page.waitForTimeout(400);
+      const acts = await page.$$eval('#arows .act', a => a.map(x => x.dataset.action));
+      ok(['idle', 'walk', 'run', 'jump', 'wave', 'cheer', 'laugh', 'point', 'fish', 'throw', 'frisbee', 'swing', 'push', 'climb', 'vault', 'swim', 'dance', 'lie'].every(a => acts.includes(a)), `Breneland group lists the game's actions (${acts.join(', ')})`);
+      ok(/bowling/.test(await page.$eval('#arows .miss', e => e.textContent)), 'missing actions are listed (' + await page.$eval('#arows .miss', e => e.textContent) + ')');
+      await page.click('#arows .act[data-action="climb"] button[data-clip="Climbing Ladder"]'); await page.waitForTimeout(500);
+      ok(await page.evaluate(() => window.__flat.clipOf('theo') === 'Climbing Ladder' && window.__flat.townProportions === 'game' && window.__flat.outlinesOn && window.__flat.headScale('theo') > 1.8), 'a Breneland chip plays the clip, switching to game proportions with outlines on');
+      await page.click('#natural'); await page.waitForTimeout(500); await page.click('#aclose');
+    }
+    // props and set pieces: each action has what makes it read; hands close on what they hold; things thrown leave the hand
+    {
+      const pr = await page.evaluate(async () => {
+        const F = window.__flat, out = {}, ix = (await F.clipIndex()).clips; F.pause(true);
+        const at = async (k, name, f) => { const c = ix.find(x => x.name === name); F.setView(k, true); F.freeze(0); await F.playClip(k, name, { fade: 0, t: 0 }); F.freeze(c.frames / c.fps * f); F.tick(); F.tick(); return F.propInfo(k); };
+        for (const [name, k, f] of [['Frisbee Throw', 'kofi', 0.2], ['Frisbee Throw', 'kofi', 0.85], ['Goalkeeper Catch', 'mia', 0.1], ['Goalkeeper Catch', 'mia', 0.9], ['Throw', 'ama', 0.9], ['Jump Over', 'theo', 0.5], ['Vault Over Box', 'rosa', 0.5],
+          ['Climbing Ladder', 'theo', 0.5], ['Climbing Up Wall', 'walt', 0.2], ['Freehang Climb', 'grace', 0.3], ['Hanging Idle', 'kofi', 0.5], ['Swimming', 'ama', 0.5], ['Treading Water', 'walt', 0.5], ['Swimming To Edge', 'mia', 0.5],
+          ['Swinging', 'mia', 0.5], ['Pushing', 'walt', 0.5], ['Laying Idle', 'walt', 0.5], ['Lying Down', 'rosa', 0.95], ['Fishing Cast', 'theo', 0.5]]) out[name + '@' + f] = await at(k, name, f);
+        for (const k of F.people()) F.playClip(k, null, { fade: 0 });
+        F.pause(false); F.freeze(null); return out;
+      });
+      const has = (key, n) => pr[key].names.includes('prop-' + n);
+      ok(has('Frisbee Throw@0.2', 'frisbee') && pr['Frisbee Throw@0.2'].fly.held && pr['Frisbee Throw@0.2'].fly.dist < 0.15 && !pr['Frisbee Throw@0.85'].fly.held && pr['Frisbee Throw@0.85'].fly.dist > 1.5,
+        `frisbee: in the hand before the throw (${pr['Frisbee Throw@0.2'].fly.dist.toFixed(2)} m), flying after it (${pr['Frisbee Throw@0.85'].fly.dist.toFixed(1)} m away)`);
+      ok(!pr['Goalkeeper Catch@0.1'].fly.held && pr['Goalkeeper Catch@0.9'].fly.held && pr['Goalkeeper Catch@0.9'].fly.dist < 0.15, 'catch: the frisbee flies in and ends in the hands');
+      ok(!pr['Throw@0.9'].fly.held && pr['Throw@0.9'].fly.dist > 1, 'throw: the ball leaves the hand');
+      ok(has('Jump Over@0.5', 'fence') && has('Vault Over Box@0.5', 'fence'), 'a fence for Jump Over and a box for Vault Over Box');
+      ok(has('Climbing Ladder@0.5', 'ladder') && ['Climbing Up Wall@0.2', 'Freehang Climb@0.3', 'Hanging Idle@0.5'].every(k => has(k, 'wall')), 'a ladder and a wall for the climbs');
+      const curls = ['Climbing Ladder@0.5', 'Hanging Idle@0.5', 'Freehang Climb@0.3', 'Swinging@0.5'].map(k => Math.min(...pr[k].curl));
+      ok(curls.every(c => c > 0.9), `hands close on rungs, ledges and the rope (finger bend ${curls.map(c => c.toFixed(2)).join(', ')} rad)`);
+      ok(Math.max(...pr['Fishing Cast@0.5'].curl) > 0.9, 'a hand closes on the fishing rod');
+      const sw = ['Swimming@0.5', 'Treading Water@0.5', 'Swimming To Edge@0.5'].map(k => pr[k].water);
+      ok(sw.every(w => w && w.level < w.head && w.level > 0.2), 'water for the swims: a surface between the body and the top of the head (' + sw.map(w => `${w.level.toFixed(2)} m, head ${w.head.toFixed(2)}`).join('; ') + ')');
+      ok(has('Swinging@0.5', 'swing') && has('Pushing@0.5', 'crate') && has('Laying Idle@0.5', 'towel') && has('Lying Down@0.95', 'towel'), 'a tire swing, a crate to push and a towel to lie on');
+      ok(Math.abs(pr['Laying Idle@0.5'].sole) < 0.03, `lying: on the floor (lowest point ${pr['Laying Idle@0.5'].sole.toFixed(3)} m)`);
+    }
+    // Breneland day: the showcase runs the whole sequence on three people without tapping
+    {
+      const steps = await page.evaluate(() => window.__flat.day.steps());
+      ok(steps.length >= 9 && ['Walking', 'Waving', 'Frisbee Throw', 'Vault Over Box', 'Climbing Ladder', 'Swimming', 'Fishing Cast', 'Hip Hop Dancing', 'Lying Down'].every(c => steps.some(s => Object.values(s.acts).includes(c))), `Breneland day covers walk, wave, frisbee, vault, ladder, swim, fish, dance and lie down (${steps.length} steps)`);
+      await page.click('#dayBtn'); await page.waitForTimeout(400);
+      const seen = await page.evaluate(async (steps) => {
+        const F = window.__flat, out = []; let T = 300; F.freeze(T); F.day.start();
+        for (const s of steps) { F.freeze(T + s.dur * 0.5); await new Promise(r => setTimeout(r, 400)); out.push({ step: F.day.step, vis: F.visible().sort().join(), clips: Object.keys(s.acts).map(k => F.clipOf(k)).join() }); T += s.dur; }
+        return out;
+      }, steps);
+      ok(seen.every((v, i) => v.step === i && v.clips === Object.values(steps[i].acts).join() && v.vis === Object.keys(steps[0].acts).sort().join()), 'every step plays in turn with only the three performers out (' + seen.map(v => v.step).join(',') + ')');
+      await page.click('#dayBtn'); await page.waitForTimeout(300);
+      ok(await page.evaluate(() => !window.__flat.day.on && window.__flat.scene === 'breneland'), 'the button stops the showcase');
+      await page.evaluate(() => { window.__flat.freeze(null); window.__flat.setView('all', true); });
+    }
   }
 
   // Breneland: the street corner, seven people at game scale, proportions toggle

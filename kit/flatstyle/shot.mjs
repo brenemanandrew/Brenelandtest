@@ -68,7 +68,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await sp.addStyleTag({ content: '#bar,#title,#hint{display:none!important}' });
     const tiles = [];
     for (const it of items) {
-      await sp.evaluate((it) => { const F = window.__flat; F.setView(it.k, true); for (const p of it.pre || []) F[p[0]](...p.slice(1)); F.noBlink(it.k); F.freeze(5.5); const L = it.look.slice(); if (it.side != null) L[1] = F.facing(it.k) + it.side; F.look(it.k, ...L); }, it);
+      await sp.evaluate(async (it) => {
+        const F = window.__flat; F.setView(it.k, true); for (const p of it.pre || []) F[p[0]](...p.slice(1)); F.noBlink(it.k);
+        if (it.clip) { F.freeze(0); await F.playClip(it.k, it.clip, { fade: 0, t: 0 }); F.freeze(it.t); F.tick(); F.tick(); } else F.freeze(5.5);
+        const L = it.look.slice(); if (it.side != null) L[1] = F.facing(it.k) + it.side; F.look(it.k, ...L);
+      }, it);
       await sp.waitForTimeout(250); tiles.push((await sp.screenshot({ type: 'png' })).toString('base64'));
     }
     await sp.close();
@@ -115,6 +119,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const n = tiles.length, cols = 6, tw = 260, th = 563, c = await browser.newPage({ viewport: { width: cols * tw, height: Math.ceil(n / cols) * (th + 22) }, deviceScaleFactor: 1 });
     await c.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${tw}px);background:#fff;font:600 13px system-ui">${tiles.map((b, i) => `<div><div style="height:22px;padding-left:6px">${labels[i]}</div><img src="data:image/png;base64,${b}" style="width:${tw}px;height:${th}px;display:block"></div>`).join('')}</body>`);
     await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, 'shot-create.png') }); await c.close(); console.log('saved shot-create.png');
+  }
+  // the game's actions, one panel each, at phone-friendly zoom, in game proportions with outlines
+  if (!process.env.NO_ACTIONS) {
+    const ix = JSON.parse(fs.readFileSync(path.join(HERE, 'anims', 'index.json'), 'utf8')), dur = (n) => { const c = ix.clips.find(c => c.name === n); return c.frames / c.fps; };
+    const A = [['idle', 'grace', 'Breathing Idle', 0.4, 0.4, 3], ['walk', 'theo', 'Walking', 0.3, 1.1, 3.2], ['run', 'ama', 'Jogging', 0.3, 1.2, 3.4], ['jump', 'kofi', 'Running Jump', 0.45, 1.3, 3.6],
+      ['wave', 'mia', 'Waving', 0.5, 0.3, 3], ['cheer', 'rosa', 'Standing Cheering', 0.4, 0.4, 3.2], ['laugh', 'walt', 'Laughing', 0.3, 0.5, 3], ['point', 'grace', 'Pointing', 0.5, 0.7, 3.2],
+      ['fish', 'theo', 'Fishing Cast', 0.55, 1.1, 4.2], ['throw', 'ama', 'Throw', 0.5, 1.2, 4], ['frisbee', 'kofi', 'Frisbee Throw', 0.5, 1.3, 4.2], ['swing', 'mia', 'Swinging', 0.7, 1.45, 5.5],
+      ['push', 'walt', 'Pushing', 0.5, 1.0, 3.6], ['climb', 'theo', 'Climbing Ladder', 0.5, 2.4, 3.6], ['climb (hang)', 'rosa', 'Freehang Climb', 0.3, 2.6, 4], ['vault', 'kofi', 'Vault Over Box', 0.45, 1.45, 4.2],
+      ['swim', 'ama', 'Swimming', 0.4, 0.9, 3.6], ['swim (tread)', 'walt', 'Treading Water', 0.4, 0.4, 3.4], ['dance', 'grace', 'Hip Hop Dancing', 0.4, 0.5, 3.2], ['lie', 'walt', 'Laying Idle', 0.5, 0.9, 3.6]];
+    await sheet('shot-actions.png', A.map(([act, k, clip, f, side, d]) => ({ k, clip, t: dur(clip) * f, side, look: ['waist', 0, 0.28, d * 1.45], label: `${act}: ${clip} (${k})` })), 5, 300, 400);
   }
   // Breneland: the street corner in both proportions, side by side
   const towns = [];

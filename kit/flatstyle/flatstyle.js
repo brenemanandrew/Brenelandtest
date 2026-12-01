@@ -279,7 +279,7 @@ export function makePerson(THREE, spec = {}) {
     buildFaceSlot();
     for (const k of ['glasses', 'earrings']) buildSlot(k);
     buildClothing();
-    if (layCur) { build('clipProp', buildClipProp, layCur.clip.prop ? { type: layCur.clip.prop, hand: layCur.clip.hand, mode: /Texting/.test(layCur.clip.name) ? 'text' : null } : null); build('chair', buildChair, layCur.clip.group === 'Sit' ? layCur.clip : null); }
+    if (layCur) { build('clipProp', buildClipProp, layCur.clip.prop ? { type: layCur.clip.prop, hand: layCur.clip.hand, mode: /Texting/.test(layCur.clip.name) ? 'text' : null, clip: layCur.clip } : null); build('chair', buildChair, layCur.clip.group === 'Sit' ? layCur.clip : null); }
     buildSlot('held');
     refreshPoses();
     update(lastT);
@@ -329,7 +329,7 @@ export function makePerson(THREE, spec = {}) {
       if (layCur && clip && layCur.clip === clip) return person;
       layPrev = layCur; layCur = clip ? { clip, t0: t - (opts.offset || 0), rate: opts.rate || 1 } : null;
       fadeT0 = t; fadeDur = fade; layActive = true;
-      build('clipProp', buildClipProp, clip && clip.prop ? { type: clip.prop, hand: clip.hand, mode: /Texting/.test(clip.name) ? 'text' : null } : null);
+      build('clipProp', buildClipProp, clip && clip.prop ? { type: clip.prop, hand: clip.hand, mode: /Texting/.test(clip.name) ? 'text' : null, clip } : null);
       build('chair', buildChair, clip && clip.group === 'Sit' ? clip : null);
       update(t); return person;
     },
@@ -483,9 +483,13 @@ export function makePerson(THREE, spec = {}) {
       const from = layPrev ? samplePose(layPrev, t, Pa) : Pproc, to = layCur ? samplePose(layCur, t, Pb) : Pproc;
       blendPose(from, to, k, Pout);
       ctx.clipW = Pout.curlW;
-      applyPose(ctx, Pout, !!(layCur && layCur.clip.group === 'Sit'));
+      const cp = layCur && layCur.clip.prop;
+      ctx.clipT = layCur ? (t - layCur.t0) * layCur.rate : 0;
+      // seated, swimming and swinging clips keep their own height (no floor clamp)
+      applyPose(ctx, Pout, cp === 'towel' ? 'ground' : cp === 'water' ? 'lift' : !!(layCur && (layCur.clip.group === 'Sit' || cp === 'swing')));
       ctx.phonePose = null;
       if (layCur) phoneHold(ctx, layCur.clip, layPrev ? k : 1);
+      if (layCur) propGrip(ctx, layCur.clip, layPrev ? k : 1);
       if (k >= 1) { layPrev = null; if (!layCur) { layActive = false; resetFingers(ctx); } }
     }
     for (const a of Object.values(ctx.arms)) for (const tb of a.tubes) tb.update(a.path);
@@ -1006,7 +1010,8 @@ export function makePose(THREE) {
 export function sampleClip(clip, time, P) {
   const n = clip.frames, L = clip.layout || CLIP_LAYOUT, d = clip.data;
   let f = time * clip.fps;
-  if (clip.loop) f = ((f % n) + n) % n; else f = clamp(f, 0, n - 1);
+  if (clip.pingpong) { const m = 2 * (n - 1); f = ((f % m) + m) % m; if (f > n - 1) f = m - f; }   // back and forth (a swing)
+  else if (clip.loop) f = ((f % n) + n) % n; else f = clamp(f, 0, n - 1);
   const i0 = Math.floor(f), i1 = clip.loop ? (i0 + 1) % n : Math.min(n - 1, i0 + 1), a = f - i0;
   const o0 = i0 * L, o1 = i1 * L;
   const lv = (out, k) => out.set(d[o0 + k] + (d[o1 + k] - d[o0 + k]) * a, d[o0 + k + 1] + (d[o1 + k + 1] - d[o0 + k + 1]) * a, d[o0 + k + 2] + (d[o1 + k + 2] - d[o0 + k + 2]) * a);
@@ -1094,7 +1099,9 @@ function applyPose(ctx, P, seated) {
   // and they stand on it: a clip whose knees bend more than its hips drop would leave them floating (Y Bot's legs are a
   // little longer for its hip height); jumps keep up to 12 cm of air
   const sole = body.position.y + minSole;
-  if (!seated && (sole < 0 || sole < 0.12)) body.position.y -= sole;
+  if (seated === 'ground') body.position.y -= sole;   // lying: always on the floor
+  else if (seated === 'lift') { if (sole < 0.03) body.position.y -= sole - 0.03; }   // swimming: never through the pool floor, otherwise float
+  else if (!seated && (sole < 0 || sole < 0.12)) body.position.y -= sole;
   ctx.lastSole = sole;
 }
 
@@ -1200,6 +1207,9 @@ function buildClipProp(ctx, spec) {
     const g = new THREE.Group(); g.position.set(0, -0.075 * k, 0.02 * k); g.quaternion.setFromUnitVectors(V(THREE, 0, 1, 0), V(THREE, s, 0.2, 0.35).normalize()); ctx.add(a.hand, g);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, 1.7, 8), toonMat(THREE, '#6b4a2e')); rod.position.y = 0.75; g.add(rod);
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.22, 10), toonMat(THREE, '#2b2d33')); grip.position.y = -0.02; g.add(grip);
+  } else if (SET_PROPS[spec.type]) {
+    const n0 = ctx.cur.objs.length; SET_PROPS[spec.type](ctx, spec);
+    for (const [, o] of ctx.cur.objs.slice(n0)) o.name = o.name || 'prop-' + spec.type;   // for tests and debugging
   } else if (spec.type === 'box') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.3), toonMat(THREE, '#c8a06a')); ctx.add(ctx.upper, box);
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.03, 0.31), toonMat(THREE, '#e8d4a8')); box.add(tape);
@@ -1211,6 +1221,163 @@ function buildClipProp(ctx, spec) {
       const w = Math.max(0.2, p1.distanceTo(p2) - 0.05); box.scale.set(w / 0.36, 1, 1);
     };
   }
+}
+
+// ---------- Breneland set pieces: props and scenery that make each game action read ----------
+// Built with the clip (so they get outlines and go when the clip stops) in the person's own frame (floor at y = 0,
+// facing +z); placed from the clip's own data: where the hips go, where the hands are.
+const clipHip = (ctx, clip, i) => { const L = clip.layout || CLIP_LAYOUT, d = clip.data, H = 0.86 * ctx.legK; return [d[i * L] * H, d[i * L + 1] * H, d[i * L + 2] * H]; };
+// the frame where one hand moves fastest (a release), from the arm directions in the chest frame
+function handPeak(ctx, clip, side, mode = 'speed') {
+  const L = clip.layout || CLIP_LAYOUT, d = clip.data, o = side === 'left' ? 15 : 31, a = ctx.arms[side];
+  const pos = (i) => { const b = i * L + o; return [d[b] + d[b + 3] * a.Lu + d[b + 6] * a.Lf, d[b + 1] + d[b + 4] * a.Lu + d[b + 7] * a.Lf, d[b + 2] + d[b + 5] * a.Lu + d[b + 8] * a.Lf]; };
+  let best = 0, bi = 0;
+  for (let i = 1; i < clip.frames; i++) {
+    const p = pos(i), q = pos(i - 1), v = mode === 'reach' ? Math.hypot(p[0], p[1] - 0.3, p[2] + 0.2) : Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    if (v > best) { best = v; bi = i; }
+  }
+  return bi / clip.fps;
+}
+const _sp = {};
+function worldIn(ctx, obj, out) { obj.getWorldPosition(out); return ctx.body.parent.worldToLocal(out); }
+const SET_PROPS = {
+  // a frisbee in the hand that leaves it at the throw and flies off; for the catch it flies in and lands in the hands
+  frisbee(ctx, spec) { flyer(ctx, spec, 'disc'); },
+  ball(ctx, spec) { flyer(ctx, spec, 'ball'); },
+  // a low fence (Jump Over) or a vaulting box, across the path where the hips are highest
+  fence(ctx, spec) {
+    const { THREE } = ctx, clip = spec.clip, root = ctx.body.parent, H = 0.86 * ctx.legK;
+    let top = -9, zi = 0; for (let i = 0; i < clip.frames; i++) { const y = clipHip(ctx, clip, i)[1]; if (y > top) { top = y; zi = i; } }
+    const z = clipHip(ctx, clip, zi)[2] + 0.1, vault = /Vault/.test(clip.name), h = clamp(H * (vault ? 1.05 : 1.0) + top * 0.25, 0.45, 1.05);
+    const g = new THREE.Group(); g.position.set(0, 0, z); ctx.add(root, g);
+    if (vault) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, h, 0.6), toonMat(THREE, '#c98d4a')); b.position.y = h / 2; g.add(b);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.05, 0.64), toonMat(THREE, '#e0a960')); lid.position.y = h; g.add(lid);
+    } else {
+      const wood = toonMat(THREE, '#f4f1e8');
+      for (const x of [-0.9, -0.3, 0.3, 0.9]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, h, 0.07), wood); p.position.set(x, h / 2, 0); g.add(p); }
+      for (const y of [h * 0.35, h * 0.85]) { const r = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.07, 0.04), wood); r.position.set(0, y, 0.04); g.add(r); }
+    }
+  },
+  // a ladder in front of the hands; its rungs are spaced to the clip's own climb so the hands land on them
+  ladder(ctx, spec) {
+    const { THREE } = ctx, clip = spec.clip, root = ctx.body.parent, H = 0.86 * ctx.legK;
+    let lo = 9, hi = -9; for (let i = 0; i < clip.frames; i++) { const y = clipHip(ctx, clip, i)[1]; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    const step = Math.max(0.12, (hi - lo) / 2), g = new THREE.Group(); ctx.add(root, g);
+    const wood = toonMat(THREE, '#a8743f');
+    for (const x of [-0.23, 0.23]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.6, 0.06), wood); r.position.set(x, 1.8, 0); g.add(r); }
+    const rungs = []; for (let y = step; y < 3.5; y += step) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 8), wood); r.rotation.z = Math.PI / 2; r.position.set(0, y, 0); g.add(r); rungs.push(r); }
+    g.userData.placed = false; const hp = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => {
+      if (g.userData.placed) return; g.userData.placed = true;
+      // the rails stand just in front of the hands; the rungs line up with the hands' height
+      const a = worldIn(ctx, ctx.arms.left.hand, V(THREE, 0, 0, 0)), b = worldIn(ctx, ctx.arms.right.hand, hp);
+      g.position.z = Math.max(a.z, b.z) + 0.02; const hy = Math.max(a.y, b.y) - 0.02; g.position.y = ((hy % step) + step) % step - step;
+    };
+  },
+  // a wall whose top edge is where the hands grip at the start (hang, freehang and climb up)
+  wall(ctx, spec) {
+    const { THREE } = ctx, root = ctx.body.parent, g = new THREE.Group(); ctx.add(root, g);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 0.6), toonMat(THREE, '#c9c1b2')); m.position.set(0, 0.5, 0.3); g.add(m);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.06, 0.66), toonMat(THREE, '#b2a998')); cap.position.set(0, 1.0, 0.3); g.add(cap);
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.01), toonMat(THREE, '#b2a998')); b.position.set(-0.9 + (i % 3) * 0.8 + (i > 2 ? 0.4 : 0), 0.3 + Math.floor(i / 3) * 0.35, 0.002 - 0.0); g.add(b); }
+    g.userData.placed = false; const hp = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => {
+      if (g.userData.placed) return; g.userData.placed = true;
+      const a = worldIn(ctx, ctx.arms.left.hand, V(THREE, 0, 0, 0)), b = worldIn(ctx, ctx.arms.right.hand, hp), top = Math.max(0.6, Math.max(a.y, b.y) - 0.03);
+      g.scale.y = top; g.position.z = Math.max(a.z, b.z) - 0.06;
+    };
+  },
+  // water: a flat blue surface at chest height (neck height when treading) with a few ripples; the body below shows through it tinted
+  water(ctx, spec) {
+    const { THREE } = ctx, root = ctx.body.parent, g = new THREE.Group(); ctx.add(root, g);
+    const surf = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshBasicMaterial({ color: '#5fb7e6', transparent: true, opacity: 0.72, depthWrite: false }));
+    surf.rotation.x = -Math.PI / 2; surf.renderOrder = 2; g.add(surf);
+    const deep = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshBasicMaterial({ color: '#2f7fb8' })); deep.rotation.x = -Math.PI / 2; deep.position.y = 0.004; ctx.add(root, deep);
+    const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.6, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = 0.006; r.renderOrder = 3; g.add(r); rings.push(r); }
+    const tread = /Treading/.test(spec.clip.name), hp = V(THREE, 0, 0, 0);
+    let level = null;
+    ctx.cur.update = (t) => {
+      const h = worldIn(ctx, ctx.head, hp), u = worldIn(ctx, ctx.upper, V(THREE, 0, 0, 0));
+      if (level == null) level = tread ? h.y - 0.1 * ctx.head.scale.y : Math.max(u.y, h.y - 0.22 * ctx.head.scale.y);
+      g.position.y = level; deep.position.y = 0.004;
+      rings.forEach((r, i) => { const k = ((t * 0.6 + i / 3) % 1); r.scale.setScalar(0.25 + k * 0.6); r.material.opacity = 0.6 * (1 - k); r.position.x = h.x; r.position.z = h.z; });
+    };
+  },
+  // a tire on a rope from a branch: the branch sits at the centre of the arc the hips swing through, the rope runs from it
+  // through the hands (they hold it) to the tire under the hips
+  swing(ctx, spec) {
+    const { THREE } = ctx, root = ctx.body.parent, clip = spec.clip, g = new THREE.Group(); ctx.add(root, g);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 12, 28), toonMat(THREE, '#2d2b2c')); g.add(tire);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 6), toonMat(THREE, '#c9a76b')); ctx.add(root, rope);
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3, 8), toonMat(THREE, '#7a5a3a')); branch.rotation.z = Math.PI / 2; ctx.add(root, branch);
+    // centre of the circle through the first, middle and last hip positions (in y and z)
+    const H = 0.86 * ctx.legK, P = [0, (clip.frames - 1) >> 1, clip.frames - 1].map((i) => { const h = clipHip(ctx, clip, i); return [h[2], h[1] + H]; });
+    const [[ax, ay], [bx, by], [cx, cy]] = P, dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    let pz = 0, py = 4;
+    if (Math.abs(dd) > 1e-6) { pz = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / dd; py = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / dd; }
+    const pivot = V(THREE, 0, Math.max(py, 2.4), pz); branch.position.copy(pivot); branch.position.y += 0.1;
+    const hp = V(THREE, 0, 0, 0), up = V(THREE, 0, 1, 0), d = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => {
+      const h = worldIn(ctx, ctx.hips, hp); h.y += H * 0.92 - 0.1;
+      tire.position.copy(h); d.copy(pivot).sub(h).normalize(); tire.quaternion.setFromUnitVectors(V(THREE, 0, 0, 1), d); tire.rotateX(Math.PI / 2);
+      const len = pivot.distanceTo(h); rope.position.copy(pivot).add(h).multiplyScalar(0.5); rope.scale.set(1, len, 1); rope.quaternion.setFromUnitVectors(up, d);
+    };
+  },
+  // a towel on the floor where the body lies
+  towel(ctx, spec) {
+    const { THREE } = ctx, root = ctx.body.parent, clip = spec.clip, last = clipHip(ctx, clip, clip.frames - 1);
+    const g = new THREE.Group(); g.position.set(last[0], 0.008, last[2]); ctx.add(root, g);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.012, 1.9), toonMat(THREE, '#e86f6a')); g.add(t);
+    for (const z of [-0.7, 0.7]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.014, 0.12), toonMat(THREE, '#fbf4e6')); s.position.z = z; g.add(s); }
+    g.userData.placed = false; const hp = V(THREE, 0, 0, 0), hd = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => {
+      if (!/Laying/.test(clip.name) || g.userData.placed) return; g.userData.placed = true;
+      // lying already: line the towel up from the hips to the head
+      worldIn(ctx, ctx.hips, hp); worldIn(ctx, ctx.head, hd); g.position.set((hp.x + hd.x) / 2, 0.008, (hp.z + hd.z) / 2); g.rotation.y = Math.atan2(hd.x - hp.x, hd.z - hp.z);
+    };
+  },
+  // a crate in front of the hands
+  crate(ctx, spec) {
+    const { THREE } = ctx, root = ctx.body.parent, g = new THREE.Group(); ctx.add(root, g);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.6), toonMat(THREE, '#c8a06a')); c.position.y = 0.225; g.add(c);
+    for (const y of [0.07, 0.38]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.62), toonMat(THREE, '#a9824f')); sl.position.y = y; g.add(sl); }
+    const a = V(THREE, 0, 0, 0), b = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => { worldIn(ctx, ctx.arms.left.hand, a); worldIn(ctx, ctx.arms.right.hand, b); g.position.set((a.x + b.x) / 2, 0, Math.max(a.z, b.z) + 0.3); };
+  },
+};
+// something thrown (a frisbee or a ball): in the hand until the release, then it flies off forward; for a catch it flies in
+function flyer(ctx, spec, kind) {
+  const { THREE } = ctx, clip = spec.clip, root = ctx.body.parent, catching = /Catch/.test(clip.name);
+  const side = catching ? 'right' : (clip.hand === 'left' ? 'left' : 'right');
+  const g = new THREE.Group(); ctx.add(root, g);
+  const obj = kind === 'disc' ? new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.025, 28), toonMat(THREE, '#ff7a3d')) : new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), toonMat(THREE, '#f2d34a'));
+  g.add(obj);
+  if (kind === 'disc') { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 28), toonMat(THREE, '#e05a22')); rim.rotation.x = Math.PI / 2; g.add(rim); }
+  const tr = catching ? handPeak(ctx, clip, side, 'reach') : handPeak(ctx, clip, side), hand = V(THREE, 0, 0, 0), from = V(THREE, 0, 0, 0), fwd = V(THREE, 0, 0, 0);
+  ctx.flyer = { tr, side, held: true };
+  ctx.cur.update = () => {
+    const ct = ((ctx.clipT % clip.dur) + clip.dur) % clip.dur, a = ctx.arms[side];
+    worldIn(ctx, a.hand, hand); hand.y -= 0.05 * ctx.handK;
+    if (catching) {
+      if (ct < tr) { const k = tr - ct; g.position.copy(hand).add(fwd.set(0.4 * k, 0.6 * k - 1.2 * k * k, 7 * k)); ctx.flyer.held = false; }
+      else { g.position.copy(hand); ctx.flyer.held = true; }
+      g.visible = ct > tr - 0.9;
+    } else if (ct < tr) { g.position.copy(hand); from.copy(hand); ctx.flyer.held = true; g.visible = true; }
+    else {
+      const k = ct - tr; ctx.flyer.held = false;
+      g.position.copy(from).add(fwd.set(0.6 * k, (kind === 'disc' ? 1.2 : 3) * k - (kind === 'disc' ? 0.6 : 4.9) * k * k, 7.5 * k));
+      g.visible = k < 1.6;
+    }
+    obj.rotation.y = ct * 25; if (kind === 'disc') g.rotation.x = 0.15;
+  };
+}
+// hands close on what they hold: rungs, ledges, the rope, the rod, a frisbee or ball until it leaves the hand
+function propGrip(ctx, clip, w) {
+  const p = clip.prop, THREE = ctx.THREE;
+  if (p === 'ladder' || p === 'wall' || p === 'swing') { for (const a of Object.values(ctx.arms)) setGrip(THREE, a, GRIPS.hold, w); }
+  else if (p === 'rod') setGrip(THREE, ctx.arms[clip.hand] || ctx.arms.right, GRIPS.hold, w);
+  else if ((p === 'frisbee' || p === 'ball') && ctx.flyer && ctx.flyer.held) setGrip(THREE, ctx.arms[ctx.flyer.side], GRIPS.hold, w);
 }
 
 // phones: the texting clip holds the phone in front of the chest in both hands, screen toward the face, head tipped
