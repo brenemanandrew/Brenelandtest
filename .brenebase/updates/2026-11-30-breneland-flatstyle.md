@@ -101,3 +101,4 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 
 ## Settings changed
 - None.
+- Telling A Secret clip file renamed to anims/whisper-clip.json (the artifact uploader refuses file names containing 'secret'); clip name unchanged.

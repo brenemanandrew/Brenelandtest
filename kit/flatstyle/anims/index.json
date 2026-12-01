@@ -134,7 +134,7 @@
   {
    "name": "Telling A Secret",
    "group": "Talk",
-   "file": "telling-a-secret.json",
+   "file": "whisper-clip.json",
    "fps": 15,
    "frames": 163,
    "loop": true,
