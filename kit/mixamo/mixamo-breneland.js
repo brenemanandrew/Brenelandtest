@@ -31,7 +31,9 @@
   if (!token) { console.log('%cNot signed in. Sign in to Mixamo first, then paste this again.', 'color:red;font-size:16px'); return; }
   const H = { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'X-Api-Key': 'mixamo2', 'X-Requested-With': 'XMLHttpRequest' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'breneland - ' + name + '.fbx'; document.body.appendChild(a); a.click(); a.remove(); };
+  // Mixamo's page does not let a script fetch the finished file (its security policy), so Chrome downloads it straight from
+  // the link, like Mixamo's own Download button. The file keeps Mixamo's own name (the clip name).
+  const save = (url) => { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
   const found = async (name) => {
     const r = await (await fetch('https://www.mixamo.com/api/v1/products?page=1&limit=24&order=&type=Motion%2CMotionPack&query=' + encodeURIComponent(name), { headers: H })).json();
     const list = (r.results || []).filter(x => x.type === 'Motion');
@@ -50,7 +52,7 @@
       if (!ex.ok) throw new Error('export ' + ex.status);
       let url = ''; for (let t = 0; t < 90 && !url; t++) { await sleep(2000); const m = await (await fetch(`https://www.mixamo.com/api/v1/characters/${CHARACTER}/monitor`, { headers: H })).json(); if (m.status === 'completed') url = m.job_result; else if (m.status === 'failed') throw new Error('Mixamo could not export it'); }
       if (!url) throw new Error('timed out');
-      save(await (await fetch(url)).blob(), hit.name); saved++; got.push(hit.name === want ? want : want + ' -> ' + hit.name);
+      save(url); saved++; await sleep(1500); got.push(hit.name === want ? want : want + ' -> ' + hit.name);
       console.log(`${i + 1}/${CLIPS.length}  ${want}${hit.name !== want ? ' (as "' + hit.name + '")' : ''}  ok`);
     } catch (e) { failed.push(want); console.log(`${i + 1}/${CLIPS.length}  ${want}  FAILED: ${e.message}`); }
     await sleep(900);
