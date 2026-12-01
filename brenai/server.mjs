@@ -398,7 +398,10 @@ function dropRepeats(text) {
 function cleanLocal(t) {
   t = String(t).replace(/^\s*\(ready\)\s*/i, '').replace(/^\s*wizra\s*:\s*/i, '');
   const cut = t.search(new RegExp('\\n\\s*' + USER_NAME + '\\s*:', 'i'));
-  t = (cut > 0 ? t.slice(0, cut) : t).replace(/\n\s*\[[^\]]*$/, '').trim();
+  t = (cut > 0 ? t.slice(0, cut) : t);
+  /* the model running on into a made-up thread ("User 0: [deleted] User 1: ..."): cut there */
+  const run = t.search(/\s(User|Assistant|Human|Player)\s*\d*\s*:|\[deleted\]|\[removed\]/i); if (run > 20) t = t.slice(0, run);
+  t = t.replace(/\n\s*\[[^\]]*$/, '').trim();
   // cut off by the length cap: drop the unfinished action, then the unfinished sentence
   if ((t.match(/\*/g) || []).length % 2) { const c = t.slice(0, t.lastIndexOf('*')).trim(); t = c.length > 20 ? c : t + '*'; }
   if (t && !/[.!?*"')\u2026~]$/.test(t)) { const m = t.match(/^[\s\S]*[.!?*"')\u2026]/); if (m && m[0].length > 20) t = m[0]; }
