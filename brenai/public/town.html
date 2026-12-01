@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Little Shepersville</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9cc3d8}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script></head>
+<body>
+<script type="module">
+// Little Shepersville from a helicopter: a small toy-model town in a mountain valley in autumn, seen from above at three quarters.
+// Used as the Off Season title screen (rendered once into public/art/town.webp by tools/town-render.cjs), and viewable here.
+//   ?still : no slow drift (for the render)
+import * as THREE from 'three';
+const still = /still/.test(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; document.body.append(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#c4d8e4', 200, 620);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: {}, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 c = mix(vec3(0.95,0.82,0.68), vec3(0.45,0.66,0.85), smoothstep(-0.05, 0.45, h)); gl_FragColor = vec4(c,1.); }' })); scene.add(sky);
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 1500);
+scene.add(new THREE.HemisphereLight('#dfeeff', '#6b5a3a', 1.1)); const sun = new THREE.DirectionalLight('#ffe2b8', 2.4); sun.position.set(-90, 120, 60); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun);
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, flatShading: true, ...o });
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+/* ---- the ground: a valley floor with hills rising to the north and west, a lake to the east ---- */
+const LAKE = { x: 62, z: 8, r: 30 };
+const height = (x, z) => { let h = 0; h += Math.max(0, -z - 40) * 0.35; h += Math.max(0, -x - 70) * 0.3; h += Math.max(0, z - 70) * 0.25; h += Math.sin(x * 0.07) * Math.cos(z * 0.06) * 2.2 + Math.sin(x * 0.19 + z * 0.13) * 0.7;
+  const dl = Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.3); if (dl < LAKE.r + 8) h -= (LAKE.r + 8 - dl) * 0.12; const dTown = Math.hypot(x / 1.4, z); if (dTown < 45) h *= dTown / 45; return h; };
+{ const g = new THREE.PlaneGeometry(420, 420, 180, 180); g.rotateX(-Math.PI / 2); const pos = g.attributes.position, col = []; const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = height(x, z); pos.setY(i, y); const t = Math.min(1, Math.max(0, (y - 6) / 30)); c.set('#7a8f45').lerp(new THREE.Color('#5c6b3c'), t * 0.6); if (y > 34) c.set('#8a8478'); if (Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.3) < LAKE.r + 3) c.set('#cdb98a'); c.offsetHSL(0, 0, (rnd() - 0.5) * 0.04); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); m.receiveShadow = true; scene.add(m); }
+/* the lake and the creek that feeds it */
+{ const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 64), new THREE.MeshStandardMaterial({ color: '#4f8fb8', roughness: 0.25, metalness: 0.1 })); lake.rotation.x = -Math.PI / 2; lake.scale.y = 1 / 1.3; lake.position.set(LAKE.x, -1.2, LAKE.z); lake.receiveShadow = true; scene.add(lake);
+  const pts = [[-110, -60], [-70, -38], [-40, -26], [-10, -22], [18, -22], [40, -18], [50, -6], [54, 2]].map(([x, z]) => new THREE.Vector3(x, height(x, z) + 0.15, z)), curve = new THREE.CatmullRomCurve3(pts);
+  const creek = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#5a9cc4', roughness: 0.3 })); creek.scale.y = 0.15; creek.position.y = 0.2; scene.add(creek);
+  for (const [x, z] of [[-10, -22], [18, -22]]) mesh(new THREE.BoxGeometry(3.2, 0.4, 5), M('#8a6a44'), x, height(x, z) + 0.6, z);   /* little bridges */
+  mesh(new THREE.BoxGeometry(12, 0.5, 2.2), M('#8a6a44'), LAKE.x - 26, 0.3, LAKE.z + 4).rotation.y = 0.2; }   /* the dock */
+/* ---- roads: Main Street east to west, the cabin road up the north hill, the trail to the west ---- */
+const road = (pts, w, col = '#8a8079') => { const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = 120, P = curve.getSpacedPoints(n), verts = [], idx = [];
+  for (let i = 0; i <= n; i++) { const p = P[i], t = curve.getTangentAt(Math.min(0.999, i / n)), s = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(w / 2); for (const k of [-1, 1]) { const x = p.x + s.x * k, z = p.z + s.z * k; verts.push(x, height(x, z) + 0.12, z); } if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, M(col, { side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); };
+road([[-75, 2], [-40, 1], [0, 0], [30, 2], [48, 8]], 7);
+road([[-8, 0], [-12, -14], [-4, -30], [-18, -48], [-10, -64]], 3.4, '#9a8a6e');
+road([[-75, 2], [-95, -6], [-115, -26], [-135, -40]], 2.6, '#a8946e');
+/* ---- buildings ---- */
+const LABELS = [];
+function house(x, z, w, d, h, wall, roof, rot = 0, o = {}) { const g = new THREE.Group(); g.position.set(x, height(x, z), z); g.rotation.y = rot; scene.add(g);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(wall)); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+  const r = new THREE.Shape(); r.moveTo(-w / 2 - 0.5, 0); r.lineTo(0, (o.pitch || 0.55) * w); r.lineTo(w / 2 + 0.5, 0); r.lineTo(-w / 2 - 0.5, 0);
+  const rg = new THREE.ExtrudeGeometry(r, { depth: d + 1, bevelEnabled: false }); rg.translate(0, 0, -(d + 1) / 2); const rm = new THREE.Mesh(rg, M(roof)); rm.position.y = h; rm.castShadow = true; g.add(rm);
+  const win = M(o.lit ? '#ffd98a' : '#3a4a5a', o.lit ? { emissive: '#ffb84a', emissiveIntensity: 0.6 } : {}); for (let i = 0; i < Math.max(1, Math.floor(w / 3)); i++) { const wm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.1), win); wm.position.set(-w / 2 + 1.6 + i * 3, h * 0.55, d / 2 + 0.05); g.add(wm); }
+  if (o.chimney) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.5, 1.2), M('#7a6a60')); c.position.set(w / 4, h + 1.8, 0); c.castShadow = true; g.add(c); }
+  if (o.sign) { const s = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 1.1, 0.3), M(o.sign)); s.position.set(0, h - 0.6, d / 2 + 0.25); g.add(s); }
+  if (o.label) LABELS.push([o.label, g, h + (o.pitch || 0.55) * w + 2]); return g; }
+/* Main Street, north side (facing south, toward the camera) and south side */
+house(-34, -9, 9, 7, 6, '#d9cbb0', '#5a4a6a', 0, { label: 'The library', sign: '#3a5a7a', lit: true, chimney: true, pitch: 0.4 });   /* Wizra's flat is the lit window above */
+house(-20, -8, 7, 6, 4.5, '#c8412f', '#3a2a22', 0, { label: 'Peak Pizza', sign: '#f1dcc0', lit: true });
+house(-9, -8.5, 7, 6, 5, '#f3d9e4', '#7a2f52', 0, { label: 'Casa Belinda', sign: '#b5578a' });
+house(3, -8, 6, 6, 4.5, '#e8d9b0', '#4a5a3a', 0, { sign: '#7a5a2a' });   /* general store */
+house(14, -9, 6, 6, 5, '#b8c8d8', '#3a3a4a', 0);
+house(-26, 9, 6, 6, 4.5, '#e6d0b0', '#6a3a2a', Math.PI);
+house(-13, 9.5, 7, 6, 4, '#a8c0a0', '#3a4a3a', Math.PI);
+house(1, 9, 6, 6, 4.5, '#e0b8a0', '#5a3a3a', Math.PI);
+{ const ch = house(16, 10, 5, 8, 6, '#efe9df', '#4a4a5a', Math.PI); const sp = new THREE.Mesh(new THREE.ConeGeometry(1.6, 7, 4), M('#4a4a5a')); sp.position.set(0, 12.5, 2); sp.castShadow = true; ch.add(sp); }   /* the chapel */
+house(34, -6, 14, 9, 6, '#8a5a3a', '#3a2a22', -0.15, { label: 'The lodge', chimney: true, lit: true, pitch: 0.45 });
+house(-6, -64, 6, 5, 4, '#7a5636', '#3a2a22', 0.4, { label: 'Your cabin', chimney: true, lit: true });
+for (const [x, z, c] of [[-50, -4, '#d8c0a0'], [-46, 10, '#c0a890'], [26, 20, '#d0b8a8'], [-38, 22, '#b8c8b0'], [8, 24, '#e0c8b8']]) house(x, z, 5, 5, 3.5, c, '#5a4a3a', rnd() * 0.5);
+/* chimney smoke */
+for (const [x, z, y] of [[-6 + 1.5, -64, 12], [34 + 3, -6, 16], [-34 + 2, -9, 12]]) for (let i = 0; i < 6; i++) { const s = mesh(new THREE.SphereGeometry(0.8 + i * 0.35, 8, 6), new THREE.MeshStandardMaterial({ color: '#e8e8ee', transparent: true, opacity: 0.5 - i * 0.07, depthWrite: false }), x + i * 0.9, height(x, z) + y + i * 1.6, z - i * 0.4); s.castShadow = false; }
+/* ---- trees: pines on the slopes, autumn trees in town and by the creek ---- */
+const pineG = new THREE.ConeGeometry(1.6, 5, 7), pineM = M('#2f5a3e'), trunkM = M('#5a3f2a');
+const leafG = new THREE.IcosahedronGeometry(2, 0), leafMs = ['#d9822b', '#e0a93a', '#c45a2a', '#b8b03a', '#d96a3a'].map(c => M(c));
+const pines = [], leaves = [];
+for (let i = 0; i < 2600; i++) { const x = (rnd() - 0.5) * 400, z = (rnd() - 0.5) * 400, y = height(x, z); const dRoad = Math.min(Math.abs(z - 0.5 * Math.sin(x * 0.02)), 99), dl = Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.3);
+  if (dl < LAKE.r + 4) continue; if (Math.abs(x) < 60 && Math.abs(z) < 30) continue; if (Math.hypot(x + 6, z + 64) < 10) continue; if (y > 70) continue;
+  if (y > 8 || rnd() < 0.55) pines.push([x, y, z, 0.8 + rnd() * 1.2]); else leaves.push([x, y, z, 0.7 + rnd() * 0.8, Math.floor(rnd() * 5)]); }
+for (let i = 0; i < 70; i++) { const x = (rnd() - 0.5) * 110, z = (rnd() - 0.5) * 56; if (Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.3) < LAKE.r + 4 || Math.abs(z) < 5 || (Math.abs(z) > 4 && Math.abs(z) < 14 && Math.abs(x) < 52)) continue; leaves.push([x, height(x, z), z, 0.6 + rnd() * 0.6, Math.floor(rnd() * 5)]); }
+{ const im = new THREE.InstancedMesh(pineG, pineM, pines.length), tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.4, 1.4, 5), trunkM, pines.length), o = new THREE.Object3D();
+  pines.forEach(([x, y, z, s], i) => { o.position.set(x, y + 3.2 * s, z); o.scale.setScalar(s); o.rotation.y = rnd() * 6; o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.position.y = y + 0.7 * s; o.updateMatrix(); tm.setMatrixAt(i, o.matrix); });
+  im.castShadow = im.receiveShadow = tm.castShadow = true; scene.add(im, tm); }
+for (let k = 0; k < 5; k++) { const L = leaves.filter(l => l[4] === k), im = new THREE.InstancedMesh(leafG, leafMs[k], L.length), tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 5), trunkM, L.length), o = new THREE.Object3D();
+  L.forEach(([x, y, z, s], i) => { o.position.set(x, y + 3 * s, z); o.scale.setScalar(s); o.rotation.set(rnd(), rnd() * 6, rnd()); o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.rotation.set(0, 0, 0); o.position.y = y + 1.1 * s; o.updateMatrix(); tm.setMatrixAt(i, o.matrix); });
+  im.castShadow = im.receiveShadow = tm.castShadow = true; scene.add(im, tm); }
+/* ---- the mountains round the valley, with snow on top ---- */
+for (let i = 0; i < 26; i++) { const a = -Math.PI * 0.05 - i / 25 * Math.PI * 1.3, r = 250 + rnd() * 60, x = Math.cos(a) * r - 20, z = Math.sin(a) * r * 0.9 - 30, h = 90 + rnd() * 80, w = 55 + rnd() * 35;
+  const m = mesh(new THREE.ConeGeometry(w, h, 7 + Math.floor(rnd() * 3)), M(i % 2 ? '#6e7480' : '#7c8290'), x, h / 2 - 6, z); m.rotation.y = rnd() * 6;
+  const cap = mesh(new THREE.ConeGeometry(w * 0.34, h * 0.34, m.geometry.parameters.radialSegments), M('#f4f6fa'), x, h - 6 - h * 0.17 + 0.3, z); cap.rotation.y = m.rotation.y; }
+/* ---- the camera: a helicopter at three quarters, south-east of town, looking north-west across Main Street to the cabin hill and the peaks ---- */
+const target = new THREE.Vector3(30, 26, -60);   /* (aimed right of town and up, so the town sits left of centre with the peaks and sky above: the menu goes on the right) */ let t = 0;
+function frame() { const a = still ? 0 : Math.sin(t * 0.05) * 0.08; camera.position.set(-6 + Math.sin(0.55 + a) * 175, 88, -6 + Math.cos(0.55 + a) * 175); camera.lookAt(target); }
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+renderer.setAnimationLoop(() => { t += 1 / 60; frame(); renderer.render(scene, camera); });
+window.TOWN = { ready: true, labels: () => LABELS.map(([n, g, y]) => { const v = new THREE.Vector3(0, y, 0).applyMatrix4(g.matrixWorld).project(camera); return [n, (v.x + 1) / 2, (1 - v.y) / 2]; }) };
+</script></body></html>

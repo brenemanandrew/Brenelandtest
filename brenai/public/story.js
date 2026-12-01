@@ -52,6 +52,16 @@
   #lsCast .chip3d { font:600 14px "Fredoka",sans-serif; padding:8px 14px; border-radius:999px; background:rgba(0,0,0,.55); min-height:40px; }
   #lsPlace { position:fixed; z-index:92; display:none; font:400 24px "Bangers","Fredoka",sans-serif; letter-spacing:.04em; text-shadow:0 2px 8px rgba(0,0,0,.7); pointer-events:none; } body.story3d #lsPlace { display:block; }
   .lsMenu { width:min(460px,94vw); text-align:center; } .lsMenu h2 { margin:0; font:400 44px/1 "Bangers","Fredoka",sans-serif; letter-spacing:.05em; color:#ffd166; } .lsMenu .sub { opacity:.75; }
+  #lsTitle { position:fixed; inset:0; z-index:94; display:none; background:#1b2a24 url('/art/town.webp') center / cover no-repeat; color:#fff; font-family:"Fredoka",system-ui,sans-serif; }
+  #lsTitle.on { display:block; } #lsTitle::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(10,14,20,0) 40%, rgba(10,14,20,.78) 72%); pointer-events:none; }
+  #lsTitle .tLogo { position:absolute; left:clamp(18px,5vw,64px); top:clamp(16px,6vh,60px); z-index:1; text-shadow:0 4px 18px rgba(0,0,0,.55); }
+  #lsTitle h1 { margin:0; font:400 clamp(54px,9vw,120px)/0.9 "Bangers","Fredoka",sans-serif; letter-spacing:.04em; color:#fff6e0; -webkit-text-stroke:2px #3a2416; } #lsTitle .tLogo p { margin:6px 0 0 6px; font-size:clamp(16px,2vw,22px); color:#ffe1b0; font-weight:600; }
+  #lsTitle .tMenu { position:absolute; right:clamp(16px,5vw,64px); top:50%; transform:translateY(-50%); z-index:1; width:min(380px,88vw); display:flex; flex-direction:column; gap:10px; }
+  @media (max-width:640px) { #lsTitle .tMenu { top:auto; bottom:18px; transform:none; left:50%; right:auto; margin-left:min(-190px,-44vw); } #lsTitle::after { background:linear-gradient(180deg, rgba(10,14,20,0) 35%, rgba(10,14,20,.8) 70%); } }
+  #lsTitle .tBtn { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; border:0; border-radius:16px; padding:12px 18px; min-height:52px; cursor:pointer; font:600 20px "Fredoka",sans-serif; color:#fff; background:rgba(255,255,255,.12); backdrop-filter:blur(6px); }
+  #lsTitle .tBtn small { font-size:13px; font-weight:500; opacity:.8; } #lsTitle .tBtn:hover, #lsTitle .tBtn:focus-visible { background:rgba(255,255,255,.24); outline:none; } #lsTitle .tBtn.hot { background:#ff7ab8; color:#21102a; }
+  #lsTitle .tBrain { font-size:14px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 4px; opacity:.95; } #lsTitle .dot { width:10px; height:10px; border-radius:50%; background:#e45a5a; display:inline-block; } #lsTitle .dot.on { background:#5ae47a; }
+  #lsTitle .tStart { color:#ffd166; font-weight:600; }
   .lsBadge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:999px; background:#ff7ab8; color:#21102a; font-size:13px; text-align:center; }`;
   let S = null, asked = '', in3d = false, cur3d = null, herShown = null, keep = null, castEl = null, placeEl = null, wrap, top, scene, thread, input, bar, sel = '', busy = false, card = null, audio = null, voiceOn = true;
   const portrait = who => '/story/portraits/' + who + '.webp';
@@ -70,7 +80,7 @@
     const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0);
     top.append($('b', { textContent: 'Off Season' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: S.season }),
       $('span', { className: 'chip', textContent: `📖 Ch. ${S.book.chapter} · ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()}` }), $('span', { className: 'sp' }),
-      $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '☰', title: 'Menu', onclick: menu }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
+      $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '☰', title: 'Menu', onclick: () => menu() }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
     scene.style.background = `linear-gradient(180deg, ${P[2]} 0%, ${P[1]} 75%)`; scene.textContent = ''; scene.append($('div', { className: 'where', textContent: P[3] + ' ' + P[0] }));
     const here = Object.entries(S.cast).filter(([w, c]) => c.here && w !== 'margo').map(([w]) => w); if (sel && !here.includes(sel) && sel !== 'margo' && !textable(sel)) sel = '';
     if (!sel && here.length) sel = here[0];
@@ -86,14 +96,14 @@
     bar.append($('span', { className: 'sp' })); B('💬 Texts', textsCard, unread ? { title: unread + ' unread' } : {}); if (unread) bar.lastChild.append($('span', { className: 'lsBadge', textContent: unread }));
     B('🤳 Margo', selfiesCard); B('📞 Call Margo', () => { sel = 'margo'; sysLine('You call Margo.'); input.focus(); });
     input.placeholder = sel ? (S.cast[sel] && S.cast[sel].here ? `Say something to ${NAME[sel]}, or *do something*` : `Text ${NAME[sel]}`) : 'Nobody to talk to here. Text someone from 💬 Texts.';
-    if (card) return; if (S.opening && !S.opening.ready && asked !== S.opening.season + S.day) return openingCard(S.opening.season);   /* a new season opens with its page of the book first */
+    if (card || titleOn) return; if (S.opening && !S.opening.ready && asked !== S.opening.season + S.day) return openingCard(S.opening.season);   /* a new season opens with its page of the book first */
     if (S.pending) sceneCard(S.pending); else if (S.ending) endCard(S.ending); }
   const textable = w => w === 'wizra' || w === 'margo' || (S && (S.inbox || []).some(t => t.who === w));
   function closeCard() { if (card) card.remove(); card = null; }
   function mkCard(...kids) { closeCard(); card = $('div', { className: 'lsCard xr-show', role: 'dialog' }, ...kids); document.body.append(card); return card; }   /* (on the page itself, above the 3D view, which sits above the story screen) */
-  async function load() { try { S = await api('state'); } catch (e) { S = null; sysLine(e.status === 401 ? 'Sign in first.' : 'The story could not load: ' + e.message); return; } if (!S.on && !S.ending) return menu(); render(); }
+  async function load() { try { S = await api('state'); } catch (e) { S = null; sysLine(e.status === 401 ? 'Sign in first.' : 'The story could not load: ' + e.message); return; } if (titleOn) return menu(); if (!S.on && !S.ending) return menu(); render(); }
   function startCard() { const nm = $('input', { value: (S && S.name) || '', placeholder: 'Your name', maxLength: 24, style: 'font:18px Fredoka,sans-serif;padding:10px 12px;border-radius:12px;border:0;min-height:44px' });
-    mkCard($('h3', { textContent: 'Off Season' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to Little Shepersville, a small mountain town in its quiet months, for one year to finish it.\n\nA year of seasons, a town full of people, and whoever you let close.' }),
+    hideTitle(); mkCard($('h3', { textContent: 'Off Season' }), $('p', { textContent: 'You are a novelist. Book 3 of The Lantern Ward Mysteries is late, and your agent has sent you to Little Shepersville, a small mountain town in its quiet months, for one year to finish it.\n\nA year of seasons, a town full of people, and whoever you let close.' }),
       $('p', { textContent: 'What should people call you?' }), nm, $('button', { className: 'hot', textContent: 'Arrive in town ▶', onclick: async () => { try { S = await api('start', { name: nm.value.trim() || 'Sam', again: true }); closeCard(); thread.textContent = ''; sysLine('You arrive at the cabin at dusk. The car is still packed. One bar of signal. A voicemail is waiting.'); render(); } catch (e) { sysLine(e.message); } } })); nm.focus(); }
   function sceneCard(p) { if (p.id === 'tp1') return townHire(p); const ans = $('div', { className: 'opts' }); for (const a of p.answers) ans.append($('button', { textContent: a.text, onclick: () => choose(p.id, a.id) }));
     if (/^call\d+$/.test(p.id)) return mkCard($('h3', { textContent: '📞 Margo · video call' }), $('img', { src: '/story/margo/call/listening.webp', alt: 'Margo on a video call', style: 'width:100%;max-height:42vh;object-fit:cover;object-position:top;border-radius:14px' }), $('p', { textContent: p.question }), ans);   /* her weekly call: her face, listening */
@@ -153,14 +163,41 @@
     if (want !== cur3d) { cur3d = want; try { keep.visit(want); } catch {} herShown = null; }   /* a new room: whether she is in it is set again just below (if she was away, changing rooms does not bring her back by itself) */
     if (her !== herShown) { herShown = her; try { keep.presence(her ? 'return' : 'gone'); } catch {} } }
   /* ---- the main menu ---- */
-  function menu() { const has = S && S.on, b = (t, fn, hot) => $('button', { textContent: t, className: hot ? 'hot' : '', onclick: fn });
-    const c = mkCard($('h2', { textContent: 'Off Season' }), $('p', { className: 'sub', textContent: has ? `${S.name} · ${S.date} · ${TIME[S.time] || S.time} · ${(PLACE[S.place] || PLACE.cabin)[0]}` : 'A year in Little Shepersville. A book to finish, a town to get to know, and the people you let in.' }),
-      $('div', { className: 'opts' }, has ? b('▶ Continue', () => { closeCard(); render(); }, true) : null, b(has ? '✨ Start a new year' : '✨ Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has),
-        S && (S.pages || []).length ? b('📖 Your book so far', bookCard) : null, b(voiceOn ? '🔊 Voices: on' : '🔇 Voices: off', () => { voiceOn = !voiceOn; menu(); }), b('↩ Back to Brenai', close))); c.classList.add('lsMenu'); }
+  /* ---- the title screen: the town from above, the logo, and the menu on the right. The game starts here; free mode is one of its choices ---- */
+  let title = null, titleOn = false;
+  function menu() { closeCard(); if (!title) { title = $('div', { id: 'lsTitle', role: 'dialog', 'aria-label': 'Off Season' }); document.body.append(title); }
+    const has = S && S.on, b = (t, fn, hot, sub) => $('button', { className: 'tBtn' + (hot ? ' hot' : ''), onclick: fn }, $('span', { textContent: t }), sub ? $('small', { textContent: sub }) : null);
+    const brain = $('div', { className: 'tBrain', textContent: 'Checking your PC…' });
+    title.textContent = ''; title.append($('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' }), $('p', { textContent: 'A year in Little Shepersville' })),
+      $('div', { className: 'tMenu' }, has ? b('Continue', () => { hideTitle(); render(); }, true, `${S.name} · ${S.date} · ${(PLACE[S.place] || PLACE.cabin)[0]}`) : null,
+        b(has ? 'New year' : 'Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has, has ? 'the old year is kept as a backup' : 'a novelist, a deadline, a small mountain town'),
+        S && (S.pages || []).length ? b('Your book so far', bookCard, false, 'the pages of The Quiet Hour') : null,
+        b('Free mode', close, false, 'Wizra at home, the games, the Studio, mixed reality'),
+        b(voiceOn ? 'Voices: on' : 'Voices: off', () => { voiceOn = !voiceOn; menu(); }), brain));
+    title.classList.add('on'); titleOn = true; checkBrain(brain); }
+  function hideTitle() { if (title) title.classList.remove('on'); titleOn = false; }
+  /* what has to run on your PC: Bionic with the model, and the bridge (start-wizra.ps1 does both); on Windows the link starts it (set up once: bridge/README.md) */
+  async function checkBrain(box) { let on = false; try { on = !!(await (await fetch('/api/brain')).json()).online; } catch {} box.textContent = ''; box.append($('span', { className: 'dot' + (on ? ' on' : '') }), document.createTextNode(on ? 'Your PC is online: they can talk.' : 'Your PC is offline: the story plays, but nobody can talk.'));
+    if (!on && /Windows/.test(navigator.userAgent)) box.append($('a', { href: 'brenai-brain://start', textContent: 'Start it on this PC', className: 'tStart' })); }
   let armed = 0; const confirmNew = () => { if (Date.now() - armed < 4000) return true; armed = Date.now(); sysLine('Starting a new year keeps the old one as a backup. Press it again to start over.'); return false; };
   async function bookCard() { const box = $('div', { className: 'opts' }); mkCard($('h3', { textContent: 'The Quiet Hour, so far' }), box, $('button', { textContent: 'Back', onclick: menu }));
     for (const season of S.pages || []) { try { const r = await api('opening', { season }); box.append($('h3', { textContent: season[0].toUpperCase() + season.slice(1), style: 'font-size:20px' }), $('div', { className: 'page', textContent: r.text }), $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', r.text) })); } catch {} } }
-  function open() { build(); wrap.classList.add('on'); enter3d(); load().then(() => { if (S && (S.on || S.ending)) menu(); }); }
-  function close() { closeCard(); if (audio) audio.pause(); if (wrap) wrap.classList.remove('on'); leave3d(); }
-  window.WizraStory = { open, close, get on() { return !!(wrap && wrap.classList.contains('on')); }, get state() { return S; } };
+  /* ---- the headset: the page is not drawn there, so what the screen shows is handed to the headset board (avatar.xrPanel) as text and buttons; poking a button there presses it here ---- */
+  function xrSync() { const A = av(); if (!A || !A.xrPanel) return; const inXR = !!(A.xrOn && A.xrOn() && wrap && wrap.classList.contains('on')); if (!inXR) { if (xrSync.was) A.xrPanel(null); xrSync.was = false; return; } xrSync.was = true;
+    const vis = e => e && e.offsetParent !== null && !e.disabled, txt = e => (e.innerText || e.textContent || '').replace(/\s+\n/g, '\n').trim();
+    let spec;
+    if (card) { const head = card.querySelector('h2, h3'), btns = [...card.querySelectorAll('button')].filter(vis), lines = [...card.querySelectorAll('p, .page, .lsLine, figcaption')].filter(e => !e.closest('button')).map(e => [txt(e)]).filter(l => l[0]);
+      spec = { key: 'card:' + (head ? head.textContent : '') + ':' + btns.length, title: head ? head.textContent : 'Off Season', lines, buttons: btns.map(b => ({ label: txt(b).replace(/\n/g, ' '), hot: b.classList.contains('hot') })), press: btns }; }
+    else if (titleOn) { const btns = [...title.querySelectorAll('button')].filter(vis); spec = { key: 'title', title: 'Off Season', lines: [['A year in Little Shepersville'], [txt(title.querySelector('.tBrain'))]], buttons: btns.map(b => ({ label: b.querySelector('span').textContent, hot: b.classList.contains('hot') })), press: btns }; }
+    else if (S) { const P = PLACE[S.place] || PLACE.cabin, talk = [...(castEl.children.length ? castEl : scene).querySelectorAll('button')].filter(vis), bar0 = [...bar.querySelectorAll('button')].filter(vis), lines = [...thread.querySelectorAll('.lsLine')].slice(-6).map(l => { const nm = l.querySelector('.nm'); return [txt(l), nm ? nm.style.color : 'rgba(255,255,255,.6)']; });
+      if (sel) lines.push([`🎤 Just speak to ${NAME[sel]}.`, '#9fd0ff']);
+      const btns = [...talk, ...bar0, ...[...top.querySelectorAll('button')].filter(b => b.title === 'Menu')]; spec = { key: 'main:' + S.place + ':' + S.day + S.time, title: `${S.date} · ${S.time} · ${P[0]}`, lines, buttons: btns.map(b => ({ label: (b.title && /^Talk to/.test(b.title) ? b.title : txt(b)).replace(/\n/g, ' · '), hot: b.classList.contains('sel') })), press: btns }; }
+    if (!spec) return; const press = spec.press; delete spec.press; spec.onPress = i => { const b = press[i]; if (b) b.click(); }; A.xrPanel(spec); }
+  setInterval(xrSync, 300);
+  function open() { build(); wrap.classList.add('on'); enter3d(); menu(); load(); }
+  function close() { closeCard(); hideTitle(); if (audio) audio.pause(); if (wrap) wrap.classList.remove('on'); leave3d(); const A = av(); if (A && A.xrPanel) A.xrPanel(null); }
+  window.WizraStory = { open, close, say: t => { if (!input) return; input.value = t; say(); }, get on() { return !!(wrap && wrap.classList.contains('on')); }, get state() { return S; } };
+  /* the game starts on the title screen, once you are signed in (#free in the address skips it, for free mode straight away) */
+  { const t0 = Date.now(); let busy0 = false; const iv = setInterval(async () => { if (busy0) return; if (Date.now() - t0 > 3600000) return clearInterval(iv); const lg = document.getElementById('login'); if (lg && lg.offsetParent !== null) return;   /* the password or PIN screen is up */
+      busy0 = true; let ok = false; try { ok = (await fetch('/api/story/state')).ok; } catch {} busy0 = false; if (!ok || (lg && lg.offsetParent !== null)) return; clearInterval(iv); if (!/free/.test(location.hash) && !(wrap && wrap.classList.contains('on'))) open(); }, 800); }   /* (signed in, PIN included, when the story's state answers) */
 })();

@@ -173,9 +173,10 @@ export function buildPlaces(THREE, A) {
   const boards = paint(512, 512, (c, W, H) => { c.fillStyle = '#c99a63'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 64) { c.fillStyle = y % 128 ? '#c39258' : '#d1a46d'; c.fillRect(0, y, W, 62); c.fillStyle = '#9a6f3f'; c.fillRect(0, y + 62, W, 2); c.fillRect((y * 3) % W, y, 2, 62); c.fillRect((y * 5 + 200) % W, y, 2, 62); } }); boards.wrapS = boards.wrapT = THREE.RepeatWrapping; boards.repeat.set(4, 5);
   TAG = 'floor'; reg(flat(Hh.x1 - Hh.x0, Hh.z1 - Hh.z0, (Hh.x0 + Hh.x1) / 2, floorY - 0.006, (Hh.z0 + Hh.z1) / 2, toon('#ffffff', { map: boards }), true)); TAG = ''; floorShade(Hh.x0, Hh.x1, Hh.z0, Hh.z1);
   TAG = ''; flat(Hh.x1 - Hh.x0, Hh.z1 - Hh.z0, (Hh.x0 + Hh.x1) / 2, floorY + Hh.h, (Hh.z0 + Hh.z1) / 2, toon('#fbf7ef'), false);
-  wall('N', Hh.z0, Hh.x0, Hh.x1, Hh.h, '#f1dfc2', [{ at: -2.9, w: 1.5, y0: 0.95, y1: 2.15 }, { at: 0.1, w: 1.2, y0: 1.05, y1: 2.1 }], yard, '#ffffff');
-  wall('W', Hh.x0, Hh.z0, Hh.z1, Hh.h, '#eed6b4', [{ at: hip.z + 1.7, w: 2.4, y0: 0.6, y1: 2.25 }], yard, '#ffffff');
-  wall('E', Hh.x1, Hh.z0, Hh.z1, Hh.h, '#eed6b4', [], null, '#ffffff'); wall('S', Hh.z1, Hh.x0, Hh.x1, Hh.h, '#f1dfc2', [], null, '#ffffff');
+  /* (since 1 Dec this is also the rented cabin in Off Season: warm log walls and a writing desk) */
+  wall('N', Hh.z0, Hh.x0, Hh.x1, Hh.h, '#b9895a', [{ at: -2.9, w: 1.5, y0: 0.95, y1: 2.15 }, { at: 0.1, w: 1.2, y0: 1.05, y1: 2.1 }], yard, '#f3e2c4');
+  wall('W', Hh.x0, Hh.z0, Hh.z1, Hh.h, '#a97a4d', [{ at: hip.z + 1.7, w: 2.4, y0: 0.6, y1: 2.25 }], yard, '#f3e2c4');
+  wall('E', Hh.x1, Hh.z0, Hh.z1, Hh.h, '#a97a4d', [], null, '#f3e2c4'); wall('S', Hh.z1, Hh.x0, Hh.x1, Hh.h, '#b9895a', [], null, '#f3e2c4');
   // the couch: she sits at its right-hand end (the same seat her armchair has in the dorm), with room beside her
   TAG = 'chair'; const cw = 2.5, cx = -0.88, baseH = seatTop - floorY - 0.12;
   box(cw, baseH, 0.66, cx, floorY + baseH / 2, hip.z - 0.02, '#3f6f8f'); box(cw, 0.95, 0.18, cx, seatTop + 0.3, hip.z - 0.37, '#4a82a6', -0.28);
@@ -315,6 +316,8 @@ export function buildPlaces(THREE, A) {
     for (const [mat, L] of inks) { const use = L.filter(x => done.has(x[2])); if (use.length < 2) continue; let merged = null; try { merged = mergeGeometries(use.map(x => x[1]), false); } catch { merged = null; } if (!merged) continue;
       const ls = new THREE.LineSegments(merged, mat); ls.matrixAutoUpdate = false; ls.userData.batched = true; root.add(ls); for (const [c] of use) c.visible = false; batched.lines += use.length; }
   }
+  /* the cabin's writing desk (Off Season: the laptop where chapters are written), against the east wall */
+  try { addItems(house, 'house', [{ kind: 'desk', x: 2.72, z: hip.z + 2.35, rot: -Math.PI / 2, color: '#7a5636' }, { kind: 'chair', x: 2.1, z: hip.z + 2.35, rot: Math.PI / 2, color: '#5a3f2a' }, { kind: 'laptop', x: 2.72, z: hip.z + 2.35, y: 0.75, rot: -Math.PI / 2 }, { kind: 'desklamp', x: 2.8, z: hip.z + 1.85, y: 0.75 }, { kind: 'bookpile', x: 2.8, z: hip.z + 2.85, y: 0.75 }]); } catch (e) { console.warn('cabin desk', e); }
   if (!(typeof window !== 'undefined' && window.WIZRA_NOBATCH)) for (const name in groups) { try { batchStatic(groups[name], name); } catch (e) { console.warn('room batching', name, e); } }
 
   return {
