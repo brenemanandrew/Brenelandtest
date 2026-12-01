@@ -3,6 +3,7 @@
 //                "Save her pose as the call pose" keeps your own version of it (stored with the scene, relative to her hips).
 //   Picture      a small camera sits at her phone and looks at her face; the call screen shows it live (no letter placeholder).
 //   Light        a soft light at the phone, like a screen lighting her face.
+//   Phone        a phone in her hand (black, its screen toward her), fingers closed a little round it when her body has a grasp morph.
 //   Afterwards   her controllers go back exactly where they were, and the camera and light are removed.
 //   T-pose       a body left in the T-pose (arms straight out) gets its arms lowered once, when it becomes part of the cast.
 // Part of BreneMain. Nothing here is needed for calls without a body (Margo): those keep the selfie or the initial.
@@ -20,7 +21,7 @@ namespace Brene
         class Held { public FreeControllerV3 fc; public Vector3 pos; public Quaternion rot; public FreeControllerV3.PositionState ps; public FreeControllerV3.RotationState rs; }
         JSONStorableBool callPoseOn, fixTPose; JSONStorableString callPose; JSONStorableFloat handTurn, viewAim;
         List<Held> callHeld = new List<Held>();
-        Atom callBody; Camera callCam; RenderTexture callRt; Light callLight; string callLookWas;
+        Atom callBody; Camera callCam; GameObject callPhone; Material callPhoneMat, callPhoneScreenMat; Transform handR, handL; string gripMorph; float gripWas; RenderTexture callRt; Light callLight; string callLookWas;
         HashSet<string> tposeChecked = new HashSet<string>();
 
         void InitCall()
@@ -168,6 +169,7 @@ namespace Brene
             var lg = new GameObject("Brene call light"); lg.transform.SetParent(go.transform, false); lg.transform.localPosition = new Vector3(0, 0.04f, 0);
             callLight = lg.AddComponent<Light>(); callLight.type = LightType.Point; callLight.range = 1.1f; callLight.intensity = 0.9f;
             callLight.color = new Color(1f, 0.95f, 0.9f); callLight.shadows = LightShadows.None; callLight.renderMode = LightRenderMode.ForcePixel;
+            try { MakePhone(body); } catch (Exception e) { FrameError("call phone", e); }
             TickVideo();
             callFace.texture = callRt; callFace.color = Color.white; callInitial.text = "";
             return true;
@@ -177,6 +179,10 @@ namespace Brene
             if (callCam != null) { callCam.targetTexture = null; Destroy(callCam.gameObject); }
             if (callRt != null) { callRt.Release(); Destroy(callRt); }
             callCam = null; callRt = null; callLight = null;
+            if (callPhone != null) Destroy(callPhone); if (callPhoneMat != null) Destroy(callPhoneMat); if (callPhoneScreenMat != null) Destroy(callPhoneScreenMat);
+            callPhone = null; callPhoneMat = null; callPhoneScreenMat = null;
+            if (callBody != null && !string.IsNullOrEmpty(gripMorph)) { try { Morphs.Set(callBody, gripMorph, gripWas); } catch (Exception) { } }
+            gripMorph = null;
             if (callBody != null)
             {
                 try { var eyes = callBody.GetStorableByID("Eyes"); var look = eyes != null ? eyes.GetStringChooserJSONParam("lookMode") : null; if (look != null && callLookWas != null) look.val = callLookWas; } catch (Exception) { }
@@ -189,11 +195,50 @@ namespace Brene
             if (callCam == null) return;
             if (callBody == null || callWho == "") { StopVideo(); return; }
             Vector3 head, f, r; if (!Frame(callBody, out head, out f, out r)) return;
-            // the phone's front camera: in front of her, a little below her eyes, looking up at her face (the way people hold a phone on a call)
             var eyes = Eyes(callBody);
             var face = eyes - Vector3.up * 0.03f + Vector3.up * viewAim.val;
-            var pos = eyes + f * 0.32f - Vector3.up * 0.10f;   /* just in front of her palm, so her fingers are behind the camera */
+            // the phone: in the hand nearest the spot in front of her chin, held upright, its screen toward her face
+            var spot = eyes + f * 0.38f - Vector3.up * 0.24f; Transform hand = null; float best = 0.3f;
+            foreach (var h in new[] { handR, handL }) { if (h == null) continue; float d = Vector3.Distance(h.position, spot); if (d < best) { best = d; hand = h; } }
+            Vector3 pos;
+            if (hand != null)
+            {
+                var toFace = face - hand.position; toFace.y = 0; toFace = toFace.sqrMagnitude > 0.0001f ? toFace.normalized : -f;
+                var mid = hand.position + Vector3.up * 0.085f + toFace * 0.03f;   // in her palm, the top of it past her fingers
+                var look = face - mid;
+                if (callPhone != null) { callPhone.SetActive(true); callPhone.transform.position = mid; callPhone.transform.rotation = Quaternion.LookRotation(look, Vector3.up); }
+                pos = mid + Vector3.up * 0.06f + look.normalized * 0.012f;   // the front camera: top of the screen
+            }
+            else
+            {
+                if (callPhone != null) callPhone.SetActive(false);   // her hand is somewhere else (a saved pose): the camera floats where the phone would be
+                pos = eyes + f * 0.32f - Vector3.up * 0.10f;
+            }
             callCam.transform.position = pos; callCam.transform.rotation = Quaternion.LookRotation(face - pos, Vector3.up);
+        }
+
+        // the phone itself: a thin black slab with a dim screen on her side, no collider, no shadows
+        void MakePhone(Atom body)
+        {
+            handR = null; handL = null;
+            foreach (var t in body.GetComponentsInChildren<Transform>(true)) { if (t == null) continue; if (t.name == "rHand") handR = t; else if (t.name == "lHand") handL = t; }
+            callPhone = new GameObject("Brene call phone");
+            Shader sh = null; foreach (var n in new string[] { "Standard", "Legacy Shaders/Diffuse", "Unlit/Color" }) { sh = Shader.Find(n); if (sh != null) break; }
+            if (sh != null) { callPhoneMat = new Material(sh); callPhoneMat.color = new Color(0.04f, 0.04f, 0.05f); callPhoneScreenMat = new Material(sh); callPhoneScreenMat.color = new Color(0.18f, 0.24f, 0.32f); }
+            PhonePiece(callPhone.transform, new Vector3(0, 0, 0), new Vector3(0.072f, 0.150f, 0.008f), callPhoneMat);          // the case
+            PhonePiece(callPhone.transform, new Vector3(0, 0, 0.0045f), new Vector3(0.066f, 0.142f, 0.001f), callPhoneScreenMat);   // the screen, on her side
+            PhonePiece(callPhone.transform, new Vector3(-0.018f, 0.055f, -0.005f), new Vector3(0.022f, 0.022f, 0.003f), callPhoneMat); // the camera bump, on the back
+            // fingers closed a little round it, when her body has a grasp morph (put back after the call)
+            gripMorph = null;
+            var names = Morphs.Names(body);
+            if (names.Count > 0) { var g = Character.Match(names, new string[] { "Right Fingers Grasp", "Right Hand Grasp", "Right Fingers In", "Right Fingers Fist", "RHand Grasp" }); if (g != null) { float v, mn, mx; if (Morphs.Get(body, g, out v, out mn, out mx)) { gripMorph = g; gripWas = v; Morphs.Set(body, g, Mathf.Min(mx, 0.45f)); } } }
+        }
+        static void PhonePiece(Transform parent, Vector3 pos, Vector3 size, Material m)
+        {
+            var p = GameObject.CreatePrimitive(PrimitiveType.Cube); p.name = "Piece";
+            var col = p.GetComponent<Collider>(); if (col != null) { col.enabled = false; UnityEngine.Object.Destroy(col); }
+            var ren = p.GetComponent<Renderer>(); if (m != null) ren.sharedMaterial = m; ren.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            p.transform.SetParent(parent, false); p.transform.localPosition = pos; p.transform.localRotation = Quaternion.identity; p.transform.localScale = size;
         }
 
         // ---- a body left in the T-pose: arms down, once per body ----
