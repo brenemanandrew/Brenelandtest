@@ -10,6 +10,14 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
   everyone to the proportions as built and back.
 - **Outlines**: the dark inverted-hull outlines, on by default.
 - A button per person shows them alone; **All three** / **All four** go back to the group.
+- **Create**: a mock of the game's character maker, phone first (one question per screen, big buttons, Back on every step,
+  a live preview you can drag to turn): start (Create character, or a mock Log in), how do you identify (M, NB, F; NB picks one of
+  the two bodies on the next step), how do you see yourself (Average, Athletic, Plus as build presets in game proportions), skin
+  (the figure is grey with its outlines until a tone is picked from 12 on the right or the colour wheel behind "more"; it then
+  fills with colour from the feet up), face and hair (two tabs: face shape, expression, facial hair; hair style and colour),
+  outfit (3 starter outfits, then swatches per piece), and name, birthday (month and day) and a 4-digit PIN entered twice.
+  Start drops the new person into the Breneland street, walking. Nothing is stored or sent; the PIN and birthday are only
+  checked and then dropped.
 - **Turntable** spins the view.
 - **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
 - **Dress up**: per slot a row of options and colour swatches; changes are live.
@@ -25,6 +33,7 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 ![face shapes](shot-faces.png)
 ![facial hair](shot-beards.png)
 ![clips](shot-anim.png)
+![create](shot-create.png)
 ![phone](shot-phone.png)
 ![close-ups](shot-closeups.png)
 

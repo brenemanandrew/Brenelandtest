@@ -41,6 +41,41 @@
   #dress .chips button.on { background: #7d4ba0; border-color: #7d4ba0; color: #fff; }
   #dress .sw button { appearance: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d9cbb9; padding: 0; }
   @media (max-width: 600px) { #dress { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(112px + env(safe-area-inset-bottom)); max-height: 40vh; } }
+  #bar.hidden, #hint.hidden { display: none; }
+  /* Create: a bottom sheet on a phone, a side panel on a wide screen; big tap targets, one question per screen */
+  #create { position: fixed; left: 0; right: 0; bottom: 0; max-height: 52%; overflow: auto; background: rgba(255, 250, 243, .97); border-radius: 22px 22px 0 0;
+    box-shadow: 0 -2px 14px rgba(80, 60, 40, .22); padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); color: #4a3f37; -webkit-overflow-scrolling: touch; }
+  @media (min-width: 700px) { #create { left: auto; right: 14px; top: 44px; bottom: 14px; width: 380px; max-height: none; border-radius: 20px; } }
+  #create.hidden, #tones.hidden, #wheel.hidden { display: none; }
+  #create .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  #create .hd b { flex: 1; font-size: 19px; text-align: center; }
+  #create .hd button, #crnext { appearance: none; border: 0; border-radius: 22px; min-height: 46px; min-width: 46px; padding: 0 16px; font: 600 16px system-ui, sans-serif; background: #efe6da; color: #4a3f37; }
+  #crnext { display: block; width: 100%; margin-top: 12px; background: #7d4ba0; color: #fff; min-height: 54px; font-size: 18px; }
+  #crnext:disabled { opacity: .4; } #crnext.hidden { display: none; }
+  #create .big { appearance: none; border: 2px solid #e3d6c6; background: #fff; color: #4a3f37; border-radius: 18px; min-height: 60px; padding: 0 12px; font: 700 18px system-ui, sans-serif; width: 100%; }
+  #create .big.on { background: #7d4ba0; border-color: #7d4ba0; color: #fff; } #create .big.ghost { background: #efe6da; border-color: #efe6da; }
+  #create .choices { display: grid; gap: 10px; margin: 6px 0 10px; } #create .choices.three { grid-template-columns: repeat(3, 1fr); } #create .choices.two { grid-template-columns: repeat(2, 1fr); }
+  #create .lbl { font-weight: 600; margin: 10px 0 6px; }
+  #create .login { margin-top: 16px; padding-top: 10px; border-top: 1px solid #eee3d6; display: grid; gap: 8px; }
+  #create input, #create select { font: 500 17px system-ui, sans-serif; min-height: 48px; border: 2px solid #e3d6c6; border-radius: 14px; padding: 0 12px; background: #fff; color: #4a3f37; width: 100%; box-sizing: border-box; }
+  #create .form { display: grid; gap: 10px; } #create .form label { display: grid; gap: 4px; font-weight: 600; } #create .bd { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  #create .mock { color: #8b7f74; font-size: 13px; } #create .err { color: #b3402f; font-weight: 600; min-height: 1em; }
+  #create .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #create .tabs button { appearance: none; border: 0; border-radius: 16px; min-height: 48px; font: 700 17px system-ui, sans-serif; background: #efe6da; color: #4a3f37; }
+  #create .tabs button.on { background: #4a3f37; color: #fffaf3; }
+  #create .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  #create .chips button { appearance: none; border: 2px solid #e3d6c6; background: #fff; color: #4a3f37; border-radius: 16px; min-height: 44px; padding: 0 14px; font: 600 15px system-ui, sans-serif; text-transform: capitalize; }
+  #create .chips button.on { background: #7d4ba0; border-color: #7d4ba0; color: #fff; }
+  #create .chips.sw button { width: 44px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #d9cbb9; }
+  #create .chips.sw button.on { box-shadow: 0 0 0 3px #7d4ba0; }
+  #tones { position: fixed; right: 10px; top: 50px; display: flex; flex-direction: column; gap: 6px; }
+  #tones button { appearance: none; width: 44px; height: 30px; border-radius: 15px; border: 3px solid #fff; box-shadow: 0 1px 3px rgba(80, 60, 40, .3); padding: 0; }
+  #tones button.more { height: 34px; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #fff; font: 700 11px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+  @media (min-width: 700px) { #tones { right: 410px; } }
+  #wheel { position: fixed; right: 64px; top: 50px; background: #fffaf3; border-radius: 18px; padding: 12px; box-shadow: 0 2px 12px rgba(80, 60, 40, .25); display: grid; gap: 8px; justify-items: center; }
+  @media (min-width: 700px) { #wheel { right: 464px; } }
+  #wdisc { width: 190px; height: 190px; border-radius: 50%; touch-action: none; background: radial-gradient(circle, #8a8a8a 0, rgba(138, 138, 138, 0) 70%), conic-gradient(hsl(0 100% 55%), hsl(60 100% 55%), hsl(120 100% 55%), hsl(180 100% 55%), hsl(240 100% 55%), hsl(300 100% 55%), hsl(360 100% 55%)); }
+  #wlight { width: 190px; } #wpick { width: 40px; height: 22px; border-radius: 11px; box-shadow: 0 0 0 1px #d9cbb9; }
   #err { position: fixed; inset: 40% 10px auto; text-align: center; color: #a33; font-size: 14px; }
 </style>
 <script type="importmap">
@@ -58,8 +93,12 @@
   <div class="chips" style="margin-top:6px"><button id="natural">Natural</button></div>
   <div id="arows"></div><div id="anote" style="margin-top:6px;color:#8b7f74"></div></div>
 <div id="dress" class="hidden"><div class="hd"><b id="dname"></b><button id="dclose">Done</button></div><div id="drows"></div></div>
+<div id="create" class="hidden"><div class="hd"><button id="crback" aria-label="Back">Back</button><b id="crtitle"></b><button id="crclose" aria-label="Close">X</button></div>
+  <div id="crbody"></div><button id="crnext">Next</button></div>
+<div id="tones" class="hidden"></div>
+<div id="wheel" class="hidden"><div id="wdisc"></div><input id="wlight" type="range" min="15" max="90" value="55" aria-label="Lightness"><div id="wpick"></div></div>
 <div id="bar">
-  <div class="row"><button data-scene="office" class="on">Office</button><button data-scene="party">Party</button><button data-scene="breneland">Breneland</button><button class="spin" id="spin">Turntable</button><button id="dressBtn">Dress up</button><button id="animBtn">Animate</button><button id="propBtn">Proportions: game</button><button id="outlineBtn" class="on">Outlines</button></div>
+  <div class="row"><button data-scene="office" class="on">Office</button><button data-scene="party">Party</button><button data-scene="breneland">Breneland</button><button id="createBtn">Create</button><button class="spin" id="spin">Turntable</button><button id="dressBtn">Dress up</button><button id="animBtn">Animate</button><button id="propBtn">Proportions: game</button><button id="outlineBtn" class="on">Outlines</button></div>
   <div class="row" id="who"></div>
 </div>
 <script type="module">
@@ -389,6 +428,7 @@ function makePerson(THREE, spec = {}) {
       return person.wear(slot, typeof v === 'object' ? Object.assign({}, v, { color: c, lapel: undefined }) : c);
     },
     setBuild(b) { S.build = b; buildAll(); return person; },
+    setFace(f) { S.face = Object.assign({}, S.face, f); buildFaceSlot(); update(lastT); return person; },   // expression, lips, brows, blush
     setFaceShape(f) { S.faceShape = FACE_SHAPES[f] ? f : 'classic'; const w = ctx.walk; buildAll(); ctx.walk = w; return person; },
     setWalk(k) { ctx.walk = clamp(k || 0, 0, 1); return person; },
     // play a decoded clip (decodeClip), fading from whatever is showing; play(null) goes back to the procedural idle
@@ -2068,6 +2108,7 @@ W.addEventListener('resize', () => {
   camera.aspect = W.innerWidth / W.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(W.innerWidth, W.innerHeight);
   setOutlines(THREE, { fov: camera.fov, height: W.innerHeight });
   setView(view, false);
+  if (current === 'create') crPlace();
 });
 // ---- tap someone: they hop and wave, and become the one the dress-up panel edits ----
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -2170,6 +2211,246 @@ const dressBtn = D.getElementById('dressBtn');
 dressBtn.addEventListener('click', () => { const open = dress.classList.toggle('hidden') === false; dressBtn.classList.toggle('on', open); if (open) { animPanel.classList.add('hidden'); renderDress(); } });
 D.getElementById('dclose').addEventListener('click', () => { dress.classList.add('hidden'); dressBtn.classList.remove('on'); });
 
+
+// ---- Create: the character maker flow (a mock of the game's sign-up), phone first, one question per screen ----
+// Nothing is stored or sent: the answers live in this page only, and Start drops the new person into the street.
+SCENES.create = { label: 'Create', group: 'create', keys: [], xs: {}, specs: {}, w: 1.35, create: true };
+const SKIN_TONES = ['#fbe3d0', '#f5d0b5', '#eec1a0', '#e3aa82', '#d39a72', '#c08360', '#a96e4e', '#8f5a3e', '#7a4a33', '#633a28', '#4f2d20', '#3b2219'];
+const CR_HAIR = ['none', 'buzz', 'swept', 'curly', 'bob', 'long', 'longcurly'];
+const CR_EXPR = ['neutral', 'smile', 'open', 'laugh'];
+const CR_BUILDS = { average: 0.3, athletic: 0.08, plus: 0.85 };
+const CR_OUTFITS = {
+  casual: { name: 'Casual', pieces: { top: { type: 'tee', color: '#f5f4f0' }, bottom: { type: 'trousers', color: '#29406a' }, shoes: '#f1eee6' } },
+  smart: { name: 'Smart', pieces: { top: { type: 'shirt', color: '#f5f4f0' }, outer: { type: 'blazer', color: '#2b2d33' }, bottom: { type: 'trousers', color: '#3a3d44' }, belt: { color: '#6b4a2e' }, shoes: '#3b302c' } },
+  cozy: { name: 'Cozy', pieces: { top: { type: 'vneck', color: '#eab34a' }, outer: { type: 'cardigan', color: '#7d4ba0' }, bottom: { type: 'wide', color: '#6d4a39' }, shoes: '#3b302c' } },
+};
+const CR_PIECE_NAMES = { top: 'Top', outer: 'Jacket', bottom: 'Bottoms', shoes: 'Shoes' };
+const GREY = '#b9b6b1';
+const cr = { step: 0, identity: null, base: null, build: 'average', skin: null, tab: 'face', outfit: 'casual', fill: null, made: null, pinError: '' };
+const crBase = (sex) => ({
+  name: 'You', sex, build: 0.3, height: 1, skin: '#d39a72', faceShape: 'classic', proportions: 'game',
+  hair: { style: sex === 'm' ? 'swept' : 'bob', color: '#3a2a22' }, beard: null,
+  top: { type: 'tee', color: '#f5f4f0' }, bottom: { type: 'trousers', color: '#29406a' }, shoes: '#f1eee6',
+  face: { expression: 'smile', blush: false, look: 0 }, pose: { turn: 0 }, anim: {},
+});
+function crEnsure() {
+  if (people['c-m']) return;
+  for (const [k, sex, x] of [['c-m', 'm', -0.42], ['c-f', 'f', 0.42]]) {
+    const sp = crBase(sex), p = makePerson(THREE, sp); p.group.userData.key = k; p.group.position.x = x; scene.add(p.group);
+    p.shadow = blob(x, 0.04, 0.66, 0.46); people[k] = p; xs[k] = x; sceneOf[k] = 'create'; SCENES.create.keys.push(k); SCENES.create.specs[k] = sp; order.push(k);
+    p.group.visible = false; p.shadow.visible = false;
+  }
+}
+// which body the answers so far point at ('c-m' or 'c-f'); NB picks one on the build step
+const crKey = () => cr.identity === 'm' ? 'c-m' : cr.identity === 'f' ? 'c-f' : cr.base === 'm' ? 'c-m' : cr.base === 'f' ? 'c-f' : null;
+const crP = () => people[crKey() || 'c-f'];
+const crBoth = () => cr.identity === 'nb' && cr.step === 2;
+function crPlace() {
+  // one person in the middle, or both bases side by side for NB on the build step; the camera frames them above the sheet
+  const both = crBoth() || cr.step === 0 || (cr.step === 1 && !cr.identity), k = crKey();
+  for (const [key, x] of [['c-m', both ? -0.42 : 0], ['c-f', both ? 0.42 : 0]]) {
+    const on = both || key === (k || 'c-f');
+    const p = people[key]; p.group.position.x = x; xs[key] = x; p.shadow.position.x = x; p.group.visible = on; p.shadow.visible = on;
+  }
+  SCENES.create.w = both ? 2.1 : 1.35;
+  const f = frame('create');
+  if (cr.step === 4) { crP().head.getWorldPosition(f.target); f.target.y -= 0.2; f.dist = 1.9; }   // face and hair: close on the head and shoulders
+  controls.target.copy(f.target);
+  // on a phone the sheet covers the lower part: back off so the person fits the space above it
+  if (W.innerWidth < 700 && !createUI.classList.contains('hidden')) f.dist *= W.innerHeight / Math.max(240, createUI.getBoundingClientRect().top - 30);
+  const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < 1e-6 || Math.abs(dir.y) > dir.length() * 0.6) dir.set(0, 0.06, 1);
+  controls.target.copy(f.target); camera.position.copy(f.target).addScaledVector(dir.normalize(), f.dist); controls.update(); fly = null;
+  crOffset();
+}
+// shift the picture up by half the sheet so the person stands in the free space above it
+function crOffset() {
+  const on = current === 'create' && !createUI.classList.contains('hidden');
+  const sh = on ? createUI.getBoundingClientRect() : null, w = W.innerWidth, h = W.innerHeight;
+  if (on && w < 700) camera.setViewOffset(w, h, 0, Math.round((h - sh.top + 30) * 0.5), w, h);
+  else if (on) camera.setViewOffset(w, h, Math.round(Math.min(200, w * 0.15)), 0, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+// grey until a skin tone is picked; picking one fills the figure from the feet up
+const greyMats = new Map();
+const greyOf = (m) => { const key = m.side + (m.isMeshBasicMaterial ? 'b' : 't'); if (!greyMats.has(key)) greyMats.set(key, m.isMeshBasicMaterial ? new THREE.MeshBasicMaterial({ color: GREY, side: m.side }) : toonMat(THREE, GREY, { side: m.side })); return greyMats.get(key); };
+function crPaint(p, t) {
+  // fraction of the figure, from the feet, that shows its own colours (0 = all grey, 1 = all colour)
+  const full = cr.skin && (!cr.fill || t - cr.fill >= 0.9), u = !cr.skin ? 0 : full ? 1 : (t - cr.fill) / 0.9;
+  const box = new THREE.Box3().setFromObject(p.group), h0 = box.min.y, h1 = box.max.y, v = new THREE.Vector3();
+  p.group.traverse((o) => {
+    if (!o.isMesh || o.userData.isOutline || o.material.isShaderMaterial || o === p.shadow) return;
+    if (!o.userData.ownMat) o.userData.ownMat = o.material;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    v.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); const yn = (v.y - h0) / Math.max(0.01, h1 - h0);   // the middle of the piece, not its origin
+    o.material = u >= 1 || (u > 0 && yn < u * 1.15 - 0.05) ? o.userData.ownMat : greyOf(o.userData.ownMat);
+  });
+  return u;
+}
+const createUI = D.getElementById('create'), crBody = D.getElementById('crbody'), crTitle = D.getElementById('crtitle'), crNext = D.getElementById('crnext'), tonesUI = D.getElementById('tones'), wheelUI = D.getElementById('wheel');
+const STEPS = ['Welcome', 'How do you identify?', 'How do you see yourself?', 'Skin tone', 'Face and hair', 'Outfit', 'Name, birthday and PIN'];
+const btn = (label, cls, on, data = {}) => { const b = D.createElement('button'); b.textContent = label; if (cls) b.className = cls; Object.assign(b.dataset, data); b.onclick = on; return b; };
+function crWear(slot, v) { const p = crP(); p.wear(slot, v); }
+function crApplyOutfit() {
+  const o = CR_OUTFITS[cr.outfit], p = crP();
+  const cols = cr.colors[cr.outfit];
+  for (const slot of ['top', 'outer', 'bottom', 'belt', 'shoes']) {
+    const v = o.pieces[slot]; if (v == null) { if (p.spec[slot]) p.wear(slot, null); continue; }
+    const c = cols[slot] || (typeof v === 'string' ? v : v.color);
+    p.wear(slot, typeof v === 'string' ? c : Object.assign({}, v, { color: c }));
+  }
+}
+cr.colors = { casual: {}, smart: {}, cozy: {} };
+function crRender() {
+  crTitle.textContent = STEPS[cr.step]; crBody.innerHTML = ''; createUI.dataset.step = cr.step;
+  tonesUI.classList.toggle('hidden', cr.step !== 3); wheelUI.classList.add('hidden');
+  crNext.classList.remove('hidden'); crNext.textContent = 'Next'; crNext.disabled = false;
+  const p = cr.step > 0 ? crP() : null;
+  if (cr.step === 0) {
+    crNext.classList.add('hidden');
+    crBody.appendChild(btn('Create character', 'big', () => { cr.step = 1; crGo(); }, { act: 'new' }));
+    const lg = D.createElement('div'); lg.className = 'login';
+    lg.innerHTML = '<div class="lbl">Log in</div><input id="lgname" placeholder="Name" autocomplete="off"><input id="lgpin" placeholder="PIN" inputmode="numeric" maxlength="4" type="password" autocomplete="off"><div class="mock">Mock only: nothing is checked, stored or sent.</div>';
+    lg.appendChild(btn('Log in', 'big ghost', () => { lg.querySelector('.mock').textContent = 'Mock only: there are no accounts in this prototype.'; }, { act: 'login' }));
+    crBody.appendChild(lg);
+  } else if (cr.step === 1) {
+    const row = D.createElement('div'); row.className = 'choices three';
+    for (const [k, label] of [['m', 'M'], ['nb', 'NB'], ['f', 'F']]) row.appendChild(btn(label, 'big' + (cr.identity === k ? ' on' : ''), () => { cr.identity = k; if (k !== 'nb') cr.base = k; crGo(); }, { id: k }));
+    crBody.appendChild(row);
+    crNext.disabled = !cr.identity;
+  } else if (cr.step === 2) {
+    if (cr.identity === 'nb') {
+      const t = D.createElement('div'); t.className = 'lbl'; t.textContent = 'Pick a body'; crBody.appendChild(t);
+      const row = D.createElement('div'); row.className = 'choices two';
+      for (const [k, label] of [['m', 'Body A (left)'], ['f', 'Body B (right)']]) row.appendChild(btn(label, 'big' + (cr.base === k ? ' on' : ''), () => { cr.base = k; crRender(); crPlace(); }, { base: k }));
+      crBody.appendChild(row);
+    }
+    const row = D.createElement('div'); row.className = 'choices three';
+    for (const [k, label] of [['average', 'Average'], ['athletic', 'Athletic'], ['plus', 'Plus']]) row.appendChild(btn(label, 'big' + (cr.build === k ? ' on' : ''), () => {
+      cr.build = k; for (const key of ['c-m', 'c-f']) people[key].setBuild(CR_BUILDS[k]); crRender();
+    }, { build: k }));
+    crBody.appendChild(row);
+    crNext.disabled = !crKey();
+  } else if (cr.step === 3) {
+    const t = D.createElement('div'); t.className = 'lbl'; t.textContent = cr.skin ? 'Pick another tone, or Next' : 'Pick a skin tone on the right'; crBody.appendChild(t);
+    crNext.disabled = !cr.skin;
+  } else if (cr.step === 4) {
+    const tabs = D.createElement('div'); tabs.className = 'tabs';
+    for (const [k, label] of [['face', 'Face'], ['hair', 'Hair']]) tabs.appendChild(btn(label, cr.tab === k ? 'on' : '', () => { cr.tab = k; crRender(); }, { tab: k }));
+    crBody.appendChild(tabs);
+    const sec = (label, items, cur, on, key, round) => {
+      const l = D.createElement('div'); l.className = 'lbl'; l.textContent = label; crBody.appendChild(l);
+      const r = D.createElement('div'); r.className = 'chips' + (round ? ' sw' : '');
+      for (const it of items) { const b = btn(round ? '' : it, it === cur ? 'on' : '', () => { on(it); crRender(); }, { [key]: it }); if (round) { b.style.background = it; b.title = it; } r.appendChild(b); }
+      crBody.appendChild(r);
+    };
+    if (cr.tab === 'face') {
+      sec('Face shape', Object.keys(FACE_SHAPES), p.spec.faceShape, (f) => p.setFaceShape(f), 'shape');
+      sec('Expression', CR_EXPR, p.spec.face.expression, (e) => p.setFace({ expression: e }), 'expr');
+      sec('Facial hair', BEARD_STYLES, p.spec.beard ? p.spec.beard.style : 'none', (b) => p.wear('beard', b === 'none' ? null : { style: b, color: p.spec.hair ? p.spec.hair.color : '#2a2220' }), 'beard');
+    } else {
+      sec('Style', CR_HAIR, p.spec.hair ? p.spec.hair.style : 'none', (h) => p.wear('hair', h === 'none' ? null : { style: h, color: (p.spec.hair && p.spec.hair.color) || cr.hairColor || '#3a2a22' }), 'hair');
+      sec('Colour', HAIRPAL, p.spec.hair ? p.spec.hair.color : null, (c) => { cr.hairColor = c; if (p.spec.hair) p.wear('hair', Object.assign({}, p.spec.hair, { color: c })); if (p.spec.beard) p.wear('beard', Object.assign({}, p.spec.beard, { color: c })); }, 'hcol', true);
+    }
+  } else if (cr.step === 5) {
+    const row = D.createElement('div'); row.className = 'choices three';
+    for (const [k, o] of Object.entries(CR_OUTFITS)) row.appendChild(btn(o.name, 'big' + (cr.outfit === k ? ' on' : ''), () => { cr.outfit = k; crApplyOutfit(); crRender(); }, { outfit: k }));
+    crBody.appendChild(row);
+    for (const slot of ['top', 'outer', 'bottom', 'shoes']) {
+      if (!CR_OUTFITS[cr.outfit].pieces[slot]) continue;
+      const l = D.createElement('div'); l.className = 'lbl'; l.textContent = CR_PIECE_NAMES[slot]; crBody.appendChild(l);
+      const r = D.createElement('div'); r.className = 'chips sw'; r.dataset.piece = slot;
+      for (const c of PAL) { const b = btn('', '', () => { cr.colors[cr.outfit][slot] = c; crApplyOutfit(); crRender(); }, { col: c }); b.style.background = c; b.title = c; r.appendChild(b); }
+      crBody.appendChild(r);
+    }
+  } else if (cr.step === 6) {
+    const f = D.createElement('div'); f.className = 'form';
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    f.innerHTML = `<label>Name<input id="crname" maxlength="20" autocomplete="off" value="${(cr.name || '').replace(/[<>"&]/g, '')}"></label>
+      <label>Birthday<span class="bd"><select id="crmonth"><option value="">Month</option>${months.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
+      <select id="crday"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select></span></label>
+      <label>PIN (4 digits)<input id="crpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <label>PIN again<input id="crpin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <div class="err" id="crerr">${cr.pinError}</div><div class="mock">Mock only: nothing is stored or sent.</div>`;
+    crBody.appendChild(f);
+    if (cr.month) f.querySelector('#crmonth').value = cr.month; if (cr.day) f.querySelector('#crday').value = cr.day;
+    crNext.textContent = 'Start';
+  }
+}
+function crCheckForm() {
+  const v = (id) => D.getElementById(id).value.trim();
+  cr.name = v('crname'); cr.month = v('crmonth'); cr.day = v('crday');
+  const pin = v('crpin'), pin2 = v('crpin2');
+  if (!cr.name) return 'Please give a name.';
+  if (!cr.month || !cr.day) return 'Please pick a month and a day.';
+  const dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+cr.month - 1]; if (+cr.day > dim) return 'That day is not in that month.';
+  if (!/^\d{4}$/.test(pin)) return 'The PIN needs 4 digits.';
+  if (pin !== pin2) return 'The two PINs do not match.';
+  return '';
+}
+function crStart() {
+  // mock: the new person walks into the Breneland street; the PIN and birthday are dropped here, not kept
+  const sp = JSON.parse(JSON.stringify(crP().spec)); sp.name = cr.name; sp.proportions = townProps; sp.pose = Object.assign({}, sp.pose, { turn: 0 });
+  buildTownScene();
+  const key = 't-me', old = people[key];
+  if (old) { town.remove(old.group); const i = walkers.findIndex(w => w.key === key); if (i >= 0) walkers.splice(i, 1); }
+  const p = makePerson(THREE, sp); p.group.userData.key = key; p.group.position.set(-8, 0.14, -1.2); town.add(p.group);
+  p.shadow = blob(0, 0, 0.7, 0.5); scene.remove(p.shadow); p.group.add(p.shadow); p.shadow.position.y = 0.004;
+  people[key] = p; xs[key] = -8; sceneOf[key] = 'breneland'; SCENES.breneland.specs[key] = sp;
+  if (!old) { SCENES.breneland.keys.push(key); order.push(key); }
+  const w = { p, key, x0: -8, dir: 1, z: 1.2, speed: 1.15, walkClip: sp.sex === 'm' ? 'Strut Walking' : 'Female Walk' }; walkers.push(w); p.setWalk(1);
+  loadClip(w.walkClip).then(c => { w.clip = c; p.setWalk(0); p.play(c, { t: nowT(), fade: 0 }); w.speed = c.speed * p.hipHeight; }).catch(() => {});
+  cr.made = { name: cr.name, birthday: `${cr.month}/${cr.day}` };
+  closeCreate(); setView('town'); buildWho();
+}
+function crGo() {
+  if (cr.step === 1 && cr.identity) cr.step = 2;
+  crRender(); crPlace();
+}
+function crBack() {
+  if (cr.step === 0) return closeCreate(true);
+  cr.step--; cr.pinError = ''; crRender(); crPlace();
+}
+crNext.onclick = () => {
+  if (cr.step === 6) { cr.pinError = crCheckForm(); if (cr.pinError) { D.getElementById('crerr').textContent = cr.pinError; return; } return crStart(); }
+  if (cr.step === 5 && !crP().spec.top) crApplyOutfit();
+  cr.step = Math.min(6, cr.step + 1); if (cr.step === 5) crApplyOutfit(); crRender(); crPlace();
+};
+D.getElementById('crback').onclick = crBack;
+D.getElementById('crclose').onclick = () => closeCreate(true);
+// skin tones: a column on the right, plus a colour wheel for anything else
+for (const c of SKIN_TONES) { const b = btn('', '', () => crSkin(c), { tone: c }); b.style.background = c; b.title = c; tonesUI.appendChild(b); }
+tonesUI.appendChild(btn('more', 'more', () => wheelUI.classList.toggle('hidden'), { act: 'more' }));
+function crSkin(c) {
+  cr.skin = c; for (const key of ['c-m', 'c-f']) people[key].setColour('skin', c);
+  cr.fill = clock.getElapsedTime(); crRender();
+}
+{
+  const disc = D.getElementById('wdisc'), light = D.getElementById('wlight');
+  const pick = (ev) => {
+    const r = disc.getBoundingClientRect(), x = ev.clientX - r.left - r.width / 2, y = ev.clientY - r.top - r.height / 2, rr = Math.hypot(x, y) / (r.width / 2);
+    if (rr > 1) return;
+    const hue = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, c = new THREE.Color().setHSL(hue / 360, Math.min(1, rr), +light.value / 100);
+    crSkin('#' + c.getHexString()); D.getElementById('wpick').style.background = '#' + c.getHexString();
+  };
+  disc.addEventListener('pointerdown', pick);
+}
+function openCreate() {
+  crEnsure();
+  Object.assign(cr, { step: 0, identity: null, base: null, build: 'average', skin: null, tab: 'face', outfit: 'casual', fill: null, pinError: '', name: '', month: '', day: '' });
+  cr.colors = { casual: {}, smart: {}, cozy: {} };
+  for (const key of ['c-m', 'c-f']) { const p = people[key], b = crBase(p.spec.sex); for (const s of SLOTS) p.wear(s, b[s] ?? null); p.setBuild(0.3); p.setFaceShape('classic'); p.setFace(b.face); p.setColour('skin', b.skin); }
+  dress.classList.add('hidden'); animPanel.classList.add('hidden'); dressBtn.classList.remove('on'); animBtn.classList.remove('on');
+  setView('create', true); D.getElementById('bar').classList.add('hidden'); createUI.classList.remove('hidden'); D.getElementById('hint').classList.add('hidden');
+  crRender(); crPlace();
+}
+function closeCreate(toOffice) {
+  createUI.classList.add('hidden'); tonesUI.classList.add('hidden'); wheelUI.classList.add('hidden');
+  D.getElementById('bar').classList.remove('hidden'); D.getElementById('hint').classList.remove('hidden'); crOffset();
+  if (toOffice) setView('all');
+}
+D.getElementById('createBtn').addEventListener('click', openCreate);
+
 buildWho();
 setView('all', true);
 
@@ -2184,6 +2465,7 @@ const loop = () => {
   }
   if (current === 'breneland') moveWalkers(t);
   for (const k of order) if (people[k].group.visible) people[k].update(t);
+  if (current === 'create') for (const k of ['c-m', 'c-f']) if (people[k] && people[k].group.visible) crPaint(people[k], clock.getElapsedTime());
   controls.update(); renderer.render(scene, camera); frames++;
 };
 renderer.setAnimationLoop(loop);
@@ -2191,11 +2473,14 @@ W.__flat = {
   get view() { return view; }, get scene() { return current; }, get flying() { return !!fly; }, get frames() { return frames; }, setView, setAngle,
   freeze(t) { frozen = t; }, get autoRotate() { return controls.autoRotate; },
   visible: () => order.filter(k => people[k].group.visible),
-  people: () => order.filter(k => !k.startsWith('t-')),
+  people: () => order.filter(k => !k.startsWith('t-') && !k.startsWith('c-')),
   townPeople: () => SCENES.breneland.keys.slice(), setTownProportions, setProportions: setTownProportions,
   setFaceShape: (k, f) => people[k].setFaceShape(f), faceShapes: () => Object.keys(FACE_SHAPES), beardStyles: () => BEARD_STYLES.slice(),
   outlines(on) { outlinesOn = on; setOutlines(THREE, { visible: on }); D.getElementById('outlineBtn').classList.toggle('on', on); },
   facing(k) { const d = new THREE.Vector3(); people[k].group.updateMatrixWorld(true); people[k].head.getWorldDirection(d); return Math.atan2(d.x, d.z); },   // camera yaw that looks the person in the face
+  create: { get state() { return JSON.parse(JSON.stringify({ step: cr.step, identity: cr.identity, base: cr.base, build: cr.build, skin: cr.skin, outfit: cr.outfit, key: crKey(), made: cr.made, err: cr.pinError })); },
+    spec: () => crKey() ? JSON.parse(JSON.stringify(people[crKey()].spec)) : null, shown: () => ['c-m', 'c-f'].filter(k => people[k] && people[k].group.visible),
+    grey: (k) => { let g = 0, n = 0; people[k].group.traverse(o => { if (o.isMesh && o.userData.ownMat) { n++; if (o.material !== o.userData.ownMat) g++; } }); return n ? g / n : 1; } },
   outlineOnFlat: (k) => { let n = 0; people[k].group.traverse(o => { if (o.userData.isOutline && (o.parent.material.isMeshBasicMaterial || o.parent.material.transparent)) n++; }); return n; },
   outlineCount: (k) => { let n = 0; people[k].group.traverse(o => { if (o.userData.isOutline) n++; }); return n; },
   get outlinesOn() { return outlineMaterial(THREE).visible; },

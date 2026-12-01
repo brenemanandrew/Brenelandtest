@@ -87,6 +87,30 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const [k, f, yaw] of [['walt', 'angular', 0.4], ['kofi', 'square', 0.1], ['theo', 'round', 0.3], ['theo', 'long', -0.5]]) for (const b of styles) beards.push({ k, pre: [['setFaceShape', k, f], ['wearOpt', k, 'beard', b]], look: ['head', yaw, 0.04, 2.0], label: `${k} (${f}) - ${b}` });
     await sheet('shot-beards.png', beards, styles.length);
   }
+  // Create: the character maker flow at phone size, one panel per step
+  if (!process.env.NO_CREATE) {
+    const cp = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    if (process.env.THREE_DIR) await cp.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(process.env.THREE_DIR, new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', ''))) }));
+    await cp.goto(page.url()); await cp.waitForFunction(() => window.__flat && window.__flat.frames > 2);
+    const tiles = [], labels = [];
+    const grab = async (label, wait = 450) => { await cp.waitForTimeout(wait); tiles.push((await cp.screenshot({ type: 'png' })).toString('base64')); labels.push(label); };
+    const tap = (sel) => cp.click(sel);
+    await tap('#createBtn'); await grab('0 Start');
+    await tap('#crbody button[data-act="new"]'); await grab('1 Identify');
+    await tap('#crbody button[data-id="nb"]'); await tap('#crbody button[data-base="f"]'); await grab('2 Build (NB: both bases)');
+    await tap('#crnext'); await grab('3 Skin: grey figure');
+    await tap('#tones button[data-tone="#a96e4e"]'); await grab('3 Skin: tone picked (fills from the feet up)', 1000);
+    await tap('#crnext'); await tap('#crbody button[data-shape="square"]'); await tap('#crbody button[data-beard="stubble"]'); await grab('4 Face');
+    await tap('#crbody button[data-tab="hair"]'); await tap('#crbody button[data-hair="long"]'); await tap('#crbody button[data-hcol="#3a2a22"]'); await grab('4 Hair');
+    await tap('#crnext'); await tap('#crbody button[data-outfit="cozy"]'); await tap('#crbody [data-piece="outer"] button[data-col="#3f6a3b"]'); await grab('5 Outfit');
+    await tap('#crnext'); await cp.fill('#crname', 'Robin'); await cp.selectOption('#crmonth', '6'); await cp.selectOption('#crday', '21'); await cp.fill('#crpin', '1234'); await cp.fill('#crpin2', '1234'); await grab('6 Name, birthday, PIN');
+    await tap('#crnext'); await cp.waitForFunction(() => window.__flat.walkerInfo().some(w => w.key === 't-me' && w.clip), null, { timeout: 15000 }).catch(() => {});
+    await cp.waitForTimeout(1500); await cp.evaluate(() => window.__flat.freeze(3.0)); await cp.waitForTimeout(200); await cp.evaluate(() => { const F = window.__flat; F.look('t-me', 'head', F.facing('t-me') + 0.7, 0.15, 6); }); await grab('Start: walking in Breneland', 600);
+    await cp.close();
+    const n = tiles.length, cols = 6, tw = 260, th = 563, c = await browser.newPage({ viewport: { width: cols * tw, height: Math.ceil(n / cols) * (th + 22) }, deviceScaleFactor: 1 });
+    await c.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${tw}px);background:#fff;font:600 13px system-ui">${tiles.map((b, i) => `<div><div style="height:22px;padding-left:6px">${labels[i]}</div><img src="data:image/png;base64,${b}" style="width:${tw}px;height:${th}px;display:block"></div>`).join('')}</body>`);
+    await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, 'shot-create.png') }); await c.close(); console.log('saved shot-create.png');
+  }
   // Breneland: the street corner in both proportions, side by side
   const towns = [];
   for (const pr of ['game', 'built']) {

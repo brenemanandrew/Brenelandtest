@@ -320,6 +320,7 @@ export function makePerson(THREE, spec = {}) {
       return person.wear(slot, typeof v === 'object' ? Object.assign({}, v, { color: c, lapel: undefined }) : c);
     },
     setBuild(b) { S.build = b; buildAll(); return person; },
+    setFace(f) { S.face = Object.assign({}, S.face, f); buildFaceSlot(); update(lastT); return person; },   // expression, lips, brows, blush
     setFaceShape(f) { S.faceShape = FACE_SHAPES[f] ? f : 'classic'; const w = ctx.walk; buildAll(); ctx.walk = w; return person; },
     setWalk(k) { ctx.walk = clamp(k || 0, 0, 1); return person; },
     // play a decoded clip (decodeClip), fading from whatever is showing; play(null) goes back to the procedural idle

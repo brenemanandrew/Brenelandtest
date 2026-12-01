@@ -321,6 +321,68 @@ try {
   const p = await stats(page); ok(p.green > 5 && p.purple > 5 && p.red > 5, `phone portrait: all three still in view (green ${p.green}, purple ${p.purple}, red ${p.red})`);
   const bar = await page.$eval('#bar', e => e.getBoundingClientRect().toJSON());
   ok(bar.left >= 0 && bar.right <= 390 && bar.bottom <= 844, 'phone portrait: buttons fit the screen');
+
+  // Create: the character maker flow at phone size, for M, NB and F, start to finish
+  {
+    const reqs = [], rq = (r) => reqs.push(r.url()); page.on('request', rq);
+    const st = () => page.evaluate(() => window.__flat.create.state);
+    const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(120); };
+    const shown = () => page.evaluate(() => window.__flat.create.shown());
+    const big = async (sel) => page.$eval(sel, e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); });
+    for (const [id, base, build, tone, shape, beard, hair, outfit] of [['m', 'm', 'athletic', '#8f5a3e', 'square', 'chinstrap', 'buzz', 'smart'], ['nb', 'f', 'plus', '#eec1a0', 'heart', 'none', 'long', 'cozy'], ['f', 'f', 'average', '#4f2d20', 'angular', 'none', 'curly', 'casual']]) {
+      await tap('#createBtn');
+      const s0 = await st();
+      ok(s0.step === 0 && await page.$eval('#create', e => !e.classList.contains('hidden')) && (await page.$$('#crbody input')).length === 2 && /mock only/i.test(await page.$eval('#crbody', e => e.textContent)), `${id}: Create opens on the start screen with Create character and a mock log in (name and PIN, marked mock only)`);
+      await tap('#crbody button[data-act="new"]');
+      ok((await st()).step === 1 && (await shown()).length === 2 && await big('#crbody button[data-id="m"]') >= 44, `${id}: "How do you identify?" with M, NB, F as big buttons and a live preview`);
+      await tap(`#crbody button[data-id="${id}"]`);
+      const s2 = await st();
+      ok(s2.step === 2 && (id === 'nb' ? (await shown()).length === 2 && (await page.$$('#crbody button[data-base]')).length === 2 : (await shown()).join() === 'c-' + id), `${id}: build step` + (id === 'nb' ? ' shows both bases to pick from' : ' shows the ' + (id === 'm' ? 'male' : 'female') + ' base'));
+      if (id === 'nb') { ok(await page.$eval('#crnext', b => b.disabled), 'nb: Next waits until a body is picked'); await tap(`#crbody button[data-base="${base}"]`); }
+      await tap(`#crbody button[data-build="${build}"]`);
+      const sp2 = await page.evaluate(() => window.__flat.create.spec());
+      ok(sp2.sex === base && sp2.proportions === 'game' && Math.abs(sp2.build - { average: 0.3, athletic: 0.08, plus: 0.85 }[build]) < 1e-6, `${id}: ${build} sets the build preset (${sp2.build}) on the ${base} base in game proportions`);
+      await tap('#crnext');
+      ok((await st()).step === 3 && await page.$eval('#tones', e => !e.classList.contains('hidden')) && (await page.$$('#tones button[data-tone]')).length === 12 && (await page.$$('#tones button[data-act="more"]')).length === 1, `${id}: skin step shows 12 tones and a "more" button`);
+      ok(await page.evaluate(() => window.__flat.create.grey(window.__flat.create.state.key)) === 1 && await page.$eval('#crnext', b => b.disabled), `${id}: the figure is all grey until a tone is picked`);
+      await tap(`#tones button[data-tone="${tone}"]`);
+      const mid = await page.evaluate(() => window.__flat.create.grey(window.__flat.create.state.key));
+      await page.waitForTimeout(1100);
+      const after = await page.evaluate(() => [window.__flat.create.grey(window.__flat.create.state.key), window.__flat.create.spec().skin]);
+      ok(after[0] === 0 && after[1] === tone && mid < 1, `${id}: picking ${tone} fills the figure with colour (grey share ${mid.toFixed(2)} a moment later, 0 after the fill)`);
+      if (id === 'f') { await tap('#tones button[data-act="more"]'); ok(await page.$eval('#wheel', e => !e.classList.contains('hidden')), 'f: "more" opens the colour wheel'); const box = await page.$eval('#wdisc', e => e.getBoundingClientRect().toJSON()); await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.4); await page.waitForTimeout(100); ok((await st()).skin !== tone, 'f: a tap on the wheel sets a custom skin colour'); await tap(`#tones button[data-tone="${tone}"]`); }
+      await tap('#crnext');
+      ok((await st()).step === 4 && (await page.$$('#crbody button[data-tab]')).length === 2, `${id}: face and hair step with two tabs`);
+      await tap(`#crbody button[data-shape="${shape}"]`); await tap('#crbody button[data-expr="laugh"]'); await tap(`#crbody button[data-beard="${beard}"]`);
+      await tap('#crbody button[data-tab="hair"]'); await tap(`#crbody button[data-hair="${hair}"]`); await tap('#crbody button[data-hcol="#a36a3c"]');
+      const sp4 = await page.evaluate(() => window.__flat.create.spec());
+      ok(sp4.faceShape === shape && sp4.face.expression === 'laugh' && (beard === 'none' ? !sp4.beard : sp4.beard.style === beard) && sp4.hair.style === hair && sp4.hair.color === '#a36a3c', `${id}: face shape ${shape}, expression, facial hair ${beard}, hair ${hair} and its colour all apply live`);
+      await tap('#crnext');
+      ok((await st()).step === 5 && (await page.$$('#crbody button[data-outfit]')).length === 3 && !(await page.$('#crbody [data-slot]')), `${id}: outfit step offers 3 starter outfits (no full slot picker)`);
+      await tap(`#crbody button[data-outfit="${outfit}"]`); await tap('#crbody [data-piece="top"] button[data-col="#e25b4c"]');
+      const sp5 = await page.evaluate(() => window.__flat.create.spec());
+      ok(sp5.top.color === '#e25b4c' && (outfit === 'casual' ? !sp5.outer : !!sp5.outer), `${id}: ${outfit} is worn and a swatch recolours its top`);
+      // Back goes back a step and keeps the answers
+      await tap('#crback'); ok((await st()).step === 4 && (await page.evaluate(() => window.__flat.create.spec())).faceShape === shape, `${id}: Back goes to the previous step and keeps what was picked`); await tap('#crnext');
+      await tap('#crnext');
+      ok((await st()).step === 6 && (await page.$$('#crmonth option')).length === 13 && (await page.$$('#crday option')).length === 32 && !(await page.$('#create input[id*="year"]')), `${id}: name, birthday as month and day (no year) and PIN`);
+      await page.fill('#crname', 'Test ' + id); await page.selectOption('#crmonth', '2'); await page.selectOption('#crday', '30'); await page.fill('#crpin', '1234'); await page.fill('#crpin2', '1234'); await tap('#crnext');
+      ok(/not in that month/.test((await st()).err), `${id}: 30 February is refused`);
+      await page.selectOption('#crday', '14'); await page.fill('#crpin2', '4321'); await tap('#crnext');
+      ok(/do not match/.test((await st()).err) && (await st()).step === 6, `${id}: two different PINs are refused`);
+      await page.fill('#crpin', '12a4'); await page.fill('#crpin2', '12a4'); await tap('#crnext');
+      ok(/4 digits/.test((await st()).err), `${id}: a PIN that is not 4 digits is refused`);
+      await page.fill('#crpin', '2468'); await page.fill('#crpin2', '2468'); await tap('#crnext'); await page.waitForTimeout(600);
+      await page.waitForFunction(() => window.__flat.walkerInfo().some(w => w.key === 't-me' && w.clip), null, { timeout: 15000 }).catch(() => {});
+      const fin = await page.evaluate(() => ({ scene: window.__flat.scene, w: window.__flat.walkerInfo().find(w => w.key === 't-me'), name: window.__flat.spec('t-me').name, vis: window.__flat.visible().includes('t-me'), panel: document.getElementById('create').classList.contains('hidden'), store: Object.keys(sessionStorage).length + Object.keys(localStorage).length }));
+      ok(fin.scene === 'breneland' && fin.vis && fin.panel && fin.name === 'Test ' + id && fin.w && /Walk/.test(fin.w.clip) && fin.store === 0, `${id}: Start drops "${fin.name}" into the Breneland street walking (${fin.w && fin.w.clip}), nothing stored`);
+    }
+    await tap('#createBtn'); await tap('#crback');
+    ok(await page.evaluate(() => window.__flat.scene === 'office' && document.getElementById('create').classList.contains('hidden') && !document.getElementById('bar').classList.contains('hidden')), 'Back on the start screen leaves Create for the office');
+    ok(await page.evaluate(() => window.__flat.townPeople().filter(k => k === 't-me').length === 1), 'a second Start replaces the first new person (one in the street)');
+    page.off('request', rq); const host = new URL(page.url()).host;
+    ok(reqs.every(u => new URL(u).host === host || u.startsWith('https://cdn.jsdelivr.net/npm/three@0.170.0/')), `Create makes no network calls beyond the page's own files (${reqs.length} requests, all local)`);
+  }
 } catch (e) { ok(false, 'exception: ' + e.message); }
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await close();
