@@ -170,7 +170,8 @@ public class MVRScript : UnityEngine.MonoBehaviour
 // VaM's morphs (stand-ins): the person's "geometry" storable is a DAZCharacterSelector
 public class DAZMorph { public string displayName, morphName; public float morphValue, min, max; }
 public class GenerateDAZMorphsControlUI { public List<DAZMorph> GetMorphs() { return null; } }
-public class DAZCharacterSelector : JSONStorable { public GenerateDAZMorphsControlUI morphsControlUI; }
+public class DAZCharacterSelector : JSONStorable { public GenerateDAZMorphsControlUI morphsControlUI; public DAZClothingItem[] clothingItems; public void SetActiveClothingItem(DAZClothingItem item, bool active, bool fromRestore = false) { } }
+public class DAZClothingItem : UnityEngine.MonoBehaviour { public bool active; public string uid, displayName; }
 
 namespace UnityEngine.Rendering { public enum ShadowCastingMode { Off, On } }
 // for BreneCall.cs (the video call): render texture, light, controller states
