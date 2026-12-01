@@ -136,7 +136,8 @@ const ttsCache = new Map(); const ttsKey = t => String(t).toLowerCase().replace(
 // small change of pace that belongs to the character.
 /* Little Shepersville's women each get their own voice from the PC's voice set when it has one (first match wins); otherwise the usual voice at their own pace */
 const STORY_VOICES = { zoe: ['af_nicole', 'af_sky', 'af_jessica', 'af_river'], belinda: ['ef_dora', 'af_kore', 'af_aoede', 'af_sarah'], margo: ['bf_emma', 'bf_isabella', 'bf_alice', 'af_alloy'], wizra: [] };
-function castVoice(name, pitch) { const want = STORY_VOICES[String(name).toLowerCase()]; if (want) { const have = new Set((brain.voices || []).map(v => v.id)), id = want.find(v => have.has(v)); if (id) return { voice: id, speed: String(name).toLowerCase() === 'margo' ? 1.04 : 1 }; } let h = 0; for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const p = Math.max(0.7, Math.min(1.3, +pitch || 1)), pace = 0.94 + ((h >>> 5) % 5) * 0.03; return { voice: db.settings.ttsVoice || 'af_heart', speed: Math.max(0.6, Math.min(1.6, pace / p)) }; }
+function castVoice(name, pitch) { const nm = String(name).toLowerCase(), mine = (db.storyVoices || {})[nm]; if (mine && mine.voice && (brain.voices || []).some(v => v.id === mine.voice)) return { voice: mine.voice, speed: Math.max(0.7, Math.min(1.4, +mine.speed || 1)) };   /* the voice the player picked for her (story Voices screen) */
+  const want = STORY_VOICES[nm]; if (want) { const have = new Set((brain.voices || []).map(v => v.id)), id = want.find(v => have.has(v)); if (id) return { voice: id, speed: String(name).toLowerCase() === 'margo' ? 1.04 : 1 }; } let h = 0; for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const p = Math.max(0.7, Math.min(1.3, +pitch || 1)), pace = 0.94 + ((h >>> 5) % 5) * 0.03; return { voice: db.settings.ttsVoice || 'af_heart', speed: Math.max(0.6, Math.min(1.6, pace / p)) }; }
 // Sounds, for the voice only. A speech engine reads "Mmmmmm" or "Aaaah" as letters ("em em em"). Before a line is spoken, the
 // noises people write are turned into spellings a voice says as a sound, and stretched words ("sooooo", "nooo") are pulled back
 // to the real word. The text on screen is not changed.
@@ -1041,6 +1042,11 @@ async function handle(req, res) {
       if (url.pathname.startsWith('/api/story/')) { const act = url.pathname.slice(11), S = db.story, post = req.method === 'POST', b = post ? await readBody(req) : {};
         const done = r => { if (r && r.error) return json(res, r.code || 400, { error: r.error }); save(); return json(res, 200, r); };
         if (act === 'state' && !post) return json(res, 200, S ? LS.view(S) : { on: false });
+        /* each person's voice, picked by the player from the voices the PC has (Kokoro); '' goes back to the default */
+        if (act === 'voices') { const choices = db.storyVoices || (db.storyVoices = {});
+          if (post) { const who = String(b.who || ''); if (!['wizra', 'zoe', 'belinda', 'margo'].includes(who)) return json(res, 400, { error: 'who?' }); const v = String(b.voice || ''); if (v && !(brain.voices || []).some(x => x.id === v)) return json(res, 400, { error: 'That voice is not on your PC.' }); choices[who] = v ? { voice: v, speed: Math.max(0.7, Math.min(1.4, +b.speed || 1)) } : null; save(); }
+          const now = {}; for (const w of ['wizra', 'zoe', 'belinda', 'margo']) { const cv = castVoice(w); now[w] = { voice: cv.voice, speed: +cv.speed.toFixed(2), picked: !!(choices[w] && choices[w].voice) }; }
+          return json(res, 200, { online: !!brain.ws && !!brain.tts, voices: brain.voices || [], now }); }
         if (act === 'selfies' && !post) return json(res, 200, LS.selfies(S));
         if (act === 'start' && post) { if (S && S.on && !b.again) return json(res, 409, { error: 'A story is already running. Send again: true to start over (the old one is kept as a backup).' }); if (S) db.storyOld = S; db.story = LS.start(b.name || USER_NAME, S); return done(LS.view(db.story)); }
         if (!post) return json(res, 404, { error: 'no such route' });
@@ -1324,9 +1330,10 @@ async function handle(req, res) {
         if (req.method === 'DELETE') { const file = String(url.searchParams.get('file') || ''); if (!/^[a-z]+(-\d+)?\.wav$/.test(file)) return json(res, 400, { error: 'file?' }); try { fs.unlinkSync(path.join(SOUND_DIR, file)); } catch {} soundList = null; return json(res, 200, { ok: true, have: sounds() }); }
         return json(res, 200, { names: SOUND_NAMES, inLines: NOISES.map(n => n[0]), have: sounds(), format: 'WAV, 16 bit, one channel, 24000 Hz' }); }
       if (url.pathname === '/api/tts' && req.method === 'POST') {
-        const { text, cast, pitch } = await readBody(req);
+        const { text, cast, pitch, voice: tryVoice, speed: trySpeed } = await readBody(req);
         const line = String(text || '').trim().slice(0, 800);
         if (!line) return json(res, 400, { error: 'empty' });
+        if (tryVoice) { if (!(brain.voices || []).some(v => v.id === tryVoice)) return json(res, 400, { error: 'no such voice' }); try { const wav = Buffer.from(await ttsJob(line, String(tryVoice), Math.max(0.7, Math.min(1.4, +trySpeed || 1))), 'base64'); res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'cache-control': 'no-store' }); return res.end(wav); } catch (e) { return json(res, 503, { error: e.message }); } }   /* a preview in a voice not picked yet (story Voices screen) */
         try {
           const wav = Buffer.from(await voiced(line, typeof cast === 'string' && cast.trim() ? cast.trim().slice(0, 30) : '', pitch), 'base64');
           res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'cache-control': 'no-store' });
