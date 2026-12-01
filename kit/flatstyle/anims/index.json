@@ -1,0 +1,385 @@
+{
+ "layout": 67,
+ "clips": [
+  {
+   "name": "Happy Idle",
+   "group": "Idle",
+   "file": "happy-idle.json",
+   "fps": 15,
+   "frames": 30,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Bored",
+   "group": "Idle",
+   "file": "bored.json",
+   "fps": 15,
+   "frames": 160,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Bashful",
+   "group": "Idle",
+   "file": "bashful.json",
+   "fps": 15,
+   "frames": 165,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Yawn",
+   "group": "Idle",
+   "file": "yawn.json",
+   "fps": 15,
+   "frames": 125,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Arm Stretching",
+   "group": "Idle",
+   "file": "arm-stretching.json",
+   "fps": 15,
+   "frames": 133,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Female Walk",
+   "group": "Moves",
+   "file": "female-walk.json",
+   "fps": 30,
+   "frames": 35,
+   "loop": true,
+   "speed": 1.2,
+   "prop": null
+  },
+  {
+   "name": "Strut Walking",
+   "group": "Moves",
+   "file": "strut-walking.json",
+   "fps": 30,
+   "frames": 43,
+   "loop": true,
+   "speed": 0.837,
+   "prop": null
+  },
+  {
+   "name": "Running",
+   "group": "Moves",
+   "file": "running.json",
+   "fps": 30,
+   "frames": 19,
+   "loop": true,
+   "speed": 3.7,
+   "prop": null
+  },
+  {
+   "name": "Left Turn",
+   "group": "Moves",
+   "file": "left-turn.json",
+   "fps": 30,
+   "frames": 28,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Right Turn",
+   "group": "Moves",
+   "file": "right-turn.json",
+   "fps": 30,
+   "frames": 28,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Picking Up",
+   "group": "Moves",
+   "file": "picking-up.json",
+   "fps": 15,
+   "frames": 143,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Carrying",
+   "group": "Moves",
+   "file": "carrying.json",
+   "fps": 15,
+   "frames": 150,
+   "loop": true,
+   "speed": 0,
+   "prop": "box"
+  },
+  {
+   "name": "Opening Door Inwards",
+   "group": "Moves",
+   "file": "opening-door-inwards.json",
+   "fps": 15,
+   "frames": 96,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Telling A Secret",
+   "group": "Talk",
+   "file": "telling-a-secret.json",
+   "fps": 15,
+   "frames": 163,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Shaking Head No",
+   "group": "Talk",
+   "file": "shaking-head-no.json",
+   "fps": 15,
+   "frames": 27,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Disappointed",
+   "group": "Talk",
+   "file": "disappointed.json",
+   "fps": 15,
+   "frames": 63,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Surprised",
+   "group": "Talk",
+   "file": "surprised.json",
+   "fps": 15,
+   "frames": 60,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Shrugging",
+   "group": "Talk",
+   "file": "shrugging.json",
+   "fps": 15,
+   "frames": 30,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Drinking",
+   "group": "Hands",
+   "file": "drinking.json",
+   "fps": 15,
+   "frames": 133,
+   "loop": true,
+   "speed": 0,
+   "prop": "glass"
+  },
+  {
+   "name": "Talking On A Cell Phone",
+   "group": "Hands",
+   "file": "talking-on-a-cell-phone.json",
+   "fps": 15,
+   "frames": 559,
+   "loop": true,
+   "speed": 0,
+   "prop": "phone"
+  },
+  {
+   "name": "Texting While Standing",
+   "group": "Hands",
+   "file": "texting-while-standing.json",
+   "fps": 15,
+   "frames": 354,
+   "loop": true,
+   "speed": 0,
+   "prop": "phone"
+  },
+  {
+   "name": "Stand To Sit",
+   "group": "Sit",
+   "file": "stand-to-sit.json",
+   "fps": 15,
+   "frames": 34,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Sitting Idle",
+   "group": "Sit",
+   "file": "sitting-idle.json",
+   "fps": 15,
+   "frames": 65,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Talking",
+   "group": "Sit",
+   "file": "talking.json",
+   "fps": 15,
+   "frames": 75,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Sitting Talking",
+   "group": "Sit",
+   "file": "sitting-talking.json",
+   "fps": 15,
+   "frames": 675,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Sitting Laughing",
+   "group": "Sit",
+   "file": "sitting-laughing.json",
+   "fps": 15,
+   "frames": 125,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Sitting Drinking",
+   "group": "Sit",
+   "file": "sitting-drinking.json",
+   "fps": 15,
+   "frames": 228,
+   "loop": true,
+   "speed": 0,
+   "prop": "glass"
+  },
+  {
+   "name": "Sit To Stand",
+   "group": "Sit",
+   "file": "sit-to-stand.json",
+   "fps": 15,
+   "frames": 34,
+   "loop": false,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Dancing",
+   "group": "Dance",
+   "file": "dancing.json",
+   "fps": 30,
+   "frames": 642,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Swing Dancing",
+   "group": "Dance",
+   "file": "swing-dancing.json",
+   "fps": 30,
+   "frames": 627,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Twist Dance",
+   "group": "Dance",
+   "file": "twist-dance.json",
+   "fps": 30,
+   "frames": 283,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Chicken Dance",
+   "group": "Dance",
+   "file": "chicken-dance.json",
+   "fps": 30,
+   "frames": 143,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Fishing Cast",
+   "group": "Fishing",
+   "file": "fishing-cast.json",
+   "fps": 15,
+   "frames": 131,
+   "loop": false,
+   "speed": 0,
+   "prop": "rod"
+  },
+  {
+   "name": "Fishing Idle",
+   "group": "Fishing",
+   "file": "fishing-idle.json",
+   "fps": 15,
+   "frames": 53,
+   "loop": true,
+   "speed": 0,
+   "prop": "rod"
+  },
+  {
+   "name": "Female Standing Pose",
+   "group": "Poses",
+   "file": "female-standing-pose.json",
+   "fps": 15,
+   "frames": 1,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Male Standing Pose",
+   "group": "Poses",
+   "file": "male-standing-pose.json",
+   "fps": 15,
+   "frames": 1,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Female Dance Pose",
+   "group": "Poses",
+   "file": "female-dance-pose.json",
+   "fps": 15,
+   "frames": 1,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  },
+  {
+   "name": "Female Action Pose",
+   "group": "Poses",
+   "file": "female-action-pose.json",
+   "fps": 15,
+   "frames": 1,
+   "loop": true,
+   "speed": 0,
+   "prop": null
+  }
+ ]
+}

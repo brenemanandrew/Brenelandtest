@@ -41,6 +41,25 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await snap('shot-front.png', 'all', 0);
   await snap('shot-angle.png', 'all', 0.62, 0.16, 1.18);
   await snap('shot-party.png', 'party', 0, 0.06);
+  // Mixamo clips: a contact sheet of people mid-clip
+  if (!process.env.NO_ANIM) {
+    const items = [['grace', 'Happy Idle', 1, 0.5], ['theo', 'Female Walk', 0.3, 0.9], ['mia', 'Sitting Talking', 3, 0.6], ['kofi', 'Dancing', 4, 0.3],
+      ['walt', 'Talking On A Cell Phone', 12, 0.6], ['ama', 'Swing Dancing', 6, 0.4], ['rosa', 'Carrying', 4, 0.6], ['theo', 'Fishing Cast', 3, 0.9],
+      ['grace', 'Stand To Sit', 2.2, 0.7], ['mia', 'Twist Dance', 3, 0.3], ['kofi', 'Picking Up', 3.2, 0.9], ['ama', 'Texting While Standing', 6, 0.5]];
+    const ap = await browser.newPage({ viewport: { width: 420, height: 560 }, deviceScaleFactor: 1 });
+    if (process.env.THREE_DIR) await ap.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(process.env.THREE_DIR, new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', ''))) }));
+    await ap.goto(page.url()); await ap.waitForFunction(() => window.__flat && window.__flat.frames > 2);
+    await ap.addStyleTag({ content: '#bar,#title,#hint{display:none!important}' });
+    const tiles = [];
+    for (const [k, clip, t, yaw] of items) {
+      await ap.evaluate(async ([k, clip, t, yaw]) => { const F = window.__flat; F.setView(k, true); F.freeze(0); await F.playClip(k, clip, { fade: 0, t: 0 }); F.noBlink(k); F.freeze(t); F.setAngle(yaw, 0.12, 1.05); }, [k, clip, t, yaw]);
+      await ap.waitForTimeout(400); tiles.push((await ap.screenshot({ type: 'png' })).toString('base64'));
+    }
+    await ap.close();
+    const c = await browser.newPage({ viewport: { width: 4 * 300, height: 3 * 400 }, deviceScaleFactor: 1 });
+    await c.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,300px)">${tiles.map((b, i) => `<div style="position:relative"><img src="data:image/png;base64,${b}" style="width:300px;height:400px;display:block"><div style="position:absolute;bottom:6px;left:6px;font:600 13px system-ui;background:#fffd;padding:2px 6px;border-radius:6px">${items[i][1]}</div></div>`).join('')}</body>`);
+    await c.waitForTimeout(300); await c.screenshot({ path: path.join(out, 'shot-anim.png') }); await c.close(); console.log('saved shot-anim.png');
+  }
   // Breneland: the street corner in both proportions, side by side
   const towns = [];
   for (const pr of ['game', 'built']) {

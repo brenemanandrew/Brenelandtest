@@ -11,6 +11,8 @@ Open `index.html` (it only needs three.js 0.170 from the CDN). Drag to turn, pin
 - **Turntable** spins the view.
 - **Tap a person**: they hop and wave, and become the one the dress-up panel edits.
 - **Dress up**: per slot a row of options and colour swatches; changes are live.
+- **Animate**: Mixamo clips in groups (Idle, Moves, Talk, Hands, Sit, Dance, Fishing, Poses) for the selected person or everyone
+  in the scene, with crossfades; **Natural** goes back to the procedural idle.
 
 ![front](shot-front.png)
 ![angle](shot-angle.png)
@@ -49,6 +51,38 @@ kofi.setWalk(1);                                               // legs and arms 
 kofi.setProportions('game');                                   // 'game' (Breneland's Mii-like) or 'built'
 kofi.greet(clock.getElapsedTime());                            // hop and wave once
 ```
+
+## Mixamo clips (`anims/`)
+Andrew's 38 Mixamo clips (Y Bot, motion only) are converted by `convert-mixamo.mjs` (three.js FBXLoader in Node) into small JSON clips
+in `anims/` plus `anims/index.json`. The FBX files stay out of the repo.
+
+Each frame keeps only what the flat-style rig uses, quantised to thousandths: 67 numbers.
+- Hips offset (in hip heights) and rotation.
+- Chest rotation in the hips frame, and head rotation in the chest frame.
+- Per arm, in the chest frame: shoulder offset, upper arm and forearm directions, finger and thumb-side directions, a finger curl.
+- Per leg, in the hips frame: thigh and shin directions and the foot's rotation.
+
+Walks, runs, turns and dances are kept at 30 fps, the rest at 15. All 38 clips total about 1.5 MB. Andrew's "Talking" FBX turned
+out to be seated (its hips stay low throughout), so it is in the Sit group and gets a chair. To reconvert:
+`node kit/flatstyle/convert-mixamo.mjs <three package dir> <folder of .fbx>`.
+
+**Retargeting** uses rotations and directions, not positions, so a clip fits every build and both proportions. The hips offset
+scales by the person's hip height.
+- The hips and chest turn about their own pivots, and the head turns in the chest.
+- Arms go through the same two-bone solver as the poses, so arm surfaces, sleeves, hands and props keep working.
+- Legs now have knees: thigh and shin are one continuous surface, and trousers follow the same path.
+- Shoes take the foot's rotation, and the feet are kept above the floor.
+- Skirts and long jackets are pushed out of the way of the thighs and shins every frame.
+- Fingers curl from the clip.
+- The springy layer stays on top: breathing, bob, blinks, hair lag and talking mouths. Talking clips open the mouth.
+
+**In use:** `person.play(clip, { fade })` crossfades from whatever is showing (another clip or the procedural idle), and
+`person.stop()` fades back.
+- Sitting clips bring a simple chair, set under the clip's lowest hip height.
+- Drinking clips put a glass in the hand that lifts, the phone clips a phone, the fishing clips a rod, and Carrying a box
+  between the hands.
+- In the Breneland scene the two walkers play the walk clips and move along the street at the clip's stride speed. The
+  others idle or talk.
 
 ## Body and slots (the modular part)
 A person is a **body** plus **parts in slots**.

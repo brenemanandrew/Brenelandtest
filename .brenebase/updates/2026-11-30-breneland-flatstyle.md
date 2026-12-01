@@ -1,9 +1,9 @@
 ---
 project: breneland
 by: Claude (cloud session)
-date: 2026-11-30
+date: 2026-12-01
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle): modular people, party group, dress up, Breneland concept
+title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations
 ---
 ## Done
 - kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
@@ -36,8 +36,17 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, party gro
   - Breneland concept scene: a street corner in the game's look (tar, sidewalk, kerb, yellow line, pastel clapboard houses, picket fence, low-poly trees, lamps, the game's 3-step toon ramp, edge lines on buildings). All seven people stand in two groups, and two walk the sidewalk, under a game-like camera. A toggle switches between the proportions as built and Breneland's Mii-like proportions (head x 1.95, legs x 0.7, arms x 0.76, 12 percent wider), based on human.js and bodies-geo.js.
   - New shots: shot-breneland.png (both proportions side by side) and shot-phone.png (the party at 390x844); close-ups and party shots updated.
 
+- Round 5 (Mixamo animations):
+  - 38 of Andrew's Mixamo clips (Drive folder Mixamo, duplicates with " (1)" skipped) converted by kit/flatstyle/convert-mixamo.mjs into kit/flatstyle/anims/ (JSON, about 1.5 MB in total; the "Talking" FBX is a seated clip, so it is in the Sit group). The FBX files stay out of the repo.
+  - The clips: Happy Idle, Bored, Bashful, Yawn, Arm Stretching, Female Walk, Strut Walking, Running, Left Turn, Right Turn, Picking Up, Carrying, Opening Door Inwards, Talking, Telling A Secret, Shaking Head No, Disappointed, Surprised, Shrugging, Drinking, Talking On A Cell Phone, Texting While Standing, Stand To Sit, Sitting Idle, Sitting Talking, Sitting Laughing, Sitting Drinking, Sit To Stand, Dancing, Swing Dancing, Twist Dance, Chicken Dance, Fishing Cast, Fishing Idle, Female Standing Pose, Male Standing Pose, Female Dance Pose, Female Action Pose.
+  - Retargeted onto the flat-style people by rotations and directions, so every clip fits every build and both proportions. Legs now have knees (thigh and shin as one surface, trousers along it). Shoes follow the feet and the feet stay above the floor. Skirts and long jackets drape over the moving legs. Fingers curl from the clip.
+  - Props: a glass for the drinking clips, a phone for the phone clips, a rod for fishing, a box for Carrying, and a chair for the sitting clips.
+  - Animate panel in the viewer: clips grouped as Idle, Moves, Talk, Hands, Sit, Dance, Fishing and Poses, for the selected person or everyone in the scene. Clips crossfade, and Natural goes back to the procedural idle. If clips cannot load, the procedural idle keeps playing.
+  - Breneland: the two walkers play Strut Walking and Female Walk and move at the clip's stride speed; the others idle or talk.
+  - The seams moved so skin cannot show at the waist when the chest bends against the hips. Tucked waists, belts and waistbands have more room.
+
 ## Tested
-- node kit/flatstyle/test.mjs: 47 passed, 0 failed:
+- node kit/flatstyle/test.mjs: 54 passed, 0 failed:
   - no page errors; index.html loads only three.js 0.170 from cdn.jsdelivr.net; the inline copy matches flatstyle.js; no em dashes;
   - all 7 people load; every person has 2 eye marks and a mouth; every hand has 4 fingers and a thumb; shoes are real (about 6 to 7.5 cm tall, more than one piece);
   - the idle animation moves; the Office and Party buttons work, as does a button per person; the turntable works;
@@ -48,10 +57,17 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, party gro
   - no torso or leg skin shows through any garment. This is a ray test along about 50,000 skin normals: 7 people, at rest and at the greet's peak squash and stretch;
   - arm skin pokes through sleeves at no more than 10 points per person, all at bent cuffs;
   - the Breneland scene shows all seven, and the proportions toggle switches head size and height.
+  - the clip index loads (38 clips);
+  - every clip plays on every person (38 x 7, two frames each) with the shoes at or above the floor;
+  - the skin-through-cloth probe at two frames of every clip on a suit, a skirt and a long cardigan finds at most 3 rays per frame (the worst are Mia in Male Standing Pose and Female Action Pose, at the waist);
+  - a missing clip leaves the natural idle playing;
+  - the Animate panel and its chips work;
+  - the Breneland walkers play the walk clips at stride speed.
 - Looked at every person at 0, 45, 90, 135, 180 degrees and at close-ups of faces, hands and feet, and fixed what showed up: a cardigan hem cut by wide trousers, a hip hand through the cardigan, skin showing at the shoulder under a sleeveless top, a chin arm through the chest, a gap at the crotch during the hop.
 - Screenshots and test ran with three.js served from a local npm copy (THREE_DIR), headless Chromium with SwiftShader.
 
 ## Not tested
+- How every clip looks: about 25 of the 38 were looked at in rendered frames; the rest only passed the automatic checks.
 - How the concept sits next to the real game: it is a rebuild from screenshots and code, not run inside Breneland-Next (no ink outline pass on the people, no game rig).
 - Loading three.js from the real CDN in a browser.
 - A real phone or touch input (tap-to-greet tested with a mouse click in headless Chromium).
@@ -78,7 +94,8 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, party gro
   - Glasses arms are thin straight lines.
   - A few arm points still show at the cuff when a wrist is bent hard (hip, toast, wave).
   - Faces at full-scene zoom on a phone are readable but small, because the whole group is framed to fit the width.
-  - The walkers' legs swing straight (no knees).
+  - The walkers' legs swing straight in the procedural walk (the clip walks have knees).
+  - Clips: a few cuff points still show at hard-bent wrists. The skin-through-cloth probe reports thigh contacts under Mia's skirt in many clips, while the renders show no skin there, so the probe is noisy for skirts. Some poses (Male Standing Pose, Female Dance Pose) look odd on these bodies. Running drifts sideways a little, and there are no feet-planting corrections beyond keeping the feet above the floor.
 - Modularity: swapping one garment rebuilds the garment layers together (top, tie, bottom, belt, outer, necklace, shoes) because they depend on each other. setBuild and a skin change rebuild the whole person inside the same group.
 - To use in the game: skin weights per ring on the game's skeleton, merge meshes per material for crowds.
 

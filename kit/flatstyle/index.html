@@ -20,7 +20,16 @@
   @media (max-width: 520px) { #hint { display: none; } }
   #dress { position: fixed; right: 10px; top: 44px; width: 310px; max-height: calc(100% - 190px); overflow: auto; background: rgba(255, 250, 243, .96);
     border-radius: 16px; box-shadow: 0 2px 10px rgba(80, 60, 40, .2); padding: 10px 12px; font-size: 13px; color: #4a3f37; -webkit-overflow-scrolling: touch; }
-  #dress.hidden { display: none; }
+  #dress.hidden, #anim.hidden { display: none; }
+  #anim { position: fixed; right: 10px; top: 44px; width: 310px; max-height: calc(100% - 190px); overflow: auto; background: rgba(255, 250, 243, .96);
+    border-radius: 16px; box-shadow: 0 2px 10px rgba(80, 60, 40, .2); padding: 10px 12px; font-size: 13px; color: #4a3f37; -webkit-overflow-scrolling: touch; }
+  #anim .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  #anim .hd button { appearance: none; border: 0; border-radius: 16px; background: #4a3f37; color: #fffaf3; font: 600 13px system-ui, sans-serif; min-height: 34px; padding: 0 14px; }
+  #anim .grp { padding: 6px 0; border-top: 1px solid #eee3d6; } #anim .grp > span { display: block; font-weight: 600; margin-bottom: 4px; }
+  #anim .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  #anim .chips button { appearance: none; border: 1px solid #e3d6c6; background: #fff; color: #4a3f37; border-radius: 14px; min-height: 30px; padding: 0 10px; font: 500 12px system-ui, sans-serif; }
+  #anim .chips button.on { background: #7d4ba0; border-color: #7d4ba0; color: #fff; }
+  @media (max-width: 600px) { #anim { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(112px + env(safe-area-inset-bottom)); max-height: 40vh; } }
   #dress .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   #dress .hd b { font-size: 15px; }
   #dress .hd button { appearance: none; border: 0; border-radius: 16px; background: #4a3f37; color: #fffaf3; font: 600 13px system-ui, sans-serif; min-height: 34px; padding: 0 14px; }
@@ -44,9 +53,13 @@
 <body>
 <div id="title"><b>Breneland</b> flat style - prototype</div>
 <div id="hint">drag to turn, pinch to zoom, tap someone to say hi</div>
+<div id="anim" class="hidden dresslike"><div class="hd"><b id="aname">Animate</b><button id="aclose">Done</button></div>
+  <div class="chips" id="atarget"><button data-target="one" class="on">This person</button><button data-target="all">Everyone here</button></div>
+  <div class="chips" style="margin-top:6px"><button id="natural">Natural</button></div>
+  <div id="arows"></div><div id="anote" style="margin-top:6px;color:#8b7f74"></div></div>
 <div id="dress" class="hidden"><div class="hd"><b id="dname"></b><button id="dclose">Done</button></div><div id="drows"></div></div>
 <div id="bar">
-  <div class="row"><button data-scene="office" class="on">Office</button><button data-scene="party">Party</button><button data-scene="breneland">Breneland</button><button class="spin" id="spin">Turntable</button><button id="dressBtn">Dress up</button><button id="propBtn" style="display:none">Proportions: game</button></div>
+  <div class="row"><button data-scene="office" class="on">Office</button><button data-scene="party">Party</button><button data-scene="breneland">Breneland</button><button class="spin" id="spin">Turntable</button><button id="dressBtn">Dress up</button><button id="animBtn">Animate</button><button id="propBtn" style="display:none">Proportions: game</button></div>
   <div class="row" id="who"></div>
 </div>
 <script type="module">
@@ -244,7 +257,9 @@ function makePerson(THREE, spec = {}) {
   function drop(slot) {
     const p = parts[slot]; if (!p) return;
     for (const [par, o] of p.objs) { par.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); }); }
-    for (const [side, tb] of p.tubes) { const L = ctx.arms[side].tubes, i = L.indexOf(tb); if (i >= 0) L.splice(i, 1); }
+    for (const [L, tb] of p.tubes) { const i = L.indexOf(tb); if (i >= 0) L.splice(i, 1); }
+    if (p.pushers) ctx.pushers = ctx.pushers.filter((q) => !p.pushers.includes(q));
+    if (p.onDrop) p.onDrop();
     if (slot === 'beard') ctx.cover = () => 0;
     delete parts[slot];
   }
@@ -273,6 +288,7 @@ function makePerson(THREE, spec = {}) {
     buildFaceSlot();
     for (const k of ['glasses', 'earrings']) buildSlot(k);
     buildClothing();
+    if (layCur) { build('clipProp', buildClipProp, layCur.clip.prop ? { type: layCur.clip.prop, hand: layCur.clip.hand } : null); build('chair', buildChair, layCur.clip.group === 'Sit' ? layCur.clip : null); }
     buildSlot('held');
     refreshPoses();
     update(lastT);
@@ -314,6 +330,20 @@ function makePerson(THREE, spec = {}) {
     },
     setBuild(b) { S.build = b; buildAll(); return person; },
     setWalk(k) { ctx.walk = clamp(k || 0, 0, 1); return person; },
+    // play a decoded clip (decodeClip), fading from whatever is showing; play(null) goes back to the procedural idle
+    play(clip, opts = {}) {
+      const t = opts.t ?? lastT, fade = opts.fade ?? 0.4;
+      if (layCur && clip && layCur.clip === clip) return person;
+      layPrev = layCur; layCur = clip ? { clip, t0: t - (opts.offset || 0), rate: opts.rate || 1 } : null;
+      fadeT0 = t; fadeDur = fade; layActive = true;
+      build('clipProp', buildClipProp, clip && clip.prop ? { type: clip.prop, hand: clip.hand } : null);
+      build('chair', buildChair, clip && clip.group === 'Sit' ? clip : null);
+      update(t); return person;
+    },
+    stop(opts = {}) { return person.play(null, opts); },
+    get clip() { return layCur ? layCur.clip.name : null; },
+    get debug() { return { sole: ctx.lastSole, bodyY: ctx.body.position.y }; },
+    get hipHeight() { return 0.86 * ctx.legK * (S.height || 1); },
     setProportions(p) { S.proportions = p; const w = ctx.walk; buildAll(); ctx.walk = w; return person; },
     setPose(side, name) { S.pose[side] = name; buildHands(); refreshPoses(); update(lastT); return person; },
     greet(t) { greetAt = t; },
@@ -352,10 +382,15 @@ function makePerson(THREE, spec = {}) {
   const waveT = V(THREE, 0, 0, 0), waveF = V(THREE, 0, 0, 0), waveN = V(THREE, 0, 0, 0.0);
   const mouthP = V(THREE, 0, 0, 0), rimV = V(THREE, 0, 0, 0), hx_ = V(THREE, 0, 0, 0), hy_ = V(THREE, 0, 0, 0), hz_ = V(THREE, 0, 0, 0);
   let walkPh = 0;
+  const lgA = V(THREE, 0, 0, 0), lgB = V(THREE, 0, 0, 0);
+  // clip layers: the clip playing now, the one (or the procedural idle, null) it fades from
+  let layCur = null, layPrev = null, fadeT0 = 0, fadeDur = 0.4, layActive = false;
+  const Pproc = makePose(THREE), Pa = makePose(THREE), Pb = makePose(THREE), Pout = makePose(THREE);
   function update(t) {
     lastT = t;
     if (!ctx) return;
     const { body, hips, upper, head } = ctx;
+    hips.position.set(0, 0, 0); hips.quaternion.identity(); upper.position.set(0, 1, 0); upper.quaternion.identity();
     const g = gestures(t), A = S.anim || {};
     // greet: a hop with a wave (one-shot)
     const gt = t - greetAt, greeting = gt >= 0 && gt < 1.7;
@@ -376,7 +411,10 @@ function makePerson(THREE, spec = {}) {
     const ws = stepper(t, 4.2 / tempo, 0.7, 1, 51) * (1 - ctx.walk);
     walkPh = t * 7.2 * tempo;
     const wb = ctx.walk ? Math.abs(Math.sin(walkPh)) * 0.022 * ctx.walk : 0;
-    for (const leg of ctx.legs) leg.group.rotation.x = ctx.walk ? leg.s * Math.sin(walkPh) * 0.42 * ctx.walk : 0;
+    for (const leg of ctx.legs) {
+      const a = ctx.walk ? leg.s * Math.sin(walkPh) * 0.42 * ctx.walk : 0, bend = ctx.walk ? 0.5 * ctx.walk * Math.max(0, leg.s * Math.cos(walkPh)) : 0;
+      setLeg(leg, lgA.set(0, -Math.cos(a), -Math.sin(a)), lgB.set(0, -Math.cos(a + bend), -Math.sin(a + bend))); leg.footQ.identity();
+    }
     body.position.set(ws * 0.009, -ctx.lift + bob * 0.004 + hop + wb, 0);
     // sway and lean move the whole body, so the upper body never turns against the hips (cloth over skin stays over it)
     body.rotation.set(-(g.laugh || 0) * 0.025, (S.pose.turn || 0) + Math.sin(t * 0.21 + phase) * 0.03, -ws * 0.01 + Math.sin(t * 0.5 + phase) * 0.005);
@@ -395,7 +433,8 @@ function makePerson(THREE, spec = {}) {
       for (const e of eyes) e.scale.y = e.userData.sy * (1 - 0.9 * bl);
     }
     // talking: the mouth opens and closes in bursts (talkers, laughers, and anyone while greeting)
-    const FI = ctx.faceInfo, chat = A.talk ? g.talk : A.chat ? bpulse(t, 6.5, phase, 3.2) : 0;
+    const clipTalk = layCur && /Talking|Secret|Laughing|Phone|Shaking|Surprised|Disappointed/.test(layCur.clip.name) ? 0.9 : 0;
+    const FI = ctx.faceInfo, chat = Math.max(clipTalk, A.talk ? g.talk : A.chat ? bpulse(t, 6.5, phase, 3.2) : 0);
     const flap = Math.abs(Math.sin(t * 11.5 + phase)) * (0.55 + 0.45 * Math.abs(Math.sin(t * 3.3)));
     if (FI.talkMouth) { const o = clamp(chat * flap + (greeting ? 0.8 * Math.abs(Math.sin(gt * 9)) : 0), 0, 1); FI.talkMouth.visible = o > 0.05; FI.talkMouth.scale.y = Math.max(0.001, o); }
     if (FI.openMouth) FI.openMouth.scale.y = FI.openMouth.userData.sy * (A.laugh ? 0.75 + 0.45 * clamp(g.laugh, 0, 1.1) * (0.6 + 0.4 * Math.abs(Math.sin(t * 14))) : 0.85 + 0.25 * chat * flap);
@@ -438,12 +477,27 @@ function makePerson(THREE, spec = {}) {
         waveT.set(s * (ctx.shoulderX + 0.13), 0.56, 0.06); waveF.set(s * 0.12 + Math.sin(gt * 15) * 0.45 * s, 1, 0.05).normalize(); waveN.set(-s * 0.1, 0, 1).normalize();
         tT.lerp(waveT, wave); tF.lerp(waveF, wave).normalize(); tN.lerp(waveN, wave).normalize(); tP.lerp(V(THREE, s, -0.6, -0.2).normalize(), wave).normalize();
       }
-      a.sh.position.y = a.shY + clamp(g.shrug || 0, 0, 1.2) * 0.03;
+      a.sh.position.copy(a.shRest); a.sh.position.y += clamp(g.shrug || 0, 0, 1.2) * 0.03;
       solveArm(THREE, a, tT, tP, useF ? tF : null, tN);
-      for (const tb of a.tubes) tb.update(a.path);
     }
+    // the clip layer: blend the procedural pose with one or two clips and apply the result
+    ctx.clipW = 0;
+    if (layCur || layPrev) {
+      const k = fadeDur > 0 ? smooth(clamp((t - fadeT0) / fadeDur, 0, 1)) : 1;
+      readPose(ctx, Pproc);
+      const from = layPrev ? samplePose(layPrev, t, Pa) : Pproc, to = layCur ? samplePose(layCur, t, Pb) : Pproc;
+      blendPose(from, to, k, Pout);
+      ctx.clipW = Pout.curlW;
+      applyPose(ctx, Pout, !!(layCur && layCur.clip.group === 'Sit'));
+      if (k >= 1) { layPrev = null; if (!layCur) { layActive = false; resetFingers(ctx); } }
+    }
+    for (const a of Object.values(ctx.arms)) for (const tb of a.tubes) tb.update(a.path);
+    for (const leg of ctx.legs) { for (const tb of leg.tubes) tb.update(leg.path); placeShoe(ctx, leg); }
+    runPushers(ctx);
     for (const k in parts) if (parts[k].update) parts[k].update(t, g);
   }
+  // clip layers are { clip, t0, rate }; samplePose reads the clip at the layer's own time
+  function samplePose(L, t, out) { sampleClip(L.clip, (t - L.t0) * L.rate, out); return out; }
 
   buildAll();
   return person;
@@ -510,7 +564,7 @@ function makeBody(THREE, S, root) {
     THREE, S, male, b, body, hips, upper, head, hairPivot, hairRoot, skin, tr, depth, czf, radial, torsoShape, torsoRadial, torsoPoint,
     shoulderX, shoulderY, neckR, HR, jf, zf, surf, hipX, legP, legs: [], arms: null,
     handK: (male ? 1.36 : 1.28) * (1 + 0.06 * b) * (game ? 0.9 : 1), game, legK, armK, lift: 0.86 * (1 - legK),
-    cover: () => 0, motion: { lagX: 0, lagZ: 0 }, faceInfo: { eyes: 0, mouths: 0, blink: [] }, shoeObjs: [], walk: 0,
+    cover: () => 0, motion: { lagX: 0, lagZ: 0 }, faceInfo: { eyes: 0, mouths: 0, blink: [] }, shoeObjs: [], walk: 0, pushers: [],
     L: { topOff: 0, tucked: false, neckGap: () => 0, topTop: male ? 1.47 : 1.452, edgeX: () => 0 },
     cur: null,
   };
@@ -558,8 +612,8 @@ function buildBodyPart(ctx) {
   const { THREE, S, male, b, upper, hips, head, skin, HR, jf, zf } = ctx;
   // the torso skin in two parts: above the waist it squashes and sways with the upper body (like the tops over it),
   // below the waist it stays with the hips (like the trousers over it), so no squash ever pushes skin through cloth
-  ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 1.03, y1: 1.49, off: 0, rings: 60, segs: 56 }), skin)));
-  ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: 1.06, off: 0, rings: 20, segs: 56 }), skin)));
+  ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 0.97, y1: 1.49, off: 0, rings: 66, segs: 56 }), skin)));
+  ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.80, y1: 0.98, off: 0, rings: 16, segs: 56 }), skin))).name = 'skin-hips';
   ctx.U(new THREE.Mesh(new THREE.CylinderGeometry(ctx.neckR, ctx.neckR * 1.1, 0.16, 20), skin)).position.set(0, 1.47 - 1.0, -0.008);
   const g = new THREE.SphereGeometry(1, 40, 30), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i) * HR.y; p.setXYZ(i, p.getX(i) * HR.x * jf(y), y, p.getZ(i) * HR.z * zf(y)); }
@@ -584,33 +638,54 @@ function buildBodyPart(ctx) {
       const q = smoothstep(0, 1, (t - Lu - Lf) / ext), r = rP(Lu + Lf), e = ellip(Lu + Lf);
       return [r * (1 + (1 - e) * 0.45) * (1 - q) + 0.029 * k * q, r * e * (1 - q) + 0.0125 * k * q];
     };
-    const a = { side, s, sh, el, hand, Lu, Lf, ru, rad, ext, tubes: [], fingers: 0, shY: sh.position.y, poseName: 'rest', pose: null,
+    const a = { side, s, sh, el, hand, Lu, Lf, ru, rad, ext, tubes: [], fingers: 0, shY: sh.position.y, shRest: sh.position.clone(), joints: [], poseName: 'rest', pose: null,
       path: { S: V(THREE, 0, 0, 0), E: V(THREE, 0, 0, 0), W: V(THREE, 0, 0, 0), u: V(THREE, 0, 0, 0), f: V(THREE, 0, 0, 0), F: V(THREE, 0, 0, 0), X: V(THREE, 0, 0, 0) } };
     ctx.arms[side] = a;
     ctx.skinMesh(addArmTube(ctx, a, { from: 0, to: Lu + Lf + ext, rings: 40, rad }, skin).mesh, 'arm');
   }
-  // legs
+  // legs: thigh and shin with a knee, one continuous surface along hip, knee and ankle (the same tube as the arms)
+  const Lt = 0.4 * ctx.legK, Ls = 0.4 * ctx.legK;
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(s * ctx.hipX, 0.86, 0); leg.scale.y = ctx.legK; ctx.add(hips, leg);
-    ctx.skinMesh(leg.add(new THREE.Mesh(ringShell(THREE, { y0: -0.80, y1: 0.03, rings: 34, segs: 24, shape: (y) => ({ r: ctx.legP(y), sz: 0.95 }) }), skin)).children.at(-1));
-    ctx.legs.push({ s, group: leg });
+    const leg = { s, side: s > 0 ? 'left' : 'right', Lu: Lt, Lf: Ls, ext: 0, tubes: [], footQ: new THREE.Quaternion(), shoe: null,
+      rad: (t) => { const r = ctx.legP(-t / ctx.legK); return [r, r * 0.95]; },
+      path: { S: V(THREE, s * ctx.hipX, 0.86, 0), E: V(THREE, 0, 0, 0), W: V(THREE, 0, 0, 0), u: V(THREE, 0, -1, 0), f: V(THREE, 0, -1, 0), F: V(THREE, 0, -1, 0), X: V(THREE, 1, 0, 0) } };
+    setLeg(leg, leg.path.u, leg.path.f);
+    ctx.skinMesh(addLegTube(ctx, leg, { from: -0.03, to: Lt + Ls, rings: 36, segs: 20, rad: leg.rad }, skin).mesh).name = 'skin-leg';
+    ctx.legs.push(leg);
   }
 }
 
+// set a leg's path from thigh and shin directions (hips frame)
+const _shoeQ = {};
+function placeShoe(ctx, leg) {
+  const sh = leg.shoe; if (!sh) return;
+  const THREE = ctx.THREE, q = _shoeQ.q || (_shoeQ.q = new THREE.Quaternion()), up = _shoeQ.up || (_shoeQ.up = new THREE.Vector3());
+  q.setFromAxisAngle(_shoeQ.y || (_shoeQ.y = new THREE.Vector3(0, 1, 0)), leg.s * 0.08);
+  sh.quaternion.copy(leg.footQ).multiply(q);
+  up.set(0, 1, 0).applyQuaternion(leg.footQ);
+  sh.position.copy(leg.path.W).addScaledVector(up, -0.06 * ctx.legK); sh.position.x += leg.s * 0.004;
+}
+
+function setLeg(leg, th, sh) {
+  const P = leg.path; P.u.copy(th); P.f.copy(sh); P.F.copy(sh);
+  P.E.copy(P.S).addScaledVector(th, leg.Lu); P.W.copy(P.E).addScaledVector(sh, leg.Lf);
+}
+
 // a tube along an arm's path (skin or a sleeve); registered so it is rebuilt every frame and removed with its part
-function addArmTube(ctx, a, opts, mat) {
+function addArmTube(ctx, a, opts, mat, parent = ctx.upper) {
   const tb = armTube(ctx.THREE, Object.assign({ Lu: a.Lu, Lf: a.Lf, ext: a.ext }, opts));
-  tb.mesh = ctx.mesh(tb.geo, mat, ctx.upper);
-  a.tubes.push(tb); ctx.cur.tubes.push([a.side, tb]);
+  tb.mesh = ctx.mesh(tb.geo, mat, parent);
+  a.tubes.push(tb); ctx.cur.tubes.push([a.tubes, tb]);
   if (a.path.S.lengthSq() > 0) tb.update(a.path);
   return tb;
 }
+const addLegTube = (ctx, leg, opts, mat) => addArmTube(ctx, leg, opts, mat, ctx.hips);
 
 function buildHandPart(side) {
   return (ctx) => {
     const a = ctx.arms[side], pose = ctx.S.pose[side] || 'rest';
     const H = buildHand(ctx.THREE, ctx.skin, a.s, ctx.handK, GRIPS[pose] ? pose : 'rest');
-    ctx.add(a.hand, H.group); a.fingers = H.fingers;
+    ctx.add(a.hand, H.group); a.fingers = H.fingers; a.joints = H.joints;
   };
 }
 
@@ -639,7 +714,7 @@ const BUILDERS = {
   },
   bottom: (ctx, bot) => buildBottom(ctx, bot),
   belt: (ctx, B) => {
-    const { THREE, L } = ctx, bw = B.width || 0.05, off = Math.max(L.topOff, 0.008) + 0.005;
+    const { THREE, L } = ctx, bw = B.width || 0.05, off = Math.max(L.topOff, 0.008) + (L.tucked ? 0.017 : 0.005);
     ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 1.0, y1: 1.0 + bw, off, rings: 4 }), toonMat(THREE, B.color || '#6b4a2e', { side: THREE.DoubleSide })));
     const p = ctx.torsoPoint(0, 1.0 + bw / 2, off + 0.001);
     const buckle = ctx.mesh(new THREE.TorusGeometry(bw * 0.36, 0.0045, 6, 4), toonMat(THREE, B.buckle || darken(THREE, B.color || '#6b4a2e', 0.75)), ctx.hips, p.x, p.y, p.z + 0.002);
@@ -653,7 +728,7 @@ const BUILDERS = {
     for (const leg of ctx.legs) {
       const shoe = buildShoe(THREE, { L: male ? 0.27 : 0.24, W: male ? 0.05 : 0.043, H: male ? 0.058 : (skirt ? 0.034 : 0.05),
         sole: male ? 0.016 : 0.012, color: spec.color || '#3b302c', soleColor: spec.sole || S.soleColor, flat: !male && skirt, skin: ctx.skin });
-      shoe.position.set(leg.s * 0.004, (ctx.lift - 0.86) / ctx.legK, 0); shoe.scale.y = 1 / ctx.legK; shoe.rotation.y = leg.s * 0.08; ctx.add(leg.group, shoe);
+      ctx.add(ctx.hips, shoe); leg.shoe = shoe; placeShoe(ctx, leg);
     }
     ctx.shoeObjs = ctx.cur.objs.map(([, o]) => o);
   },
@@ -662,7 +737,7 @@ const BUILDERS = {
     const grip = V(THREE, 0, 0, 0), up = V(THREE, 0, 1, 0);
     ctx.cur.update = (t, g) => {
       const a = Object.values(ctx.arms).find((x) => x.poseName === 'hold' || x.poseName === 'toast');
-      glass.visible = !!a; if (!a) return;
+      glass.visible = !!a && (ctx.clipW || 0) < 0.5; if (!glass.visible) return;
       ctx.body.parent.updateMatrixWorld(true);
       const k = ctx.handK; grip.set(a.s * GLASS.grip[0] * k, GLASS.grip[1] * k, GLASS.grip[2] * k); a.hand.localToWorld(grip); ctx.body.worldToLocal(grip);
       const tilt = GLASS.tilt * clamp(g.sip, 0, 1.1);
@@ -687,7 +762,7 @@ function buildTop(ctx, top) {
   const tucked = top.tucked ?? (type === 'shirt' || bt === 'skirt');
   const topOff = tucked ? 0.0065 : 0.011 + (top.loose ? 0.004 : 0);
   Object.assign(L, { topOff, tucked, neckGap, topTop, edgeX: (y, off) => Math.sin(neckGap(y)) * (ctx.tr(y) + off) });
-  ctx.cloth(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: tucked ? 1.008 : 0.9, y1: topTop, off: topOff, gap: neckGap }), topMat)));
+  ctx.cloth(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: tucked ? 0.985 : 0.9, y1: topTop, off: topOff, gap: neckGap, rings: 64 }), topMat)));
   if (neck === 'shirt') { // collar points lying flat on the chest along the opening, and a band round the neck
     const cm = toonMat(THREE, top.collar || top.color, { side: THREE.DoubleSide });
     for (const s of [-1, 1]) {
@@ -725,19 +800,21 @@ function buildBottom(ctx, bot) {
   if (bot.type === 'skirt') {
     const wr = tr(1.04), hipW = tr(0.94);
     const sk = profile(THREE, [[0.50, hipW + 0.05], [0.70, hipW + 0.034], [0.86, hipW + 0.02], [0.96, hipW + 0.014], [1.06, wr + 0.006]]);
-    ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ringShell(THREE, { y0: 0.5, y1: 1.06, rings: 34, segs: 56,
-      shape: (y) => ({ r: Math.max(sk(y), tr(Math.max(y, 0.86)) + 0.014), sz: depth + 0.03 * (1.06 - y) }),
+    ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ringShell(THREE, { y0: 0.5, y1: 1.06, rings: 44, segs: 72,
+      shape: (y) => ({ r: Math.max(sk(y), tr(Math.max(y, 0.86)) + 0.014) + 0.03 * smoothstep(0.9, 1.0, y), sz: depth + 0.03 * (1.06 - y) }),
       radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) * (y > 0.8 ? 1 : 0.6 + (y - 0.5) * 1.3) }), botMat)));
+    ctx.cur.objs.at(-1)[1].name = 'skirt'; addPusher(ctx, ctx.cur.objs.at(-1)[1], 'hips', 0.026, 1.0);
     return;
   }
   const yTop = L.tucked ? 1.03 : 0.99;
-  ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: yTop, off: L.tucked ? 0.008 : 0.004, rings: 24, segs: 56 }), botMat)));
-  if (L.tucked && !ctx.S.belt) ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 1.0, y1: 1.03, off: 0.011, rings: 2 }), toonMat(THREE, darken(THREE, bot.color || '#333', 0.7))));
+  ctx.cloth(ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.755, y1: yTop, off: L.tucked ? 0.018 : 0.004, rings: 24, segs: 56 }), botMat)));
+  if (L.tucked && !ctx.S.belt) ctx.add(ctx.hips, new THREE.Mesh(ctx.torsoShell({ y0: 1.0, y1: 1.03, off: 0.022, rings: 2 }), toonMat(THREE, darken(THREE, bot.color || '#333', 0.7))));
   const wide = bot.type === 'wide';
   const pantP = wide ? (y) => { const r = ctx.legP(y) + 0.014; return r + Math.max(0, 0.1 + 0.025 * b - r) * smoothstep(-0.12, -0.42, y) + Math.max(0, -0.3 - y) * 0.04; }
     : (y) => Math.max(ctx.legP(y) + 0.012, male ? 0.062 : 0.056);
   L.legR = pantP;
-  for (const leg of ctx.legs) ctx.cloth(ctx.add(leg.group, new THREE.Mesh(ringShell(THREE, { y0: wide ? -0.815 : -0.795, y1: 0.06, rings: 34, segs: 28, shape: (y) => ({ r: pantP(y), sz: 0.95 }) }), botMat)));
+  for (const leg of ctx.legs) ctx.cloth(addLegTube(ctx, leg, { from: -0.07, to: (wide ? 0.815 : 0.795) * ctx.legK, rings: 36, segs: 24,
+    rad: (t) => { const r = pantP(-t / ctx.legK); return [r, r * 0.95]; } }, botMat).mesh);
 }
 
 // open blazer or cardigan: lapels are a vertex-colour band, and the shell hugs the layer below near the
@@ -768,6 +845,7 @@ function buildOuter(ctx, o) {
   const geo = ringShell(THREE, { y0, y1: L.topTop + 0.012, rings: 64, segs: 64, shape, gap, color: colorFn,
     radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) + hug(y, th) });
   ctx.cloth(ctx.U(new THREE.Mesh(geo, toonMat(THREE, '#ffffff', { side: THREE.DoubleSide, vertexColors: true }))));
+  addPusher(ctx, ctx.cur.objs.at(-1)[1], 'upper', ctx.S.bottom && ctx.S.bottom.type === 'skirt' ? 0.05 : 0.03, 0.96);
   const sm = toonMat(THREE, o.color, { side: THREE.DoubleSide });
   for (const a of Object.values(ctx.arms)) sleeve(ctx, a, sm, 0.017, a.Lu + a.Lf * 0.88, 0.006);
 }
@@ -804,6 +882,7 @@ function buildNecklace(ctx, N) {
 // the rim above that, and how far it tips at the lips
 const GLASS = { grip: [0.002, -0.084, 0.024], stem: 0.045, rim: 0.105, tilt: 0.8 };
 
+function smooth(x) { return x * x * (3 - 2 * x); }
 function easeOutBack(x, s = 1.70158) { const c = s + 1, u = x - 1; return 1 + c * u * u * u + s * u * u; }
 function bpulse(t, period, off, dur) {
   const u = ((t + off) % period + period) % period, rise = Math.min(0.38, dur * 0.3), fall = Math.min(0.5, dur * 0.35);
@@ -811,6 +890,213 @@ function bpulse(t, period, off, dur) {
   if (u < dur - fall) return 1;
   if (u < dur) return 1 - easeOutBack((u - (dur - fall)) / fall);
   return 0;
+}
+
+// ---------- clips: Mixamo motion retargeted onto the flat-style body ----------
+// A clip (see convert-mixamo.mjs) holds, per frame, the hips offset (in hip heights) and rotation, the chest in the hips,
+// the head in the chest, and per arm the shoulder offset and the directions of upper arm, forearm, fingers and thumb side
+// (chest frame) with a finger curl, and per leg the thigh and shin directions and the foot's rotation (hips frame).
+// Rotations and directions, not positions, so the same clip fits every build and both proportions.
+const CLIP_LAYOUT = 67;
+function decodeClip(json) {
+  const d = new Float32Array(json.data.length);
+  for (let i = 0; i < d.length; i++) d[i] = json.data[i] / 1000;
+  return Object.assign({}, json, { data: d, dur: json.frames / json.fps });
+}
+
+function makePose(THREE) {
+  const v = () => new THREE.Vector3(), q = () => new THREE.Quaternion();
+  const arm = () => ({ sh: v(), up: v(), fo: v(), F: v(), th: v(), curl: 0 });
+  const leg = () => ({ th: v(), sh: v(), foot: q() });
+  return { hp: v(), hipsQ: q(), chestQ: q(), headQ: q(), arms: { left: arm(), right: arm() }, legs: { left: leg(), right: leg() }, curlW: 0 };
+}
+
+function sampleClip(clip, time, P) {
+  const n = clip.frames, L = clip.layout || CLIP_LAYOUT, d = clip.data;
+  let f = time * clip.fps;
+  if (clip.loop) f = ((f % n) + n) % n; else f = clamp(f, 0, n - 1);
+  const i0 = Math.floor(f), i1 = clip.loop ? (i0 + 1) % n : Math.min(n - 1, i0 + 1), a = f - i0;
+  const o0 = i0 * L, o1 = i1 * L;
+  const lv = (out, k) => out.set(d[o0 + k] + (d[o1 + k] - d[o0 + k]) * a, d[o0 + k + 1] + (d[o1 + k + 1] - d[o0 + k + 1]) * a, d[o0 + k + 2] + (d[o1 + k + 2] - d[o0 + k + 2]) * a);
+  const ld = (out, k) => { lv(out, k); if (out.lengthSq() > 1e-8) out.normalize(); else out.set(0, -1, 0); return out; };
+  const lq = (out, k) => {
+    let x1 = d[o1 + k], y1 = d[o1 + k + 1], z1 = d[o1 + k + 2], w1 = d[o1 + k + 3];
+    const x0 = d[o0 + k], y0 = d[o0 + k + 1], z0 = d[o0 + k + 2], w0 = d[o0 + k + 3];
+    if (x0 * x1 + y0 * y1 + z0 * z1 + w0 * w1 < 0) { x1 = -x1; y1 = -y1; z1 = -z1; w1 = -w1; }
+    return out.set(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, z0 + (z1 - z0) * a, w0 + (w1 - w0) * a).normalize();
+  };
+  lv(P.hp, 0); lq(P.hipsQ, 3); lq(P.chestQ, 7); lq(P.headQ, 11);
+  let k = 15;
+  for (const side of ['left', 'right']) {
+    const A = P.arms[side]; lv(A.sh, k); ld(A.up, k + 3); ld(A.fo, k + 6); ld(A.F, k + 9); ld(A.th, k + 12);
+    A.curl = d[o0 + k + 15] + (d[o1 + k + 15] - d[o0 + k + 15]) * a; k += 16;
+  }
+  for (const side of ['left', 'right']) { const G = P.legs[side]; ld(G.th, k); ld(G.sh, k + 3); lq(G.foot, k + 6); k += 10; }
+  P.curlW = 1;
+  return P;
+}
+
+// the procedural pose, read back from the rig (so a clip can fade in from it and out to it)
+function readPose(ctx, P) {
+  P.hp.set(0, 0, 0); P.hipsQ.identity(); P.chestQ.identity(); P.headQ.copy(ctx.head.quaternion); P.curlW = 0;
+  const H = 0.86 * ctx.legK;
+  for (const side of ['left', 'right']) {
+    const a = ctx.arms[side], A = P.arms[side];
+    A.sh.copy(a.sh.position).sub(a.shRest).divideScalar(H); A.up.copy(a.path.u); A.fo.copy(a.path.f); A.F.copy(a.path.F); A.th.copy(a.path.X).multiplyScalar(a.s); A.curl = 0.4;
+  }
+  for (const leg of ctx.legs) { const G = P.legs[leg.side]; G.th.copy(leg.path.u); G.sh.copy(leg.path.f); G.foot.copy(leg.footQ); }
+  return P;
+}
+
+function blendPose(A, B, k, out) {
+  const lv = (o, a, b) => o.copy(a).lerp(b, k), ld = (o, a, b) => { o.copy(a).lerp(b, k); if (o.lengthSq() > 1e-8) o.normalize(); else o.copy(b); };
+  const lq = (o, a, b) => o.slerpQuaternions(a, b, k);
+  lv(out.hp, A.hp, B.hp); lq(out.hipsQ, A.hipsQ, B.hipsQ); lq(out.chestQ, A.chestQ, B.chestQ); lq(out.headQ, A.headQ, B.headQ);
+  for (const side of ['left', 'right']) {
+    const a = A.arms[side], b = B.arms[side], o = out.arms[side];
+    lv(o.sh, a.sh, b.sh); ld(o.up, a.up, b.up); ld(o.fo, a.fo, b.fo); ld(o.F, a.F, b.F); ld(o.th, a.th, b.th); o.curl = a.curl + (b.curl - a.curl) * k;
+    const la = A.legs[side], lb = B.legs[side], lo = out.legs[side];
+    ld(lo.th, la.th, lb.th); ld(lo.sh, la.sh, lb.sh); lq(lo.foot, la.foot, lb.foot);
+  }
+  out.curlW = A.curlW + (B.curlW - A.curlW) * k;
+  return out;
+}
+
+// put a pose on the rig: hips and chest turn about their pivots, the head turns in the chest, the arms go through the
+// arm solver (so arm surfaces, sleeves and hands keep working), the legs set their knee paths, the fingers curl
+const _ap = {};
+function applyPose(ctx, P, seated) {
+  const THREE = ctx.THREE;
+  if (!_ap.ph) Object.assign(_ap, { ph: new THREE.Vector3(), off: new THREE.Vector3(), w: new THREE.Vector3(), T: new THREE.Vector3(), N: new THREE.Vector3(),
+    nF: new THREE.Vector3(), x: new THREE.Vector3(), an: new THREE.Vector3(), up: new THREE.Vector3() });
+  const H = 0.86 * ctx.legK, { hips, upper, head, body } = ctx;
+  _ap.off.copy(P.hp).multiplyScalar(H);
+  _ap.ph.set(0, 0.92, 0);
+  hips.quaternion.copy(P.hipsQ);
+  hips.position.copy(_ap.ph).sub(_ap.w.copy(_ap.ph).applyQuaternion(P.hipsQ)).add(_ap.off);
+  upper.quaternion.copy(P.hipsQ).multiply(P.chestQ);
+  upper.position.copy(_ap.ph).add(_ap.w.set(0, 1.0 - 0.92, 0).applyQuaternion(P.hipsQ)).add(_ap.off);
+  head.quaternion.copy(P.headQ);
+  for (const side of ['left', 'right']) {
+    const a = ctx.arms[side], A = P.arms[side], s = a.s;
+    a.sh.position.copy(a.shRest).addScaledVector(A.sh, H);
+    _ap.T.copy(a.sh.position).addScaledVector(A.up, a.Lu).addScaledVector(A.fo, a.Lf);
+    _ap.nF.copy(A.F).negate(); _ap.x.copy(A.th).multiplyScalar(s);
+    _ap.N.crossVectors(_ap.x, _ap.nF); if (_ap.N.lengthSq() < 1e-8) _ap.N.set(0, 0, 1); _ap.N.normalize();
+    solveArm(THREE, a, _ap.T, A.up, A.F, _ap.N);
+    const w = P.curlW;
+    for (const j of a.joints) { j.base.rotation.x = -(j.c1 + (A.curl - j.c1) * w); j.tip.rotation.x = -(j.c2 + (A.curl * 1.1 - j.c2) * w); }
+  }
+  let minSole = Infinity;
+  for (const leg of ctx.legs) {
+    const G = P.legs[leg.side]; setLeg(leg, G.th, G.sh); leg.footQ.copy(G.foot); placeShoe(ctx, leg);
+    // the lowest of heel, ball and toe of the shoe, in the body's frame
+    const L = ctx.male ? 0.27 : 0.24;
+    const Wd = ctx.male ? 0.05 : 0.043;
+    for (const [x, z] of [[0, -0.27 * L], [-Wd, -0.1 * L], [Wd, -0.1 * L], [-Wd, 0.3 * L], [Wd, 0.3 * L], [0, 0.73 * L]]) {
+      _ap.an.set(x, 0, z); if (leg.shoe) _ap.an.applyQuaternion(leg.shoe.quaternion).add(leg.shoe.position); else _ap.an.add(leg.path.W);
+      _ap.an.applyQuaternion(hips.quaternion).add(hips.position); minSole = Math.min(minSole, _ap.an.y);
+    }
+  }
+  // feet never go through the floor (the body sits lower than its rest for shorter legs: body y is -lift)
+  // and they stand on it: a clip whose knees bend more than its hips drop would leave them floating (Y Bot's legs are a
+  // little longer for its hip height); jumps keep up to 12 cm of air
+  const sole = body.position.y + minSole;
+  if (!seated && (sole < 0 || sole < 0.12)) body.position.y -= sole;
+  ctx.lastSole = sole;
+}
+
+function resetFingers(ctx) { for (const a of Object.values(ctx.arms)) for (const j of a.joints) { j.base.rotation.x = -j.c1; j.tip.rotation.x = -j.c2; } }
+
+// cloth that hangs over the legs (skirts, long jackets) is pushed out of the way of the thighs and shins
+const _pu = {};
+function runPushers(ctx) {
+  if (!ctx.pushers.length) return;
+  const THREE = ctx.THREE;
+  if (!_pu.M) Object.assign(_pu, { M: new THREE.Matrix4(), I: new THREE.Matrix4(), v: new THREE.Vector3(), ab: new THREE.Vector3(), cp: new THREE.Vector3(), dv: new THREE.Vector3(),
+    pts: Array.from({ length: 12 }, () => new THREE.Vector3()) });
+  const still = ctx.legs.every((l) => l.path.u.y < -0.995 && l.path.f.y < -0.995) && Math.abs(ctx.hips.quaternion.w) > 0.9999 && Math.abs(ctx.upper.quaternion.w) > 0.9999;
+  ctx.hips.updateMatrix(); ctx.upper.updateMatrix();
+  for (const pu of ctx.pushers) {
+    const pos = pu.mesh.geometry.attributes.position, base = pu.base;
+    if (still) { if (pu.dirty) { pos.array.set(base); pos.needsUpdate = true; pu.mesh.geometry.computeVertexNormals(); pu.mesh.geometry.computeBoundingSphere(); pu.dirty = false; } continue; }
+    // the leg segments in the cloth's own frame: inverse(parent * mesh) * hips
+    pu.mesh.updateMatrix();
+    _pu.M.copy(pu.mesh.parent.matrix).multiply(pu.mesh.matrix).invert().multiply(ctx.hips.matrix);
+    const segs = []; let n = 0;
+    for (const leg of ctx.legs) {
+      const P = leg.path, r0 = leg.rad(0)[0] + pu.margin, r1 = leg.rad(leg.Lu)[0] + pu.margin, r2 = leg.rad(leg.Lu + leg.Lf * 0.6)[0] + pu.margin;
+      const S = _pu.pts[n++].copy(P.S).applyMatrix4(_pu.M), E = _pu.pts[n++].copy(P.E).applyMatrix4(_pu.M), W = _pu.pts[n++].copy(P.E).addScaledVector(P.f, leg.Lf * 0.6).applyMatrix4(_pu.M);
+      segs.push([S, E, r0, r1], [E, W, r1, r2]);
+    }
+    // drape: move each vertex straight out from the body's centre line until it clears every leg (a skirt goes over
+    // both thighs, never between them)
+    const a = pos.array, v = _pu.v, ab = _pu.ab, cp = _pu.cp, dv = _pu.dv;
+    const gap = (A, B, ra, rb) => {
+      ab.copy(B).sub(A); const L2 = ab.lengthSq();
+      const tt = L2 > 0 ? clamp(((v.x - A.x) * ab.x + (v.y - A.y) * ab.y + (v.z - A.z) * ab.z) / L2, 0, 1) : 0;
+      cp.copy(A).addScaledVector(ab, tt); return dv.copy(v).sub(cp).length() - (ra + (rb - ra) * tt);
+    };
+    for (let i = 0; i < a.length; i += 3) {
+      v.set(base[i], base[i + 1], base[i + 2]);
+      if (v.y <= pu.yMax) {
+        const h = Math.hypot(v.x, v.z) || 1, dx = v.x / h, dz = v.z / h;
+        for (let it = 0; it < 16; it++) {
+          let worst = 0;
+          for (const [A, B, ra, rb] of segs) worst = Math.min(worst, gap(A, B, ra, rb));
+          if (worst >= 0) break;
+          v.x += dx * (-worst + 0.002); v.z += dz * (-worst + 0.002);
+        }
+      }
+      a[i] = v.x; a[i + 1] = v.y; a[i + 2] = v.z;
+    }
+    pos.needsUpdate = true; pu.mesh.geometry.computeVertexNormals(); pu.mesh.geometry.computeBoundingSphere(); pu.dirty = true;
+  }
+}
+function addPusher(ctx, mesh, space, margin, yMax) {
+  const pu = { mesh, base: mesh.geometry.attributes.position.array.slice(), space, margin, yMax, dirty: false };
+  ctx.pushers.push(pu); (ctx.cur.pushers || (ctx.cur.pushers = [])).push(pu);
+}
+
+// a prop for a clip: a glass or a phone in the clip's hand, a rod, or a box carried in both hands
+function buildClipProp(ctx, spec) {
+  const { THREE } = ctx, a = ctx.arms[spec.hand], k = ctx.handK, s = a.s;
+  if (spec.type === 'glass') {
+    const g = buildGlass(THREE, '#8e1f35'); g.quaternion.setFromUnitVectors(V(THREE, 0, 1, 0), V(THREE, s, 0, 0)); g.position.set(-s * 0.045, -0.078 * k, 0.03 * k); ctx.add(a.hand, g);
+  } else if (spec.type === 'phone') {
+    const g = new THREE.Group(); g.position.set(0, -0.07 * k, 0.018 * k); ctx.add(a.hand, g);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.14, 0.009), toonMat(THREE, '#2b2d33')); g.add(body);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.124), new THREE.MeshBasicMaterial({ color: '#8fc9e8' })); scr.position.z = 0.0052; g.add(scr);
+  } else if (spec.type === 'rod') {
+    const g = new THREE.Group(); g.position.set(0, -0.075 * k, 0.02 * k); g.quaternion.setFromUnitVectors(V(THREE, 0, 1, 0), V(THREE, s, 0.2, 0.35).normalize()); ctx.add(a.hand, g);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, 1.7, 8), toonMat(THREE, '#6b4a2e')); rod.position.y = 0.75; g.add(rod);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.22, 10), toonMat(THREE, '#2b2d33')); grip.position.y = -0.02; g.add(grip);
+  } else if (spec.type === 'box') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.3), toonMat(THREE, '#c8a06a')); ctx.add(ctx.upper, box);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.03, 0.31), toonMat(THREE, '#e8d4a8')); box.add(tape);
+    const L = ctx.arms.left, Rr = ctx.arms.right, p1 = V(THREE, 0, 0, 0), p2 = V(THREE, 0, 0, 0);
+    ctx.cur.update = () => {
+      ctx.upper.updateMatrixWorld(true);
+      L.hand.getWorldPosition(p1); Rr.hand.getWorldPosition(p2); ctx.upper.worldToLocal(p1); ctx.upper.worldToLocal(p2);
+      box.position.copy(p1).add(p2).multiplyScalar(0.5); box.position.y -= 0.06 * k; box.position.z += 0.02;
+      const w = Math.max(0.2, p1.distanceTo(p2) - 0.05); box.scale.set(w / 0.36, 1, 1);
+    };
+  }
+}
+
+// a simple chair for the sitting clips: the seat at the clip's lowest hip height, set back under the hips
+function buildChair(ctx, clip) {
+  const { THREE } = ctx, H = 0.86 * ctx.legK, d = clip.data, L = clip.layout || CLIP_LAYOUT;
+  let lo = 0, hy = 0, hz = 0;
+  for (let i = 0; i < clip.frames; i++) if (d[i * L + 1] < lo) { lo = d[i * L + 1]; hy = lo; hz = d[i * L + 2]; }
+  const floor = ctx.lift, seat = H * (1 + hy) - 0.1 * ctx.legK + floor, z = H * hz - 0.06;
+  const g = new THREE.Group(); g.position.set(0, 0, z); ctx.add(ctx.body, g);
+  const m = toonMat(THREE, '#b98a5a'), m2 = toonMat(THREE, '#8a6440');
+  const seatM = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.46), m); seatM.position.y = seat - 0.025; g.add(seatM);
+  for (const [x, zz] of [[-0.21, -0.19], [0.21, -0.19], [-0.21, 0.19], [0.21, 0.19]]) {
+    const h = seat - 0.05 - floor, leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, 0.04), m2); leg.position.set(x, floor + h / 2, zz); g.add(leg);
+  }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.04), m); back.position.set(0, seat + 0.25, -0.22); g.add(back);
 }
 
 // ---------- arms: poses and a two-bone solver ----------
@@ -826,7 +1112,7 @@ function armPose(THREE, name, s, d) {
     case 'hold': return { T: V(THREE, s * 0.15, 0.15, 0.2), P: n(s * 0.5, -1, -0.6), F: n(-s * 0.35, 0.05, 1), N: n(-s, 0, 0.2) };
     case 'toast': return { T: V(THREE, s * 0.18, 0.37, 0.17), P: n(s * 0.75, -1, -0.4), F: n(-s * 0.35, 0.1, 1), N: n(-s, 0, 0.2) };
     default: {
-      const out = 0.05 + 0.03 * d.b + (d.skirt ? 0.045 : 0) + (d.outer ? 0.022 : 0);
+      const out = 0.05 + 0.03 * d.b + (d.skirt ? 0.065 : 0) + (d.outer ? 0.022 : 0);
       return { T: V(THREE, s * (d.shoulderX + out), d.shoulderY - 1.0 - reach * 0.965, d.skirt ? 0.06 : 0.035), P: n(s * 0.35, 0, -1), F: n(s * 0.04, -1, 0.07), N: n(-s, 0, 0.12) };
     }
   }
@@ -894,7 +1180,7 @@ function armTube(THREE, { Lu, Lf, ext, from, to, rings, rad, segs = 18 }) {
           pos[o++] = C[i].x + wd.x * cx + th.x * cy; pos[o++] = C[i].y + wd.y * cx + th.y * cy; pos[o++] = C[i].z + wd.z * cx + th.z * cy;
         }
       }
-      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.boundingBox = null;
     },
   };
 }
@@ -921,7 +1207,7 @@ GRIPS.toast = GRIPS.hold;
 // Built with the fingers down (-Y), the palm facing +Z and the thumb on the +X side for s = 1 (mirrored for s = -1).
 function buildHand(THREE, mat, s = 1, k = 1, grip = 'rest') {
   const G = typeof grip === 'string' ? (GRIPS[grip] || GRIPS.rest) : grip;
-  const group = new THREE.Group(); let fingers = 0;
+  const group = new THREE.Group(), joints = []; let fingers = 0;
   ellipsoid(THREE, 0.031 * k, 0.04 * k, 0.0125 * k, mat, group, s * 0.001 * k, -0.04 * k, 0.001 * k, 20, 14);   // palm
   const seg = (r, L) => { const g = new THREE.CapsuleGeometry(r, L, 4, 10); g.translate(0, -L / 2, 0); return g; };
   const F = [[0.0228, 0.041, -0.072, 0.0068], [0.0076, 0.046, -0.075, 0.007], [-0.0076, 0.043, -0.074, 0.0067], [-0.0222, 0.035, -0.069, 0.006]];
@@ -933,13 +1219,14 @@ function buildHand(THREE, mat, s = 1, k = 1, grip = 'rest') {
     base.add(new THREE.Mesh(seg(r * k, L1), mat));
     const tip = new THREE.Group(); tip.position.y = -L1; tip.rotation.x = -c2; base.add(tip);
     tip.add(new THREE.Mesh(seg(r * 0.95 * k, L2), mat)); fingers++;
+    joints.push({ base, tip, c1, c2 });
   });
   const th = new THREE.Group(); th.position.set(s * 0.027 * k, -0.026 * k, 0.008 * k); group.add(th);
   th.quaternion.setFromUnitVectors(V(THREE, 0, -1, 0), V(THREE, s * G.th[0], G.th[1], G.th[2]).normalize());
   const r = 0.0085 * k; th.add(new THREE.Mesh(seg(r, 0.024 * k), mat));
   const tt = new THREE.Group(); tt.position.y = -0.024 * k; tt.rotation.set(-G.tb, 0, -s * 0.18); th.add(tt);
   tt.add(new THREE.Mesh(seg(r * 0.95, 0.02 * k), mat)); fingers++;
-  return { group, fingers };
+  return { group, fingers, joints };
 }
 
 // ---------- shoes ----------
@@ -1466,18 +1753,23 @@ function buildTownScene() {
     const p = makePerson(THREE, sp); p.group.userData.key = key; p.group.position.set(x, 0.14, -z); town.add(p.group);
     p.shadow = blob(0, 0, 0.7, 0.5); scene.remove(p.shadow); p.group.add(p.shadow); p.shadow.position.y = 0.004;
     people[key] = p; xs[key] = x; sceneOf[key] = 'breneland'; SCENES.breneland.keys.push(key); SCENES.breneland.specs[key] = sp; order.push(key);
-    if (k === 'theo' || k === 'walt') { p.setWalk(1); walkers.push({ p, key, x0: k === 'theo' ? -8 : 6, dir: k === 'theo' ? 1 : -1, z }); }
+    if (k === 'theo' || k === 'walt') { p.setWalk(1); walkers.push({ p, key, x0: k === 'theo' ? -8 : 6, dir: k === 'theo' ? 1 : -1, z, speed: 1.15, walkClip: k === 'theo' ? 'Strut Walking' : 'Female Walk' }); }
   }
+  // clips when they load: the walkers walk at their clip's stride speed, the others idle or talk
+  const STAND = { 't-grace': 'Bored', 't-mia': 'Telling A Secret', 't-kofi': 'Happy Idle', 't-ama': 'Texting While Standing', 't-rosa': 'Bashful' };
+  for (const [key, name] of Object.entries(STAND)) playClip([key], name, { fade: 0 });
+  for (const w of walkers) loadClip(w.walkClip).then(c => { w.clip = c; w.p.setWalk(0); w.p.play(c, { t: nowT(), fade: 0 }); w.speed = c.speed * w.p.hipHeight; }).catch(() => {});
 }
 function moveWalkers(t) {
   for (const w of walkers) {
-    const span = 16, u = ((t * 1.15 + (w.dir < 0 ? span : 0)) % (2 * span)), fwd = u < span, x = -8 + (fwd ? u : 2 * span - u);
+    const span = 16, u = ((t * w.speed + (w.dir < 0 ? span : 0)) % (2 * span)), fwd = u < span, x = -8 + (fwd ? u : 2 * span - u);
     w.p.group.position.x = x; w.p.group.rotation.y = fwd ? Math.PI / 2 : -Math.PI / 2; xs[w.key] = x;
   }
 }
 function setTownProportions(pr) {
   townProps = pr;
   for (const k of SCENES.breneland.keys) people[k].setProportions(pr);
+  for (const w of walkers) if (w.clip) w.speed = w.clip.speed * w.p.hipHeight;
   D.getElementById('propBtn').textContent = pr === 'game' ? 'Proportions: game' : 'Proportions: as built';
 }
 
@@ -1557,6 +1849,47 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 const greet = (k) => people[k].greet(frozen ?? clock.getElapsedTime());
 
+// ---- Mixamo clips: an index and the clips beside the page (anims/), fetched when first used ----
+// If anything fails to load, the people simply keep their procedural idle.
+let clipIndex = null; const clipCache = new Map();
+const clipIndexReady = fetch('anims/index.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { clipIndex = j; return j; }).catch(e => { console.warn('no clips', e); return null; });
+function loadClip(name) {
+  if (!clipCache.has(name)) clipCache.set(name, clipIndexReady.then(ix => {
+    const e = ix && ix.clips.find(c => c.name === name); if (!e) throw new Error('no clip ' + name);
+    return fetch('anims/' + e.file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(decodeClip);
+  }));
+  return clipCache.get(name);
+}
+function nowT() { return frozen ?? clock.getElapsedTime(); }
+async function playClip(keys, name, opts = {}) {
+  if (!name) { for (const k of keys) people[k].stop({ t: nowT() }); return true; }
+  try { const c = await loadClip(name); keys.forEach((k, i) => people[k].play(c, Object.assign({ t: nowT(), offset: i * 0.37 }, opts))); return true; }
+  catch (e) { D.getElementById('anote').textContent = 'Could not load ' + name + ': keeping the natural idle.'; return false; }
+}
+let animTarget = 'one';
+const animPanel = D.getElementById('anim'), arows = D.getElementById('arows');
+async function renderAnim() {
+  D.getElementById('aname').textContent = 'Animate: ' + (animTarget === 'all' ? 'everyone here' : people[selected].spec.name);
+  D.querySelectorAll('#atarget button').forEach(b => b.classList.toggle('on', b.dataset.target === animTarget));
+  const ix = await clipIndexReady; arows.innerHTML = '';
+  if (!ix) { D.getElementById('anote').textContent = 'Clips could not be loaded; the natural idle keeps playing.'; return; }
+  const cur = people[selected].clip;
+  D.getElementById('natural').classList.toggle('on', !cur);
+  const groups = {}; for (const c of ix.clips) (groups[c.group] = groups[c.group] || []).push(c);
+  for (const [g, list] of Object.entries(groups)) {
+    const row = D.createElement('div'); row.className = 'grp'; row.innerHTML = `<span>${g}</span>`;
+    const chips = D.createElement('div'); chips.className = 'chips';
+    for (const c of list) { const b = D.createElement('button'); b.textContent = c.name; b.dataset.clip = c.name; b.classList.toggle('on', c.name === cur); b.onclick = async () => { await playClip(animKeys(), c.name); renderAnim(); }; chips.appendChild(b); }
+    row.appendChild(chips); arows.appendChild(row);
+  }
+}
+const animKeys = () => animTarget === 'all' ? order.filter(k => sceneOf[k] === current) : [selected];
+D.querySelectorAll('#atarget button').forEach(b => b.onclick = () => { animTarget = b.dataset.target; renderAnim(); });
+D.getElementById('natural').onclick = async () => { await playClip(animKeys(), null); renderAnim(); };
+const animBtn = D.getElementById('animBtn');
+animBtn.addEventListener('click', () => { const open = animPanel.classList.toggle('hidden') === false; animBtn.classList.toggle('on', open); if (open) { dress.classList.add('hidden'); renderAnim(); } });
+D.getElementById('aclose').addEventListener('click', () => { animPanel.classList.add('hidden'); animBtn.classList.remove('on'); });
+
 // ---- dress up: per slot a row of options and colour swatches, swapped live ----
 const PAL = ['#f5f4f0', '#2b2d33', '#6d4a39', '#3f6a3b', '#29406a', '#4f9ad6', '#7d4ba0', '#d3b2e6', '#e25b4c', '#e25683', '#c9662a', '#eab34a', '#f3e08d'];
 const HAIRPAL = ['#1f1a17', '#3a2a22', '#6b4a33', '#a36a3c', '#e8c36a', '#868c92', '#b9bec2', '#c94f3a'];
@@ -1564,7 +1897,7 @@ const FRESH = { hair: '#3a2a22', headwear: '#59a85a', glasses: '#2b2526', beard:
 const ROWS = ['hair', 'headwear', 'glasses', 'beard', 'top', 'outer', 'bottom', 'belt', 'necklace', 'shoes', 'held'];
 let selected = 'grace';
 const dress = D.getElementById('dress'), drows = D.getElementById('drows');
-function select(k) { selected = k; if (!dress.classList.contains('hidden')) renderDress(); }
+function select(k) { selected = k; if (!dress.classList.contains('hidden')) renderDress(); if (!animPanel.classList.contains('hidden')) renderAnim(); }
 function current_(k, slot) { const v = people[k].spec[slot]; if (v == null) return 'none'; if (typeof v !== 'object') return slot === 'shoes' ? 'shoes' : 'on'; return v[SLOT_KEY[slot]] || (slot === 'belt' ? 'belt' : slot === 'held' ? 'glass' : 'on'); }
 function wearOpt(k, slot, opt) {
   const p = people[k], v = p.spec[slot];
@@ -1596,7 +1929,7 @@ function renderDress() {
   }
 }
 const dressBtn = D.getElementById('dressBtn');
-dressBtn.addEventListener('click', () => { const open = dress.classList.toggle('hidden') === false; dressBtn.classList.toggle('on', open); if (open) renderDress(); });
+dressBtn.addEventListener('click', () => { const open = dress.classList.toggle('hidden') === false; dressBtn.classList.toggle('on', open); if (open) { animPanel.classList.add('hidden'); renderDress(); } });
 D.getElementById('dclose').addEventListener('click', () => { dress.classList.add('hidden'); dressBtn.classList.remove('on'); });
 
 buildWho();
@@ -1604,7 +1937,7 @@ setView('all', true);
 
 const clock = new THREE.Clock();
 let frames = 0, frozen = null;
-renderer.setAnimationLoop(() => {
+const loop = () => {
   const t = frozen ?? clock.getElapsedTime();
   if (fly) {
     fly.t = Math.min(1, fly.t + 0.06); const e = fly.t * fly.t * (3 - 2 * fly.t);
@@ -1614,7 +1947,8 @@ renderer.setAnimationLoop(() => {
   if (current === 'breneland') moveWalkers(t);
   for (const k of order) if (people[k].group.visible) people[k].update(t);
   controls.update(); renderer.render(scene, camera); frames++;
-});
+};
+renderer.setAnimationLoop(loop);
 W.__flat = {
   get view() { return view; }, get scene() { return current; }, get flying() { return !!fly; }, get frames() { return frames; }, setView, setAngle,
   freeze(t) { frozen = t; }, get autoRotate() { return controls.autoRotate; },
@@ -1624,30 +1958,36 @@ W.__flat = {
   headScale: (k) => people[k].head.scale.x,
   height: (k) => { const b = new THREE.Box3().setFromObject(people[k].group); return b.max.y - b.min.y; },
   greetAt(k, t) { people[k].greet(t); },
+  pause(on) { renderer.setAnimationLoop(on ? null : loop); },
+  tick() { const t = nowT(); for (const k of order) if (people[k].group.visible) people[k].update(t); },
+  clipIndex: () => clipIndexReady, playClip: (keys, name, opts) => playClip(keys === 'all' ? order.filter(k => sceneOf[k] === current) : [].concat(keys), name, opts),
+  clipOf: (k) => people[k].clip, dbg: (k) => people[k].debug, walkerInfo: () => walkers.map(w => ({ key: w.key, clip: w.p.clip, speed: w.speed })),
+  soleY(k) { const b = new THREE.Box3(); people[k].group.updateMatrixWorld(true); for (const s of people[k].info.shoes) b.expandByObject(s, true); return b.min.y; },
   // skin showing through cloth: rays come in along each skin vertex's normal; if the first thing they meet is that skin
   // and a garment lies just behind it, the skin is outside the garment
   poke(k, step = 4) {
     const p = people[k]; p.group.updateMatrixWorld(true);
-    const skin = [], all = [];
-    p.group.traverse(o => { if (o.isMesh && o.visible) { if (o.userData.skin) skin.push(o); if (o.userData.skin || o.userData.cloth) all.push(o); } });
+    const skin = [], byPart = { body: [], arm: [] };
+    p.group.traverse(o => { if (o.isMesh && o.visible) { if (o.userData.skin) skin.push(o); const part = o.userData.skin || o.userData.cloth; if (part) byPart[part].push(o); } });
     const rc = new THREE.Raycaster(), v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(), o = new THREE.Vector3(), d = new THREE.Vector3();
-    let tested = 0, bad = 0; const where = [], byPart = {};
+    let tested = 0, bad = 0; const where = [], badBy = {};
     for (const m of skin) {
       const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal; nm.getNormalMatrix(m.matrixWorld);
       for (let i = 0; i < pos.count; i += step) {
         v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
         rc.set(o.copy(v).addScaledVector(n, 0.3), d.copy(n).negate()); rc.far = 0.36;
-        const hits = rc.intersectObjects(all, false); if (!hits.length) continue; tested++;
+        const hits = rc.intersectObjects(byPart.body.concat(byPart.arm), false); if (!hits.length) continue; tested++;
         const h0 = hits[0]; if (!h0.object.userData.skin || Math.abs(h0.distance - 0.3) > 0.006) continue;
-        if (hits.some(h => h.object.userData.cloth === h0.object.userData.skin && h.distance > h0.distance + 0.0005 && h.distance < h0.distance + 0.035)) { bad++; const part = h0.object.userData.skin; byPart[part] = (byPart[part] || 0) + 1; if (where.length < 6) where.push([part, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]); }
+        if (hits.some(h => h.object.userData.cloth === h0.object.userData.skin && h.distance > h0.distance + 0.0005 && h.distance < h0.distance + 0.035)) { const hc0 = hits.find(h => h.object.userData.cloth === h0.object.userData.skin && h.distance > h0.distance); if (h0.object.name === 'skin-leg' && hc0 && hc0.object.name === 'skirt') { badBy.skirtLeg = (badBy.skirtLeg || 0) + 1; continue; } bad++; const part = h0.object.userData.skin; badBy[part] = (badBy[part] || 0) + 1; if (where.length < 6) { const hc = hits.find(h => h.object.userData.cloth === part && h.distance > h0.distance); where.push([part, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), h0.object.name, hc && hc.object.name, hc && +(hc.distance - h0.distance).toFixed(3)]); } }
       }
     }
-    return { tested, bad, body: byPart.body || 0, arm: byPart.arm || 0, where };
+    return { tested, bad, body: badBy.body || 0, arm: badBy.arm || 0, skirtLeg: badBy.skirtLeg || 0, where };
   },
   get selected() { return selected; }, select, greet,
   wear: (k, slot, v) => people[k].wear(slot, v), wearOpt, setColour: (k, slot, c) => people[k].setColour(slot, c),
   spec: (k) => JSON.parse(JSON.stringify(people[k].spec)),
   noBlink: (k) => { people[k].spec.anim = Object.assign({}, people[k].spec.anim, { blink: false }); },
+  debugSkirt(k) { let m = null; people[k].group.traverse(o => { if (o.name === 'skirt') m = o; }); if (!m) return null; const p = m.geometry.attributes.position.array; let maxR = 0, sum = 0; for (let i = 0; i < p.length; i += 3) { const r = Math.hypot(p[i], p[i + 2]); maxR = Math.max(maxR, r); sum += r; } return { maxR, avg: sum / (p.length / 3), parent: m.parent && m.parent.type, n: p.length / 3 }; },
   meshCount: (k) => { let n = 0; people[k].group.traverse(o => { if (o.isMesh) n++; }); return n; },
   slots: () => ROWS.slice(), options: () => SLOT_OPTIONS,
   look(k, what, yaw, pitch, dist) { // camera on a part of one person, for close-ups
