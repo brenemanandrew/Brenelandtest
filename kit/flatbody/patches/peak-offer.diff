@@ -1,0 +1,48 @@
+--- a/public/js/peak-offer.js	2026-12-01 23:34:35.452890130 +0000
++++ b/public/js/peak-offer.js	2026-12-01 23:34:35.454587433 +0000
+@@ -10,6 +10,8 @@
+ import { loadShoes } from './peak-body.js';
+ import { SKIN_TONES } from './human.js';
+ import { el, loadCss } from './util.js';
++import { flatSpec, CLASSIC_HAIR, CLASSIC_BEARD } from './flat-look.js';   // (flat bodies) the card can offer the flat look
++import { avatarLook } from './human.js';
+ 
+ const HEXC = /^#[0-9a-f]{6}$/i;
+ /** a new-style character made from an old one: the same frame, skin, hair and eye colours, in the old top's colour */
+@@ -26,12 +28,25 @@
+   } };
+ }
+ 
+-export function createPeakOffer({ renderer, profile }) {
++/** (flat bodies) a flat character made from an old one: the same frame, skin, hair and eye colours, hair cut, facial hair and face */
++export function flatSuggestion(profile = {}) {
++  const old = profile.look || {}, sp = peakSpec(old), fs = flatSpec(avatarLook(profile)), hair = fs.hair ? fs.hair.style : 'none', beard = sp.sex === 'm' && fs.beard ? fs.beard.style : undefined;
++  const kept = {}; for (const k of ['hatColor', 'glasses', 'acc', 'accCol', 'wHat', 'wTop', 'wBot', 'wShoe', 'wAcc']) if (old[k] !== undefined) kept[k] = old[k];
++  return { color: profile.color || '#3f9b6a', hat: profile.hat || 'none', skin: profile.skin ?? 0, voice: profile.voice ?? 1, look: {
++    ...kept, kind: 'flat', body: old.body === 'nb' ? 'nb' : sp.sex, ...(old.body === 'nb' && typeof old.shape === 'number' ? { shape: old.shape } : {}),
++    flBuild: { tough: 'athletic', plus: 'plus' }[sp.build] || 'average', flFace: fs.faceShape, flHair: hair, flExpr: 'smile', flOut: 'casual', ...(beard ? { flBeard: beard } : {}),
++    hairStyle: CLASSIC_HAIR[hair], facial: CLASSIC_BEARD[beard],
++    skinCol: HEXC.test(old.skinCol || '') ? old.skinCol : SKIN_TONES[profile.skin] || SKIN_TONES[0],
++    ...(HEXC.test(old.hair || '') ? { hair: old.hair } : {}),
++  } };
++}
++
++export function createPeakOffer({ renderer, profile, flat = false }) {   // flat: (flat bodies) offer the flat look
+   loadCss('/css/creator-v2.css');
+   const PX = 320, tiles = createTiles(() => renderer, { px: PX });
+   const root = el('div', 'pko', '', { id: 'peak-offer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pko-q' });
+   const card = el('div', 'pko-card');
+-  card.append(el('h2', 'pko-q', 'New characters are here!', { id: 'pko-q' }), el('p', 'pko-sub', 'Make a new one, or keep the one you have.'));
++  card.append(el('h2', 'pko-q', flat ? 'A new look is here!' : 'New characters are here!', { id: 'pko-q' }), el('p', 'pko-sub', 'Make a new one, or keep the one you have.'));
+   const pair = el('div', 'pko-pair');
+   const opt = (cls, label, cap) => {
+     const b = el('button', 'pko-opt ' + cls, '', { type: 'button', 'aria-label': label });
+@@ -49,7 +64,7 @@
+   let resolve, open = true, raf = 0;
+   const done = new Promise(r => { resolve = r; });
+   const paint = (cv, profile) => tiles.request(profile, 'body', pic => { const g = cv.getContext('2d'); g.clearRect(0, 0, PX, PX); g.drawImage(pic, 0, 0); });
+-  const draw = () => { paint(keepC, { color: profile.color, hat: profile.hat, skin: profile.skin, look: profile.look || {} }); paint(newC, peakSuggestion(profile)); };
++  const draw = () => { paint(keepC, { color: profile.color, hat: profile.hat, skin: profile.skin, look: profile.look || {} }); paint(newC, flat ? flatSuggestion(profile) : peakSuggestion(profile)); };
+   draw();
+   loadShoes().then(() => { if (open) { tiles.dispose(); draw(); } }).catch(() => {});   // (again once the modelled shoes are in)
+   const pump = () => { if (!open) return; try { tiles.pump(8); } catch (e) { console.error('[peak-offer]', e); } raf = requestAnimationFrame(pump); };

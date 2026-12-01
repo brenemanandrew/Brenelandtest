@@ -96,3 +96,19 @@ export function flatSpec(look = {}) {
   };
 }
 export const isFlatLook = (look) => !!look && look.kind === 'flat';
+
+// A player's flat picks are saved as plain keys in profile.look (strings only, so the server's look check and its key limit
+// treat them like the pk* keys): flBase, flBuild, flFace, flBeard, flHair, flExpr, flOut and the starter outfit's colours flTop,
+// flOuter, flBottom, flShoes. avatarLook (human.js, patched) turns them into look.fl with flOf. A look that already carries an
+// fl object (an NPC) keeps it.
+export const FL_KEYS = ['flBase', 'flBuild', 'flFace', 'flBeard', 'flHair', 'flExpr', 'flOut', 'flTop', 'flOuter', 'flBottom', 'flShoes'];
+export function flOf(look = {}) {
+  if (look.fl && typeof look.fl === 'object') return look.fl;
+  const s = (v) => (typeof v === 'string' ? v : undefined), c = (v) => (typeof v === 'string' && HEX.test(v) ? v : undefined);
+  return { base: s(look.flBase), build: s(look.flBuild), face: s(look.flFace), beard: s(look.flBeard), hair: s(look.flHair), expr: s(look.flExpr), out: s(look.flOut),
+    col: [c(look.flTop), c(look.flOuter), c(look.flBottom), c(look.flShoes)] };
+}
+// what an older page (no flat bodies) draws from the same look: the nearest classic hair, facial hair, face and outfit
+export const CLASSIC_HAIR = { none: 'bald', buzz: 'buzz', swept: 'short', curly: 'curly', bob: 'bob', long: 'long', longcurly: 'long' };
+export const CLASSIC_BEARD = { none: undefined, stubble: 'stubble', mustache: 'mustache', goatee: 'goatee', chinstrap: 'chinstrap', full: 'beard' };
+export const CLASSIC_OUTFIT = { casual: undefined, smart: 'blazer', cozy: 'hoodie' };

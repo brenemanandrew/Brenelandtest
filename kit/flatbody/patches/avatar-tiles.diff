@@ -1,0 +1,24 @@
+--- a/public/js/avatar-tiles.js	2026-12-01 23:34:35.433351472 +0000
++++ b/public/js/avatar-tiles.js	2026-12-01 23:34:35.435171987 +0000
+@@ -4,10 +4,11 @@
+ import * as THREE from 'three';
+ import { Human, avatarLook } from './human.js';
+ import { PeakHuman, isPeak, PEAK_K } from './peak-human.js';
++import { FlatHuman, isFlat } from './flat-human.js';   // (flat bodies) the creator's pictures of a flat character
+ 
+ export const TILE_PX = 160;
+ // what each frame shows, for the cache key: the profile fields that change a picture of that kind (the rest are left out)
+-const HEAD_KEYS = ['face', 'eyes', 'eyeCol', 'eyeStyle', 'brows', 'nose', 'mouth', 'blush', 'lines', 'glasses', 'facial', 'hair', 'hairStyle', 'hatColor', 'skinCol', 'outfit', 'kind', 'body', 'shape', 'pkBuild', 'pkOutfit', 'pkHead', 'pkJaw', 'pkHair', 'pkEyes', 'pkExpr', 'wHat', 'wAcc', 'acc', 'accCol', 'headW', 'eyeY', 'noseS', 'pkBeard', 'pkBeardCol'];   // (peak-wear: what a toy head wears and Belinda's small changes)
++const HEAD_KEYS = ['face', 'eyes', 'eyeCol', 'eyeStyle', 'brows', 'nose', 'mouth', 'blush', 'lines', 'glasses', 'facial', 'hair', 'hairStyle', 'hatColor', 'skinCol', 'outfit', 'kind', 'body', 'shape', 'pkBuild', 'pkOutfit', 'pkHead', 'pkJaw', 'pkHair', 'pkEyes', 'pkExpr', 'wHat', 'wAcc', 'acc', 'accCol', 'headW', 'eyeY', 'noseS', 'pkBeard', 'pkBeardCol', 'flBase', 'flFace', 'flBeard', 'flHair', 'flExpr'];   // (flat bodies: a flat head's picks) (peak-wear: what a toy head wears and Belinda's small changes)
+ const FRAMES = {
+   head: { keys: HEAD_KEYS, top: true },
+   hair: { keys: HEAD_KEYS, top: true },
+@@ -42,7 +43,7 @@
+     if (!renderer) return null;
+     rig();
+     const lk = job.profile.rawLook || avatarLook(job.profile), peak = isPeak(lk);   // (peak-human.js: the new toy bodies draw as themselves)
+-    const h = peak ? new PeakHuman(lk) : new Human(lk, { lite: true, skinned: true });
++    const h = isFlat(lk) ? new FlatHuman(lk) : peak ? new PeakHuman(lk) : new Human(lk, { lite: true, skinned: true });
+     h.phase = 0; h.blinkT = 99;
+     if (decorate) { try { decorate(h, job.profile); } catch (e) { console.error(e); } }
+     if (job.frame === 'run') {

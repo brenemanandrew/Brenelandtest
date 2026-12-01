@@ -1,8 +1,12 @@
-// The flat-style bodies' switches. players: a look with kind 'flat' builds a FlatHuman (off: the same look builds a classic
-// Human from its classic keys). npcs: the townsfolk in flat-npcs.js build as flat bodies (off: as they always have).
-// Both can be flipped at load time from a URL (?flat=0, ?flatnpc=0) or from the console (window.__flat.players = false; a new
-// body built after that follows it).
+// The flat-style bodies' switches (the ship settings, INTEGRATE.md section 3):
+//   on         the master switch. Off (URL ?flat=0, or FLAT.on = false before the bodies are built): every body builds as it
+//              did before this package, flat players and NPCs included (their looks keep the classic keys for that).
+//   players    the creator offers the flat body and starts new characters on it; existing players get a one-time card to
+//              reset to it (main.js). Players already on the flat body stay flat whatever this says (only the master turns them off).
+//   newNpcs    an NPC added from now on (an id that is not in LEGACY_NPCS, flat-npcs.js) builds flat, unless its entry in the NPC
+//              table (npc-looks.js NPCS) says flat: false.
+//   townsfolk  the NPCs that existed before (LEGACY_NPCS) build flat too. Off for the ship (URL ?flatnpc=1 to try it).
+// A single entry in the NPC table can always choose for itself: flat: true or flat: false.
 const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
-// npcs is off by default until the per-person draw calls come down (README: performance); ?flatnpc=1 turns it on to try
-export const FLAT = { players: q.get('flat') !== '0', npcs: q.get('flatnpc') === '1' && q.get('flat') !== '0' };
+export const FLAT = { on: q.get('flat') !== '0', players: true, newNpcs: true, townsfolk: q.get('flatnpc') === '1' };
 if (typeof window !== 'undefined') window.__flatSwitch = FLAT;

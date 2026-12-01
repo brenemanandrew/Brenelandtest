@@ -1,0 +1,90 @@
+--- a/public/js/main.js	2026-12-01 23:34:35.446014661 +0000
++++ b/public/js/main.js	2026-12-01 23:34:43.752628776 +0000
+@@ -20,11 +20,13 @@
+ import { loadStripMallModel } from './strip-mall-model.js';
+ import { loadClothesModel } from './clothing-wear.js'; // (clothing-store) Peak Threads' catalogue: the Blender clothes the characters wear
+ import { isPeak } from './peak-human.js'; // (peak-offer) the new toy bodies: look.kind 'peak'
++import { FLAT } from './flat-switch.js'; // (flat bodies) the flat look and its switches: kit/flatbody
++import { isFlatLook } from './flat-look.js';
+ import { loadMallStaffModel } from './mall-staff-model.js'; // (mall-staff) Belinda, Mina, Zoe and Asha as Blender models on the human.js-driven rig
+ import { loadSkinnedBodies } from './bodies-skinned.js';
+ import { loadMpfbCharacters } from './mpfb-characters.js'; // (mpfb-in-game) the MPFB characters with their own baked animation; the code-built looks if they don't load
+ import { createPreviewEdit } from './editor/preview-edit.js';
+-import { buildHouse } from './house.js';
++import { buildHouse } from './house.js';
+ import { buildPines, pinesInfo } from './pines.js';
+ import { buildAreas } from './areas.js';
+ import { setFlatZones, surfaceAt, roadEdgeDist, setGroundTints, groundHeight } from './terrain.js';
+@@ -242,7 +244,7 @@
+   progress(0.2, 'Raising the mountains...'); await frame();
+   const world = buildWorld(scene, config.slots);
+   progress(0.5, 'Building the house...'); await frame();
+-  const house = buildHouse(world.root);
++  const house = buildHouse(world.root);
+   buildPines(world.root); // (pines.js: every hand-placed pine as the modelled, swaying pine; nothing with ?pines=code or in the old world)
+   progress(0.6, 'Setting the game tables...'); await frame();
+   const built = buildAreas(world.root, config);
+@@ -547,10 +549,10 @@
+   // creator from who they were, "Keep mine" is remembered and the card never comes again. Leaving the creator comes back to the card.
+   // All of it before the morning and the tutorial, so nothing is ever on top of those.
+   let peakOffer = null;
+-  async function runCreator(mode, here = false) {
++  async function runCreator(mode, here = false, style = null) {   // style: (flat bodies) 'flat' to start on the flat look
+     try {
+       const { createCreatorV2 } = await import('./creator-v2.js');
+-      creatorV2 = createCreatorV2({ scene, renderer, profile, accounts, mode, here, owned: (o => (o && o.length ? o : accounts.auth.owned || []))(features.find(f => f && f.name === 'clothing-store')?.state?.owned) });   // (peak-wear: her bought hats and glasses, to wear or take off)
++      creatorV2 = createCreatorV2({ scene, renderer, profile, accounts, mode, here, style, owned: (o => (o && o.length ? o : accounts.auth.owned || []))(features.find(f => f && f.name === 'clothing-store')?.state?.owned) });   // (peak-wear: her bought hats and glasses, to wear or take off)
+       const r = await creatorV2.done;
+       creatorV2 = null;
+       return r && !r.cancelled;
+@@ -559,6 +561,24 @@
+   async function maybeCreator() {
+     if (!creatorOn() || signinTo) return;
+     if (!accounts.signedIn && !accounts.guest) return;
++    // (flat bodies) "reset to the new look": once for each account not on the flat look yet, the same card offering the flat one
++    // ("Make a new one" opens the creator from who they were, on the flat look; "Keep mine" is remembered in this browser)
++    if (FLAT.on && FLAT.players && accounts.signedIn && !accounts.auth.fresh && !isFlatLook(profile.look) && store.get(flatOfferKey(), false) !== true) {
++      for (;;) {
++        let pick = 'keep';
++        try {
++          const { createPeakOffer } = await import('./peak-offer.js');
++          peakOffer = createPeakOffer({ renderer, profile, flat: true });
++          pick = await peakOffer.done;
++        } catch (e) { console.error('[flat-offer] could not run', e); peakOffer = null; return; }
++        peakOffer = null;
++        if (pick === 'keep') { store.set(flatOfferKey(), true); break; }
++        if (await runCreator('switch', false, 'flat')) { store.set(flatOfferKey(), true); break; }
++      }
++      if (!accounts.auth.peakOfferDone) accounts.keepMine();   // (the toy body's card is not asked after this one)
++      $('#name-input').value = profile.name;
++      return;
++    }
+     if (accounts.signedIn && accounts.auth.peakOfferDone) return;
+     if (accounts.guest && accounts.auth.guestKept) { /* a guest this browser remembers under this name: their character as they made it */ }
+     else if (accounts.guest || accounts.auth.fresh) await runCreator('new');
+@@ -578,6 +598,7 @@
+     }
+     $('#name-input').value = profile.name;
+   }
++  const flatOfferKey = () => 'flatOffer:' + String(accounts.auth.name || profile.name || '').toLowerCase();   // (flat bodies) asked once a browser
+   // changing a character from inside the game: a player on a new body gets the creator with everything filled in; a player who
+   // kept the old body gets the old editor, with one button over to a new character
+   async function editPeak(how) {
+@@ -628,7 +649,7 @@
+       sw.onclick = () => editPeak('switch');
+       $('#go').before(sw);
+     }
+-    sw.hidden = !(editing && creatorOn() && !isPeak(profile.look));
++    sw.hidden = !(editing && creatorOn() && !isPeak(profile.look) && !isFlatLook(profile.look));
+   }
+ 
+   async function begin(editing) {
+@@ -850,7 +871,7 @@
+   for (const b of $('#help').querySelectorAll('[data-close]')) b.onclick = () => toggleHelp(false);
+   $('#help-close').onclick = () => toggleHelp(false);
+   for (const b of $('#help').querySelectorAll('[data-mute]')) b.onclick = () => toggleSound();
+-  $('#btn-edit').onclick = () => { toggleHelp(false); if (isPeak(profile.look) && creatorOn()) { editPeak('edit'); return; } player.controls = false; mode = 'menu'; showStart(true); };
++  $('#btn-edit').onclick = () => { toggleHelp(false); if ((isPeak(profile.look) || isFlatLook(profile.look)) && creatorOn()) { editPeak('edit'); return; } player.controls = false; mode = 'menu'; showStart(true); };
+   $('#btn-intro').onclick = () => { toggleHelp(false); runIntro(true); }; // (a replay may always be skipped)
+   $('#btn-tutorial').onclick = () => { toggleHelp(false); startTutorial(); }; // (tutorial.js; /tutorial in the chat does the same)
+   $('#btn-home').onclick = () => { toggleHelp(false); goHome(); }; // log off, like walking back in through the front door

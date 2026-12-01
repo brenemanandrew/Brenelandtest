@@ -1,0 +1,39 @@
+--- a/public/js/npcs.js	2026-12-01 23:34:35.419328925 +0000
++++ b/public/js/npcs.js	2026-12-01 23:34:35.422032003 +0000
+@@ -6,6 +6,8 @@
+ // they hash the same numbers.
+ import * as THREE from 'three';
+ import { Human } from './human.js';
++import { FlatHuman } from './flat-human.js';   // (flat bodies) new NPCs build flat: flat-npcs.js isFlatNpc
++import { flatNpcLook, isFlatNpc } from './flat-npcs.js';
+ import { Unicorn } from './unicorn.js';
+ import { Dog, DAX, NALA, MOLLY, registerDogSfx } from './dogs.js';
+ import { mollyPlan } from './molly-day.js';   // Molly, Joyce's dog: her plan follows Joyce's day
+@@ -206,6 +208,9 @@
+ 
+ // ------------------------------------------------------------------ system
+ 
++// (flat bodies) a person NPC: flat when the NPC table says so or it is a new NPC (flat-npcs.js isFlatNpc), the classic body otherwise
++function humanFor(def) { return isFlatNpc(def.npc, def.npc ? NPCS[def.npc] : null) ? new FlatHuman(flatNpcLook(def.npc, { ...def.look })) : new Human({ ...def.look }); }
++
+ export class NpcSystem {
+   constructor(scene, areas, trails, ui) {
+     this.scene = scene;
+@@ -373,7 +378,7 @@
+ 
+   makeBody(def) {
+     window.__loadStep?.('Waking up ' + (def.name || def.id || 'someone').replace(/\s*\(.*$/, '') + '...'); // a loading step per character (boot-guard.js)
+-    const ch = def.kind === 'human' ? new Human({ ...def.look })
++    const ch = def.kind === 'human' ? humanFor(def)
+       : def.kind === 'dog' ? new Dog({ ...def.look })
+         : new Unicorn({ ...def.look });
+     ch.root.userData.npc = def;
+@@ -396,7 +401,7 @@
+       root, h: null, params: {}, lazy: true,
+       update(dt, now, speed, anim) { this.h?.update(dt, now, speed, anim); },
+       say(s) { this.h?.say?.(s); },
+-      build() { this.h = new Human({ ...def.look }); this.root.add(this.h.root); this.params = this.h.params; root.userData.tagAnchor = this.h.root.userData.tagAnchor; },
++      build() { this.h = humanFor(def); this.root.add(this.h.root); this.params = this.h.params; root.userData.tagAnchor = this.h.root.userData.tagAnchor; },
+       free() { if (!this.h) return; this.root.remove(this.h.root); this.h.dispose(); this.h = null; this.params = {}; delete root.userData.tagAnchor; },
+     };
+   }

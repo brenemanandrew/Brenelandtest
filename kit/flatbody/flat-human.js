@@ -10,7 +10,7 @@
 // the flat body's feet stay where the driver puts them.
 //
 //   makeBody(look, build)  patched in peak-human.js: look.kind 'flat' (and the switch on) gives a FlatHuman.
-//   FLAT.players / FLAT.npcs  the two switches (flat-switch.js). Off: the same looks build as classic bodies.
+//   FLAT.on (master), FLAT.players, FLAT.newNpcs, FLAT.townsfolk  the switches (flat-switch.js). Off: the same looks build as classic bodies.
 //
 // What is drawn: one flatstyle person under this.root (this.flatRoot), its outlines included. The driver's own meshes are put
 // on no layer (never drawn); things put in its hands later (a rod, a treat, a fish, the game box, the book) are drawn as they
@@ -163,5 +163,5 @@ export class FlatHuman extends Human {
 }
 
 /** the game's makeBody with 'flat' added (see INTEGRATE.md: peak-human.js makeBody calls this first) */
-export const isFlat = (look) => FLAT.players && !!look && look.kind === 'flat';
+export const isFlat = (look) => FLAT.on && !!look && look.kind === 'flat';   // (a flat player stays flat unless the master switch is off)
 export { setOutlines };

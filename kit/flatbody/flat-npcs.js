@@ -55,8 +55,23 @@ export const FLAT_NPCS = {
   remy: { base: 'm', face: 'round' },
 };
 
-export function flatNpcLook(id, look = {}) {
-  if (!FLAT.npcs || !FLAT_NPCS[id]) return look;
-  return { ...look, kind: 'flat', fl: { ...FLAT_NPCS[id], ...(look.fl || {}) } };
+// The NPCs that existed when the flat bodies shipped (npc-looks.js NPCS in the Drive copy of 2026-11-30, plus kids-roam.js's
+// Tess and Rudy). They stay as they are unless FLAT.townsfolk is on or their own entry says flat: true. Any other id is a new
+// NPC: flat by default (FLAT.newNpcs), unless its entry says flat: false. An NPC with no table id (a generic area extra) counts
+// as an existing one.
+export const LEGACY_NPCS = new Set(['dax', 'nala', 'molly', 'kevin', 'mabel', 'pat', 'pete', 'joyce', 'lou', 'buddy', 'carol', 'marge', 'dev', 'rosa', 'bert', 'kim', 'tomas',
+  'ada', 'walt', 'nia', 'gusjr', 'lena', 'otis', 'jonah', 'pip', 'clem', 'bernie', 'ivy', 'hank', 'zoe', 'raj', 'mae', 'detective', 'professor', 'reporter', 'cultist', 'dm',
+  'partykid', 'priya', 'dale', 'sam', 'riley', 'jo', 'remy', 'sprinkles', 'moonpie', 'clover', 'noodle', 'bean', 'tess', 'rudy']);
+
+/** should this NPC build flat? id: the NPC table id (def.npc, or kids-roam's id); entry: its NPC table entry, if any */
+export function isFlatNpc(id, entry = null) {
+  if (!FLAT.on) return false;
+  if (entry && entry.flat === false) return false;
+  if (entry && entry.flat === true) return true;
+  if (!id || LEGACY_NPCS.has(id)) return FLAT.townsfolk && !!FLAT_NPCS[id];
+  return FLAT.newNpcs;
 }
-export const isFlatNpc = (id) => FLAT.npcs && !!FLAT_NPCS[id];
+/** the look to build a flat NPC from: its own look (and what the NPC Editor saved) plus kind 'flat' and the flat keys */
+export function flatNpcLook(id, look = {}) {
+  return { ...look, kind: 'flat', fl: { ...(FLAT_NPCS[id] || {}), ...(look.fl || {}) } };
+}
