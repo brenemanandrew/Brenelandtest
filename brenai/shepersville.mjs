@@ -60,7 +60,7 @@ export function start(name, old) {
     cast: { wizra: { rapport: 0, level: 0, mood: 'giddy' }, zoe: { rapport: 0, level: 0, mood: 'flat' }, belinda: { rapport: 0, level: 0, mood: 'happy' }, margo: { rapport: 0, level: 0, mood: 'flat' } },
     hid: { devotion: 0, mask: 95, susp: { wizra: 0, zoe: 0, belinda: 0 } },
     book: { chapter: 1, words: 0, total: 0, missed: 0, mix: {}, done: [] }, insp: { mystery: 1, heart: 0, wit: 0, drama: 0, dread: 0 },
-    flags: {}, done: [], pending: null, talk: {}, lastTalk: {}, texts: [], selfies: [], note: '', gained: {}, ending: null, log: [], openings: [{ season: 'autumn', day: 1, text: '' }] };
+    flags: {}, done: [], pending: null, talk: {}, lastTalk: {}, texts: [], selfies: [], note: '', gained: {}, ending: null, log: [], openings: [{ chapter: 1, book: 1, day: 1, theme: 'arrival', recap: '', text: '' }], chap: freshChap() };
   S.pending = pendingOf(S, TP.tp1); return S;
 }
 
@@ -192,7 +192,8 @@ export function choose(S, id, answer) {
   if (a[2] && a[2].calls) { const c = S.calls || (S.calls = { truth: 0, round: 0, lie: 0 }); for (const k in a[2].calls) c[k] = (c[k] || 0) + a[2].calls[k]; }
   const e = a[2] || {}, lines = (a[3] || []).concat(tp.after ? tp.after(S) : []).map(([who, text, action, mood]) => ({ who, text: text.replace(/\{name\}/g, S.name), actions: action ? [action] : [], mood: mood || S.cast[who].mood }));
   fx(S, e); if (e.words) addWords(S, e.words);
-  S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
+  S.done.push(id); S.flags[id + '_' + answer] = 1; S.pending = null; if (S.chap) { S.chap.choices.push(a[1]); if (/^(kiss_|danced_|beach_|ded_)/.test([].concat((a[2] || {}).flag || []).join(' ')) || /^(kiss|beach)/.test([].concat((a[2] || {}).flag || []).join(' '))) S.chap.romance++; if (a[0] === 'lie' || (a[2] && a[2].calls && a[2].calls.lie)) S.chap.lies++; }
+  (S.log || (S.log = [])).push({ day: S.day, season: seasonOf(S.day), who: val(tp.who, S), q: val(tp.question, S).replace(/\{name\}/g, S.name).slice(0, 240), a: a[1] });
   for (const l of lines) if (S.cast[l.who]) { S.cast[l.who].mood = l.mood; S.lastTalk[l.who] = S.day; }
   if (!tp.phone) { const stay = [...new Set([val(tp.who, S), ...lines.map(l => l.who)])].filter(w => w !== 'margo'); const prev = S.linger && S.linger.day === S.day && S.linger.slot === S.slot ? S.linger.who : []; S.linger = { day: S.day, slot: S.slot, place: tp.place || S.place, who: [...new Set([...prev, ...stay])] }; }
   if (id === 'tp2' && S.flags.cv_visit) text(S, 'wizra', 'Left my CV in your mailbox. References on the back.');
@@ -217,11 +218,11 @@ const TEXTS = { wizra: ['Morning!! I found three sources on fog signals. Want th
   zoe: ['you up', 'made a pizza that looks like your face. it\'s the special now', 'slow night. tell me a murder', 'drew your inspector as a raccoon. it\'s canon'],
   belinda: ['Mi amor, new jackets arrived. One is yours. I have decided.', 'The whole town is talking about your book. I started it. You are welcome.', 'Spa is quiet today. Your shoulders are a crime. Come.', 'Dinner at the lodge on Friday? Wear the blue.'],
   margo: ['Word count, darling. A number. Not a feeling.', 'Weekly check-in. Tell me something true about chapter {ch}.', 'I had lunch with your editor. I lied beautifully. Make it true.'] };
-function addWords(S, n) { const b = S.book, out = { words: n, finished: [] }; b.total += n; b.words += n; while (b.words >= CHAPTER_WORDS && b.chapter <= CHAPTERS) { b.words -= CHAPTER_WORDS; b.done.push({ chapter: b.chapter, day: S.day }); out.finished.push(b.chapter); b.chapter++; } if (b.chapter > CHAPTERS) b.words = 0; return out; }
+function addWords(S, n) { const b = S.book, out = { words: n, finished: [] }; b.total += n; if (S.chap) S.chap.words += n; b.words += n; while (b.words >= CHAPTER_WORDS && b.chapter <= CHAPTERS) { b.words -= CHAPTER_WORDS; b.done.push({ chapter: b.chapter, day: S.day }); out.finished.push(b.chapter); b.chapter++; } if (b.chapter > CHAPTERS) b.words = 0; return out; }
 const chaptersDone = S => S.book.done.length;
 /* one day turns over: quiet words, texts, Wizra's note, suspicion, deadlines. Returns what happened, for a summary. */
 function newDay(S, sum) {
-  S.day++; S.slot = 0; S.gained = {}; if (S.day <= LAST_DAY && seasonOf(S.day) !== seasonOf(S.day - 1)) { (S.openings || (S.openings = [])).push({ season: seasonOf(S.day), day: S.day, text: '' }); sum.season = seasonOf(S.day); } if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
+  S.day++; S.slot = 0; S.gained = {}; if (S.day <= LAST_DAY && dateOf(S.day).m !== dateOf(S.day - 1).m) sum.chapter = newChapter(S);   /* a new month is a new chapter of the year, opened by an excerpt from his books */ if (S.guest && S.guest.day < S.day) S.guest = null; const st = stageOf(S), f = S.flags;
   if (S.day > LAST_DAY) return end(S);
   /* neglect: an assistant he has not spoken to in three days minds it */
   /* her attachment grows over the year whatever he does (about 15 points a season, so every player sees it by spring), and how he treats her sets how fast and how far:
@@ -242,14 +243,14 @@ function newDay(S, sum) {
   if (S.day % 7 === 0) { text(S, 'margo', pick(TEXTS.margo, 'm', S.seed, S.day).replace('{ch}', S.book.chapter)); sum.lines.push(S.day % 28 === 0 ? 'Margo called twice.' : 'Margo checked in.'); if (S.day % 28 === 0) { const s = unlock(S, 'checkin'); if (s) sum.selfies.push(s); } }
   S.sign = '';
   /* a sign: most days it is only something she did, which she keeps to herself unless he asks (she has an innocent answer ready); one in three he notices for himself */
-  if (st >= 1 && hash('sign', S.seed, S.day) % Math.max(2, 9 - st * 2) === 0) { const s = pick(SIGNS[st], 's', S.seed, S.day); S.sign = s; if (hash('seen', S.seed, S.day) % 3 === 0) { S.insp.dread = Math.min(9, S.insp.dread + 1); sum.notices.push(s); } }
+  if (st >= 1 && hash('sign', S.seed, S.day) % Math.max(2, 9 - st * 2) === 0) { const s = pick(SIGNS[st], 's', S.seed, S.day); S.sign = s; if (hash('seen', S.seed, S.day) % 3 === 0) { S.insp.dread = Math.min(9, S.insp.dread + 1); sum.notices.push(s); if (S.chap) S.chap.notices++; } }
   const dl = DEADLINES.find(d => d.day === S.day - 1);
   if (dl) { if (chaptersDone(S) >= dl.chapters) { const s = unlock(S, 'milestone'); sum.lines.push(`Margo's deadline met: ${dl.chapters} chapters.`); if (s) sum.selfies.push(s); } else { S.book.missed++; const s = unlock(S, 'warning'); if (s) sum.selfies.push(s); sum.lines.push(`Margo's deadline missed: ${chaptersDone(S)} of ${dl.chapters} chapters.`); text(S, 'margo', S.book.missed >= 2 ? 'That is two. I\'m sorry, darling. I can\'t sell a book that doesn\'t exist.' : 'You missed it. One more and I can\'t protect you. Pages.'); if (S.book.missed >= 2) return end(S); } }
   sum.days++;
 }
 const newSum = () => ({ days: 0, words: 0, texts: {}, lines: [], notices: [], selfies: [] });
 function tick(S, sum) { if (S.slot < 3) { S.slot++; S.gained = {}; } else newDay(S, sum); }
-const eventsOf = sum => [...(sum.season ? [{ kind: 'season', season: sum.season }] : []), ...sum.notices.map(t => ({ kind: 'notice', text: t })), ...sum.selfies.map(s => ({ kind: 'selfie', who: 'margo', file: s.file, caption: s.caption }))];
+const eventsOf = sum => [...(sum.chapter ? [{ kind: 'chapter', chapter: sum.chapter }] : []), ...sum.notices.map(t => ({ kind: 'notice', text: t })), ...sum.selfies.map(s => ({ kind: 'selfie', who: 'margo', file: s.file, caption: s.caption }))];
 const cardOf = sum => ({ days: sum.days, words: sum.words, texts: sum.texts, lines: sum.lines.concat(sum.notices) });
 
 export function go(S, place) {
@@ -322,8 +323,8 @@ export function view(S) {
   const out = { on: S.on, name: S.name, day: S.day, season: seasonOf(Math.min(S.day, LAST_DAY)), time: SLOTS[S.slot], date: d.text, place: S.place, cast, pending: S.pending,
     book: { chapter: Math.min(S.book.chapter, CHAPTERS), words: S.book.words, chapterWords: CHAPTER_WORDS, total: S.book.total, finished: chaptersDone(S), deadline: { day: dl.day, date: dateOf(dl.day).text, chapters: dl.chapters }, missed: S.book.missed },
     inspiration: { ...S.insp }, unread, inbox: S.texts.slice(-12).map(t => ({ who: t.who, text: t.text, date: dateOf(t.day).text, read: t.read })), next: nextHint(S) };
-  { const o = (S.openings || []).slice(-1)[0]; if (o) out.opening = { season: o.season, ready: !!o.text }; }
-  out.pages = (S.openings || []).filter(o => o.text).map(o => o.season);   /* the book's season pages written so far (read them with /api/story/opening) */
+  { const o = (S.openings || []).slice(-1)[0]; if (o && o.chapter) out.opening = { chapter: o.chapter, book: o.book, bookTitle: BOOKS[o.book].title, ready: !!o.text }; out.chapter = o ? o.chapter || 1 : 1; }
+  out.pages = (S.openings || []).filter(o => o.text && o.chapter).map(o => ({ chapter: o.chapter, book: o.book, bookTitle: BOOKS[o.book].title }));   /* the chapter openers so far (read them with /api/story/opening) */
   if (S.ending) out.ending = S.ending; return out;
 }
 export const selfies = S => (S ? S.selfies : []).map(s => ({ file: s.file, caption: s.caption, at: s.at.date }));
@@ -375,7 +376,7 @@ export function sayDone(S, who, said, raw) {
   if (!out && actions.length) out = '...';
   const near = whereIs(S, who) === S.place, events = [], T = S.talk[who] || (S.talk[who] = []);
   T.push({ me: 1, text: String(said).slice(0, 600) }, { text: String(raw || '').slice(0, 900) }); if (T.length > 40) T.splice(0, T.length - 40);
-  S.lastTalk[who] = S.day; for (const t of S.texts) if (t.who === who) t.read = true;
+  S.lastTalk[who] = S.day; for (const t of S.texts) if (t.who === who) t.read = true; if (S.chap) S.chap.talk[who] = (S.chap.talk[who] || 0) + 1;
   const mood = moodOf(S, who, actions, out); S.cast[who].mood = mood;
   /* a little closer each time, at most three times per time of day per woman; living gives inspiration once per time of day each */
   const g = S.gained, key = 'r_' + who; if (who !== 'margo' && (g[key] | 0) < 3) { g[key] = (g[key] | 0) + 1; fx(S, { [who]: near ? 1 : 0.5 }); }
@@ -387,19 +388,34 @@ export function sayDone(S, who, said, raw) {
   const res = { who, text: out, actions, mood }; const ch = openScene(S); if (ch) res.choice = ch; if (events.length) res.events = events; return res;
 }
 
-// ---------- the season openings ----------
-// Each season opens with a page of book 3, written by the language model from what has happened in the player's year so far,
-// moved into Corwin's Sallowmouth (the books in story/lantern-ward/bible.md). Who in the town stands for whom is left to the page.
-const BOOK = `The Lantern Ward Mysteries, by {name}. Sallowmouth: a river city under fog (the Murk) that remembers feelings. Inspector Corwin Vale of the Lantern Ward, 38, lives above a bakery, carries a wardlight whose blue flame shows old feelings in the fog and burns the bearer's own memory unless it is written down; so he writes everything in black notebooks. Sergeant Dorrit Pell, his partner, big, kind, bad knee, five daughters, refused a wardlight. Mirela Sand, the archivist he loved for one week and then burned out of his memory to save her; she left for Calder and writes to him; he does not remember the week, she does. A "friend" sends him letters. Book 3, The Quiet Hour: winter; Pell's last winter before he retires; his daughter Wren has just joined the Ward and taken a wardlight, which he refused; Saint Orra's bells have started ringing in the hour they always skip, and each time someone vanishes from the records and from everyone's memory, except Corwin's notebook.`;
-const MOODWORD = { mystery: 'tight and puzzling', heart: 'tender', wit: 'wry and funny', drama: 'big and theatrical', dread: 'quietly wrong' };
+// ---------- chapter openers ----------
+// The year has 12 chapters, one a month. Each opens with an excerpt from his own books, in order: chapters 1 to 4 from book 1, 5 to 8 from
+// book 2, 9 to 12 from book 3 (the one he is writing). Which moment is chosen depends on what he did the chapter before (its theme). The
+// language model writes it from the book's plot; when the PC is offline, a hand-written one for that book and theme is used
+// (story/lantern-ward/excerpts.json; book 3 has none, it is his own). The books themselves: story/lantern-ward/bible.md.
+const WORLD = `The Lantern Ward Mysteries. Sallowmouth: a river city under fog (the Murk) that remembers feelings. Inspector Corwin Vale of the Lantern Ward, 38, lives above a bakery; his wardlight's blue flame shows old feelings in the fog and burns the bearer's own memory unless it is written down, so he writes everything in black notebooks. Sergeant Dorrit Pell, his partner: big, kind, bad knee, five daughters, refused a wardlight. Mirela Sand, archivist at the Vellum House. Old Nan Gallow, fog-witch of Gallowsend. Magistrate Ansel Crane.`;
+const BOOKS = {
+  1: { title: 'The Lantern Ward', plot: 'Book 1 (published). Corwin\'s first case on the Ward: lamplighters die at the foot of their ladders and Gallowsend goes dark; smugglers bring murk-glass and girls on night boats; Sabine, a lantern-house worker, informs for Corwin and is killed for it; the first "victim", Gil Ashby, faked his death; Corwin lights the dark streets himself on the night of the boat; he meets Mirela, who refuses him the records three times.' },
+  2: { title: 'Ash on Vellum', plot: 'Book 2 (published). A fire in the Vellum House; someone has been rewriting the city\'s records; Mirela is accused and hides a week in Corwin\'s rooms above the bakery, where they fall in love; Corwin beats a boy in an alley; Pell confesses an old bribe in four lines; a forged page appears in Corwin\'s own notebook; the forger is Edmund Hale, and the fire was his wife Ilse\'s; at the hearing Corwin tears out and burns the week in his wardlight to save Mirela, and loses it; she leaves for Calder; a letter from "a friend" arrives.' },
+  3: { title: 'The Quiet Hour', plot: 'Book 3, the one he is writing now. Winter; Pell\'s last winter before he retires; his daughter Wren has just joined the Ward and taken a wardlight, which he refused; Mirela writes from Calder about things Corwin does not remember; Saint Orra\'s bells ring in the hour they always skip, and each time someone vanishes from the records and from everyone\'s memory, except Corwin\'s notebook; the friend\'s letters keep coming.' } };
+const THEME = { arrival: 'arriving somewhere new, and the place starting to tell you something', work: 'work done alone and late, and what it costs', love: 'closeness, someone letting someone in', lies: 'a lie, and who believes it', trust: 'trust, and someone giving another person somewhere to put what they carry', drift: 'drifting, a quiet that is really something waiting', unease: 'something small that is wrong, and the feeling of being known too well' };
+function freshChap() { return { talk: {}, words: 0, lies: 0, choices: [], notices: 0, romance: 0 }; }
+const bookOf = ch => ch <= 4 ? 1 : ch <= 8 ? 2 : 3;
+function themeOf(S) { const c = S.chap; if (!c) return 'arrival'; const talks = Object.values(c.talk).reduce((a, b) => a + b, 0);
+  if (c.lies >= 1) return 'lies'; if (c.romance) return 'love'; if (c.notices >= 2) return 'unease'; if (talks < 3 && c.words < 3000) return 'drift'; return c.words >= talks * 900 ? 'work' : 'trust'; }
+function recapOf(S) { const c = S.chap; if (!c) return ''; const top = Object.entries(c.talk).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${NAME[w]} (${n} times)`);
+  return [`talked most with ${top.join(' and ') || 'nobody'}`, `wrote ${c.words.toLocaleString('en-US')} words`, c.lies ? `lied ${c.lies} time${c.lies > 1 ? 's' : ''}` : '', c.romance ? 'a romantic moment' : '', c.notices ? `noticed ${c.notices} odd thing${c.notices > 1 ? 's' : ''}` : '', ...c.choices.slice(-4).map(x => `chose: ${x}`)].filter(Boolean).join('; '); }
+function newChapter(S) { const ch = dateOf(S.day).m + 1; (S.openings || (S.openings = [])).push({ chapter: ch, book: bookOf(ch), day: S.day, theme: themeOf(S), recap: recapOf(S), text: '' }); S.chap = freshChap(); return ch; }
+let EXCERPTS = {};
+export function setExcerpts(data) { EXCERPTS = data || {}; }
+export function curatedOpening(S, i) { const o = S.openings[i]; const b = EXCERPTS[o.book]; return b ? (b[o.theme] || b.arrival || '') : ''; }
 export function openingPrompt(S, i) {
-  const o = S.openings[i], before = (S.log || []).filter(l => l.day < o.day), mix = Object.entries(S.book.mix).sort((a, b) => b[1] - a[1]).map(x => MOODWORD[x[0]]).slice(0, 2);
-  const close = WOMEN.filter(w => S.cast[w].level >= 1).map(w => `${NAME[w]} (${['', 'getting close', 'seeing each other', 'together', 'in love'][S.cast[w].level]})`);
-  const system = [BOOK.replace('{name}', S.name), '',
-    `You are writing as ${S.name}, the author, the opening page of a new part of book 3, for the ${o.season}. About 220 words of the novel itself: prose only, no title, no notes. Close third person on Corwin. Write people the way they talk and think, plainly, with small exact details. Adult novel: it may be dark or tender where the story calls for it, but nothing explicit.`,
-    'The book is its own story, with its own people. Let the author\'s year colour it only in feeling and theme (a mood, a fear, a kind of closeness), never in events or people: nobody from the author\'s life appears in it, renamed or not, and nothing from his town happens in it. Leave the mysteries open. Never say who the friend is or who rings the bells.'].join('\n');
-  const said = before.length ? before.slice(-8).map(l => `- (${l.season}) ${l.q} He chose: ${l.a}.`).join('\n') : '- Nothing yet: he has just arrived in a small mountain town to finish this book, and hired a research assistant who answered his message in four seconds.';
-  const user = `What has happened in my year so far:\n${said}\nPeople I'm close to: ${close.join(', ') || 'nobody yet'}.\nThe book so far: ${S.book.done.length} of 12 chapters${mix.length ? ', mostly ' + mix.join(' and ') : ''}.\nWrite the opening page for the ${o.season}.`;
+  const o = S.openings[i], B = BOOKS[o.book], theme = THEME[o.theme] || THEME.arrival, own = o.book === 3;
+  const system = [WORLD, '', B.plot, '',
+    own ? `You are writing as ${S.name}, the author, the opening of chapter ${o.chapter} of his year: a passage of book 3, the one he is writing, about 180 words.` : `Quote a passage of about 160 words from "${B.title}", book ${o.book} of the series, by ${S.name}: a moment from that book's story (as told above), written as the novel itself.`,
+    `Its theme, chosen by what the author did last month: ${theme}. Close third person on Corwin, plainly, with small exact details; people talk like people. Prose only: no title, no notes, no quotation marks around the whole thing. Adult novel: dark or tender where it fits, nothing explicit.`,
+    'The books are their own story with their own people: nothing and nobody from the author\'s life appears in them, renamed or not; his month colours the choice of moment only. Never reveal who the friend is or who rings the bells.'].join('\n');
+  const user = o.recap ? `Last month I ${o.recap}. Give me the opening for chapter ${o.chapter}.` : `I have just arrived in a small mountain town to finish book 3. Give me the opening for chapter ${o.chapter}.`;
   return { system, messages: [{ role: 'user', content: user }] };
 }
-export const openingIndex = (S, season) => { const list = S.openings || []; if (!season) return list.length - 1; for (let i = list.length - 1; i >= 0; i--) if (list[i].season === season) return i; return -1; };
+export const openingIndex = (S, chapter) => { const list = S.openings || []; if (!chapter) return list.length - 1; for (let i = list.length - 1; i >= 0; i--) if (list[i].chapter === +chapter) return i; return -1; };

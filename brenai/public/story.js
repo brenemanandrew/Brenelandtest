@@ -1,8 +1,8 @@
 // Off Season (the story set in Little Shepersville): the story mode screen (WizraStory.open()). It plays the story the server runs (shepersville.mjs and the
 // /api/story/... routes in server.mjs): the day and time, who is here, talking to them, the scenes where you choose, the town map,
-// waiting and sleeping, texts, Margo's selfies, writing chapters at the cabin, and a page of the book at each new season.
+// waiting and sleeping, texts, Margo's selfies, writing chapters at the cabin, and, as each month (a chapter of the year) begins, an excerpt from his books.
 // A separate save: free-play Wizra is untouched. Zoe, Belinda and Margo are shown as portraits until they have 3D models.
-// In the headset the screen is not drawn yet (it is a page overlay); the season page and scene cards are marked xr-show so the
+// In the headset the screen is not drawn yet (it is a page overlay); everything shown is handed to the headset board (xrSync, below), so the
 // headset bridge shows them as floating pictures.
 (function () {
   const NAME = { wizra: 'Wizra', zoe: 'Zoe', belinda: 'Belinda', margo: 'Margo' };
@@ -83,8 +83,8 @@
   async function speak(who, text) { if (!voiceOn || !text || text === '...') return; try { const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, cast: who === 'wizra' ? '' : who }) }); if (!r.ok) return; const b = await r.blob(); if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(b)); await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); }); } catch {} }
   function render() { if (!S) return; const P = PLACE[S.place] || PLACE.cabin; top.textContent = '';
     const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0);
-    top.append($('b', { textContent: 'Off Season' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: S.season }),
-      $('span', { className: 'chip', textContent: `📖 Ch. ${S.book.chapter} · ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()}` }), $('span', { className: 'sp' }),
+    top.append($('b', { textContent: 'Off Season' }), $('span', { className: 'chip', textContent: S.date }), $('span', { className: 'chip', textContent: TIME[S.time] || S.time }), $('span', { className: 'chip', textContent: `Chapter ${S.chapter || 1} of 12 · ${S.season}` }),
+      $('span', { className: 'chip', textContent: `✍️ Book 3, ch. ${S.book.chapter}: ${S.book.words.toLocaleString()} / ${S.book.chapterWords.toLocaleString()} words` }), $('span', { className: 'sp' }),
       $('button', { textContent: voiceOn ? '🔊' : '🔇', title: 'Voices on or off', onclick: () => { voiceOn = !voiceOn; if (!voiceOn && audio) audio.pause(); render(); } }), $('button', { textContent: '☰', title: 'Menu', onclick: () => menu() }), $('button', { textContent: '✕', title: 'Back to free play', onclick: close }));
     scene.style.background = `linear-gradient(180deg, ${P[2]} 0%, ${P[1]} 75%)`; scene.textContent = ''; scene.append($('div', { className: 'where', textContent: P[3] + ' ' + P[0] }));
     const here = Object.entries(S.cast).filter(([w, c]) => c.here && w !== 'margo').map(([w]) => w); if (sel && !here.includes(sel) && sel !== 'margo' && !textable(sel)) sel = '';
@@ -101,7 +101,7 @@
     bar.append($('span', { className: 'sp' })); B('💬 Texts', textsCard, unread ? { title: unread + ' unread' } : {}); if (unread) bar.lastChild.append($('span', { className: 'lsBadge', textContent: unread }));
     B('🤳 Margo', selfiesCard); B('📞 Call Margo', () => { sel = 'margo'; sysLine('You call Margo.'); input.focus(); });
     input.placeholder = sel ? (S.cast[sel] && S.cast[sel].here ? `Say something to ${NAME[sel]}, or *do something*` : `Text ${NAME[sel]}`) : 'Nobody to talk to here. Text someone from 💬 Texts.';
-    if (card || titleOn) return; if (S.opening && !S.opening.ready && asked !== S.opening.season + S.day) return openingCard(S.opening.season);   /* a new season opens with its page of the book first */
+    if (card || titleOn) return; if (S.opening && !S.opening.ready && asked !== 'ch' + S.opening.chapter) return openingCard(S.opening);   /* a new chapter of the year opens with an excerpt from his books first */
     if (S.pending) sceneCard(S.pending); else if (S.ending) endCard(S.ending); }
   const textable = w => w === 'wizra' || w === 'margo' || (S && (S.inbox || []).some(t => t.who === w));
   function closeCard() { if (card) card.remove(); card = null; }
@@ -151,9 +151,9 @@
     const hit = async () => { hits.push(Math.max(0, 1 - Math.abs(x - 0.5) / 0.5)); info.textContent = `${hits.length} of 3`; if (hits.length < 3) return; cancelAnimationFrame(raf); const score = hits.reduce((a, b) => a + b, 0) / 3; closeCard(); busy = true;
       try { const r = await api('write', { beat, score: +score.toFixed(2) }); sysLine(`You write ${r.words.toLocaleString()} words${r.block ? ' (writer\'s block: no inspiration left)' : ''}${r.inspiration.used.length ? ', drawing on ' + r.inspiration.used.join(' and ') : ''}.`); if (r.finished) sysLine('Chapter ' + r.finished.join(', ') + ' finished!'); if (r.selfie) sysLine(`🤳 Margo sent a selfie: "${r.selfie.caption}"`); busy = false; show(r); } catch (e) { busy = false; sysLine(e.message); } };
     mkCard($('h3', { textContent: 'Writing' }), info, meter, $('button', { className: 'hot', textContent: 'Now!', onclick: hit })); }
-  async function openingCard(season) { const mark = season + S.day; const body = $('div', { className: 'page', textContent: 'Writing the first page of the ' + season + '...' });
-    mkCard($('h3', { textContent: 'The Quiet Hour · ' + season[0].toUpperCase() + season.slice(1) }), body, $('div', { className: 'opts' }, $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', body.textContent) }), $('button', { className: 'hot', textContent: 'Continue', onclick: async () => { asked = mark; closeCard(); try { S = await api('state'); } catch {} render(); } })));
-    try { const r = await api('opening', { season }); body.textContent = r.text; } catch (e) { body.textContent = e.status === 503 ? 'The page will be written when her mind on your PC is online.' : 'The page could not be written: ' + e.message; } }
+  async function openingCard(op) { const mark = 'ch' + op.chapter; const body = $('div', { className: 'page', textContent: 'Turning to the page…' });
+    mkCard($('h3', { textContent: 'Chapter ' + op.chapter }), $('p', { textContent: `From ${op.bookTitle}${op.book === 3 ? ', the book you are writing' : ', book ' + op.book}`, style: 'opacity:.75;font-style:italic' }), body, $('div', { className: 'opts' }, $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', body.textContent) }), $('button', { className: 'hot', textContent: 'Continue', onclick: async () => { asked = mark; closeCard(); try { S = await api('state'); } catch {} render(); } })));
+    try { const r = await api('opening', { chapter: op.chapter }); body.textContent = r.text; } catch (e) { body.textContent = e.status === 503 ? 'This page will be written when her mind on your PC is online.' : 'The page could not be written: ' + e.message; } }
   function endCard(e) { mkCard($('h3', { textContent: e.title }), $('p', { textContent: e.text }), $('p', { textContent: `The book: ${e.book.chapters} of 12 chapters, ${e.book.words.toLocaleString()} words.` }), $('button', { className: 'hot', textContent: 'Start a new year', onclick: () => { S.on = false; startCard(); } }), $('button', { textContent: 'Close', onclick: closeCard })); }
   /* ---- the 3D view: the game's own stage sits over the left panel, and the story moves you (first person) between its rooms, with Wizra there only when the story says she is ---- */
   const av = () => (typeof avatar !== 'undefined' ? avatar : null);   /* (index.html's avatar is a page-wide const, not a window property) */
@@ -176,7 +176,7 @@
     title.textContent = ''; title.append($('canvas', { id: 'tWx' }), $('div', { className: 'tLogo' }, $('h1', { textContent: 'Off Season' })),
       $('div', { className: 'tMenu' }, has ? b('Continue', () => { hideTitle(); render(); }, true, `${S.name} · ${S.date} · ${(PLACE[S.place] || PLACE.cabin)[0]}`) : null,
         b(has ? 'New year' : 'Start your year', () => { if (has && !confirmNew()) return; S = { on: false, name: S && S.name }; startCard(); }, !has, has ? 'the old year is kept as a backup' : 'a novelist, a deadline, a small mountain town'),
-        S && (S.pages || []).length ? b('Your book so far', bookCard, false, 'the pages of The Quiet Hour') : null,
+        S && (S.pages || []).length ? b('Chapter openings', bookCard, false, 'the pages that opened each chapter of your year') : null,
         b('Free mode', close, false, 'Wizra at home, the games, the Studio, mixed reality'),
         b(voiceOn ? 'Voices: on' : 'Voices: off', () => { voiceOn = !voiceOn; menu(); }), brain));
     const twig = cls => { const d = document.createElement('div'); d.innerHTML = `<svg class="${cls}" viewBox="0 0 80 40" aria-hidden="true"><path d="M2 30 C24 26 46 18 78 6" stroke="#5a3a22" stroke-width="3" fill="none" stroke-linecap="round"/>${[10, 22, 34, 46, 58, 68].map((x, i) => { const y = 30 - x * 0.31; return `<path d="M${x} ${y} l${6 + i % 2 * 3} -10 M${x} ${y} l10 ${4 - i % 3}" stroke="#2f5a3e" stroke-width="2.4" stroke-linecap="round"/>`; }).join('')}</svg>`; return d.firstChild; };
@@ -207,8 +207,8 @@
   async function checkBrain(box) { let on = false; try { on = !!(await (await fetch('/api/brain')).json()).online; } catch {} box.textContent = ''; box.append($('span', { className: 'dot' + (on ? ' on' : '') }), $('span', { style: 'flex:1', textContent: on ? 'Your PC is online: they can talk.' : 'Your PC is offline: the story plays, but nobody can talk.' }));
     if (!on && /Windows/.test(navigator.userAgent)) box.append($('a', { href: 'brenai-brain://start', textContent: 'Start it on this PC', className: 'tStart' })); }
   let armed = 0; const confirmNew = () => { if (Date.now() - armed < 4000) return true; armed = Date.now(); sysLine('Starting a new year keeps the old one as a backup. Press it again to start over.'); return false; };
-  async function bookCard() { const box = $('div', { className: 'opts' }); mkCard($('h3', { textContent: 'The Quiet Hour, so far' }), box, $('button', { textContent: 'Back', onclick: menu }));
-    for (const season of S.pages || []) { try { const r = await api('opening', { season }); box.append($('h3', { textContent: season[0].toUpperCase() + season.slice(1), style: 'font-size:20px' }), $('div', { className: 'page', textContent: r.text }), $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', r.text) })); } catch {} } }
+  async function bookCard() { const box = $('div', { className: 'opts' }); mkCard($('h3', { textContent: 'Chapter openings' }), box, $('button', { textContent: 'Back', onclick: menu }));
+    for (const pg of S.pages || []) { try { const r = await api('opening', { chapter: pg.chapter }); box.append($('h3', { textContent: `Chapter ${pg.chapter} · ${pg.bookTitle}`, style: 'font-size:20px' }), $('div', { className: 'page', textContent: r.text }), $('button', { textContent: '🔊 Read it to me', onclick: () => speak('wizra', r.text) })); } catch {} } }
   /* ---- the headset: the page is not drawn there, so what the screen shows is handed to the headset board (avatar.xrPanel) as text and buttons; poking a button there presses it here ---- */
   function xrSync() { const A = av(); if (!A || !A.xrPanel) return; const inXR = !!(A.xrOn && A.xrOn() && wrap && wrap.classList.contains('on')); if (!inXR) { if (xrSync.was) A.xrPanel(null); xrSync.was = false; return; } xrSync.was = true;
     const vis = e => e && e.offsetParent !== null && !e.disabled, txt = e => (e.innerText || e.textContent || '').replace(/\s+\n/g, '\n').trim();
