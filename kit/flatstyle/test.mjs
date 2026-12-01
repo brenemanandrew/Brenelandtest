@@ -135,6 +135,21 @@ try {
     ok(fr.bad.length === 0, 'every face shape builds with eyes, mouth, hair and clothes, game and as-built proportions' + (fr.bad.length ? ': ' + fr.bad.slice(0, 4).join('; ') : ''));
     const sizes = (k, pr) => shapes.map(f => fr.boxes[`${k} ${pr} ${f}`].join());
     ok(['theo', 'mia'].every(k => ['game', 'built'].every(pr => new Set(sizes(k, pr)).size === shapes.length)), 'every face shape gives a different head (head bounding boxes all differ)');
+    // the profile: the jaw line under the chin (midline, from below the ear forward), how far the chin comes forward
+    const prof = await page.evaluate((shapes) => {
+      const F = window.__flat, out = {}, orig = F.spec('theo').faceShape;
+      for (const f of shapes) {
+        F.setFaceShape('theo', f); const ctx = F.dbg('theo').ctx, T = ctx.THREE, v = new T.Vector3(), HR = ctx.HR;
+        const at = (uz) => ctx.shapePt(0, -Math.sqrt(1 - uz * uz), uz, v).y / HR.y;
+        let chin = 0, line = [];
+        for (let i = 0; i <= 40; i++) { const a = -Math.PI / 2 * i / 40; ctx.shapePt(0, Math.sin(a), Math.cos(a), v); if (Math.sin(a) < -0.6) chin = Math.max(chin, v.z / HR.z); line.push([+(v.z / HR.z).toFixed(3), +(v.y / HR.y).toFixed(3)]); }
+        out[f] = { slope: at(0.6) - at(0), chin, line: line.map(p => p.join()).join(' ') };
+      }
+      F.setFaceShape('theo', orig); return out;
+    }, shapes);
+    ok(new Set(shapes.map(f => prof[f].line)).size === shapes.length, 'every face shape has its own side profile (midline outlines all differ)');
+    ok(Math.abs(prof.square.slope) < 0.08 && prof.square.chin > prof.classic.chin + 0.02, `square: a level jaw line under the chin (front-to-back drop ${prof.square.slope.toFixed(3)} head heights, classic ${prof.classic.slope.toFixed(3)}) and a chin further forward (${prof.square.chin.toFixed(2)} vs ${prof.classic.chin.toFixed(2)})`);
+    ok(prof.angular.slope < -0.12 && prof.angular.chin > prof.classic.chin + 0.02, `angular: the jaw line slants down from the ear to a forward chin (${prof.angular.slope.toFixed(3)} head heights; chin ${prof.angular.chin.toFixed(2)} vs classic ${prof.classic.chin.toFixed(2)})`);
     const sq = fr.boxes['theo game square'], lg = fr.boxes['theo game long'];
     ok(sq[0] / sq[1] > lg[0] / lg[1] + 0.05, `square is wider for its height than long (${(sq[0] / sq[1]).toFixed(3)} vs ${(lg[0] / lg[1]).toFixed(3)})`);
   }

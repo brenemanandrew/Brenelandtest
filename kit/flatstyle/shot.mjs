@@ -68,7 +68,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await sp.addStyleTag({ content: '#bar,#title,#hint{display:none!important}' });
     const tiles = [];
     for (const it of items) {
-      await sp.evaluate((it) => { const F = window.__flat; F.setView(it.k, true); for (const p of it.pre || []) F[p[0]](...p.slice(1)); F.noBlink(it.k); F.freeze(5.5); F.look(it.k, ...it.look); }, it);
+      await sp.evaluate((it) => { const F = window.__flat; F.setView(it.k, true); for (const p of it.pre || []) F[p[0]](...p.slice(1)); F.noBlink(it.k); F.freeze(5.5); const L = it.look.slice(); if (it.side != null) L[1] = F.facing(it.k) + it.side; F.look(it.k, ...L); }, it);
       await sp.waitForTimeout(250); tiles.push((await sp.screenshot({ type: 'png' })).toString('base64'));
     }
     await sp.close();
@@ -80,6 +80,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const shapes = await page.evaluate(() => window.__flat.faceShapes());
     const faces = [];
     for (const [k, yaw] of [['theo', 0.2], ['mia', -0.9], ['kofi', 0.1]]) for (const f of shapes) faces.push({ k, pre: [['setFaceShape', k, f]], look: ['head', yaw, 0.04, 2.0], label: `${k} - ${f}` });
+    // the same shapes in profile (two men, two women; Mia's bob would hide her jaw, so her hair is swept back here)
+    for (const k of ['theo', 'walt', 'ama', 'mia']) for (const f of shapes) faces.push({ k, pre: [['setFaceShape', k, f]].concat(k === 'mia' ? [['wearOpt', k, 'hair', 'swept']] : []), side: Math.PI / 2 - 0.2, look: ['chin', 0, 0.02, 1.9], label: `${k}${k === 'mia' ? ' (hair back)' : ''} - ${f}, side` });
     await sheet('shot-faces.png', faces, shapes.length);
     const styles = await page.evaluate(() => window.__flat.beardStyles()), beards = [];
     for (const [k, f, yaw] of [['walt', 'angular', 0.4], ['kofi', 'square', 0.1], ['theo', 'round', 0.3], ['theo', 'long', -0.5]]) for (const b of styles) beards.push({ k, pre: [['setFaceShape', k, f], ['wearOpt', k, 'beard', b]], look: ['head', yaw, 0.04, 2.0], label: `${k} (${f}) - ${b}` });

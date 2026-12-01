@@ -98,6 +98,12 @@ scales by the person's hip height.
   the jaw tapers, how square the jaw's corner is and how short the chin is. Eyes, brows, nose, mouth, ears, hair, hats, glasses
   and beards are all placed on that head's surface, so they follow every shape, in both proportions and in every clip.
   Defaults: Grace round, Theo oval, Mia heart, Kofi square, Walt angular, Ama soft, Rosa long.
+- **Jaw profiles (round 7)**: the shapes also change the side view. The head is one surface function (`shapePt`) whose lower
+  half is shaped separately at the front (chin) and at the back (jaw corners), plus profile terms per shape: chin forward or
+  back, chin length, jaw fullness, and a flat jaw underside that is level for square (with visible jaw corners) and slants from
+  the ear down to a pointed chin for angular. Round and soft have full jaws and a soft receding chin, heart and oval a small
+  forward chin, long a long chin. Classic is unchanged. Face marks are baked onto the surface with an exact inverse
+  (`unsurf`), so eyes, mouth, beards, hats, glasses and hair still sit on every shape. `shot-faces.png` has a side-view row.
 - **Facial hair** (beard slot): none, stubble (a thin wash between hair and skin colour), mustache, goatee (with mustache),
   chin strap with goatee (Walt's default) and the full beard. Patches are cut at the mouth line: the part below rides on a jaw
   that drops a little when the person talks or greets, so the beard moves with the mouth. Colour defaults to the hair colour.

@@ -56,7 +56,15 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
   - Fixed: the arm and leg tubes were wound inside out (showed only once outlines were added).
   - New sheets: shot-faces.png, shot-beards.png; shot-anim.png and shot-breneland.png refreshed with outlines.
 
+- Round 7 (Andrew: face shapes should change the jaw profile too):
+  - Square: level jaw line under the chin, visible jaw corners at the back, chin forward. Angular: jaw line slanting from the ear down to a pointed, forward chin. Round, oval, heart, long and soft differ in chin projection, chin length, jaw fullness and the depth under the chin. Classic unchanged.
+  - Exaggerated a little for scene zoom; outlines unchanged.
+  - Fixed the faint chin strap line across the cheek (a zero-width strip of beard left along the jaw cut) and stubble on dark skin (now a darker shade of the skin).
+  - shot-faces.png has side-view rows (Theo, Walt, Ama, and Mia with her hair swept back so the jaw shows).
+
 ## Tested
+- Round 7: full test run 77 passed, 2 failed; the 2 were the new profile checks measuring the chin at the wrong height (a test bug). After fixing the measure, both were checked on their own (square: level jaw line, drop -0.04 head heights vs classic 0.20, chin 0.82 vs 0.75; angular: slope -0.22, chin 0.79). The whole suite runs again in round 8.
+- Round 7 renders looked at: every shape in profile on Theo, Walt, Ama, Mia; beards on square, angular, round faces.
 - Round 6: node kit/flatstyle/test.mjs, 76 passed, 0 failed. New checks:
   - game proportions are the default for all 7; the toggle is in every scene and switches everyone;
   - all 8 face shapes build on Theo and Mia in both proportions with eyes, mouth, hair and clothes, and every shape gives a different head; square is wider for its height than long;
@@ -104,6 +112,7 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 ## Broken
 
 ## Open
+- Round 7: square, angular and long read in profile; round, soft, oval and heart differ less and mostly read in close-ups. Mia's and Rosa's hair hide the jaw from the side. The face marks now use the surface's real normal, so marks on classic sit a hair differently from before (not visible in the sheets).
 - Round 6, honest list of what is still off:
   - Deep crouches (Stand To Sit mid-way, the start of Picking Up): the jacket hem still crumples and a few rays of trouser show at the hem (up to 7 on Ama). Walks, sitting and dances are clean.
   - Face shapes are subtle at full-scene zoom; they read in close-ups (shot-faces.png), less so on a phone.

@@ -192,17 +192,24 @@ export const SLOT_OPTIONS = {
 // which field of a slot's spec the option sets
 export const SLOT_KEY = { hair: 'style', headwear: 'type', glasses: 'shape', beard: 'style', top: 'type', outer: 'type', bottom: 'type', belt: 'type', necklace: 'type', shoes: 'type', held: 'type' };
 
-// face shapes: head proportions, how the jaw tapers (taper at the chin, p how late it starts: high = square, low = V) and
-// how flat the chin is (chin < 1). 'classic' is the original look.
+// face shapes: head proportions, how the jaw tapers at the front (taper at the chin, p how late it starts: high = square,
+// low = V) and at the back (tb, the jaw corners), how short the chin is (chin < 1), and the profile (d):
+//   fwd  chin pushed forward (or back, below 0), in head depths
+//   len  chin longer at the front (below 0 shorter), in head heights
+//   full jaw and lower cheeks fuller at the sides (below 0 leaner)
+//   floor [back, front, soft]: a flat underside for the jaw from the jaw corner to the chin, as head heights below the
+//        centre; level for a square jaw line, slanting down to the chin for a chiseled one; soft rounds its edge;
+//        two optional numbers set where round the side the jaw corner turns (closer together = a sharper corner)
+// 'classic' is the original look and has no profile terms.
 export const FACE_SHAPES = {
   classic: { sx: 1, sy: 1, sz: 1, taper: 0.13, p: 1.4, chin: 1, zt: 0.08 },
-  round: { sx: 1.06, sy: 0.95, sz: 1.02, taper: 0.06, p: 1.6, chin: 1, zt: 0.05 },
-  oval: { sx: 0.96, sy: 1.05, sz: 1, taper: 0.17, p: 1.3, chin: 1, zt: 0.08 },
-  heart: { sx: 1.05, sy: 1.0, sz: 1, taper: 0.3, p: 1.15, chin: 1, zt: 0.1 },
-  long: { sx: 0.93, sy: 1.1, sz: 0.98, taper: 0.12, p: 1.5, chin: 1, zt: 0.08 },
-  soft: { sx: 1.03, sy: 0.98, sz: 1.03, taper: 0.09, p: 2.0, chin: 1, zt: 0.04 },
-  square: { sx: 1.05, sy: 0.98, sz: 1.0, taper: 0.07, p: 4.5, chin: 0.88, zt: 0.03 },
-  angular: { sx: 1.0, sy: 1.03, sz: 0.98, taper: 0.25, p: 0.9, chin: 0.93, zt: 0.1 },
+  round: { sx: 1.07, sy: 0.95, sz: 1.03, taper: 0.05, p: 1.7, chin: 1, zt: 0.05, d: { fwd: -0.06, full: 0.13, floor: [-0.66, -0.86, 0.25] } },
+  oval: { sx: 0.95, sy: 1.06, sz: 1, taper: 0.18, p: 1.3, chin: 1, zt: 0.08, d: { fwd: 0.05, len: 0.1 } },
+  heart: { sx: 1.06, sy: 1.0, sz: 1, taper: 0.34, p: 1.1, tb: 0.2, chin: 1, zt: 0.1, d: { fwd: 0.1, len: 0.06, full: -0.07 } },
+  long: { sx: 0.92, sy: 1.12, sz: 0.98, taper: 0.12, p: 1.5, chin: 1, zt: 0.07, d: { fwd: 0.05, len: 0.22 } },
+  soft: { sx: 1.04, sy: 0.98, sz: 1.04, taper: 0.08, p: 2.0, chin: 1, zt: 0.04, d: { fwd: -0.1, full: 0.1, floor: [-0.6, -0.82, 0.35] } },
+  square: { sx: 1.06, sy: 0.98, sz: 1.0, taper: 0.1, p: 4.5, tb: 0.0, chin: 0.94, zt: 0.0, d: { fwd: 0.17, full: 0.07, floor: [-0.58, -0.7, 0.04, -0.42, -0.28] } },
+  angular: { sx: 1.0, sy: 1.04, sz: 0.98, taper: 0.3, p: 0.9, tb: 0.06, chin: 1, zt: 0.06, d: { fwd: 0.15, len: 0.1, floor: [-0.15, -1.05, 0.03] } },
 };
 export const BEARD_STYLES = SLOT_OPTIONS.beard;
 
@@ -538,12 +545,48 @@ function makeBody(THREE, S, root) {
   const jf = (y) => (y < 0 ? 1 - FS.taper * Math.min(1, -y / (HR.y * FS.chin)) ** FS.p : 1);
   const zf = (y) => (y < 0 ? 1 - FS.zt * Math.min(1, -y / (HR.y * FS.chin)) : 1);
   const yk = (s) => (s < 0 ? FS.chin : 1);   // the lower half is a little shorter for a flat chin
-  // point on the head surface: yaw from the front (+ is the person's left), pitch up
+  // the head surface for a direction (ux, uy, uz) on the unit sphere: an ellipsoid whose lower half is shaped by the face
+  // shape, at the front (chin) and at the back of the jaw (its corners) separately, plus the profile terms
+  const D = FS.d || {}, tb = FS.tb ?? FS.taper;
+  const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+  const shapePt = (ux, uy, uz, out) => {
+    let y = uy * HR.y * yk(uy), x, z;
+    if (y >= 0) return out.set(ux * HR.x, y, uz * HR.z);
+    const w = smoothstep(-0.3, 0.5, uz), k = Math.min(1, -y / (HR.y * FS.chin)) ** FS.p;
+    x = ux * HR.x * (1 - (FS.taper * w + tb * (1 - w)) * k); z = uz * HR.z * zf(y);
+    const t = -uy, f = Math.max(0, uz);
+    if (D.full) x *= 1 + D.full * Math.sin(Math.PI * Math.min(1, t / 0.9)) * (1 - 0.6 * f);
+    if (D.fwd) z += D.fwd * HR.z * smoothstep(0.35, 0.95, t) * f * f * f;
+    if (D.len) y -= D.len * HR.y * t * t * f * f;
+    if (D.floor) {
+      const [yb, yf, sk, c0 = -0.55, c1 = -0.1] = D.floor, fl = HR.y * (yb + (yf - yb) * (uz + 1) / 2), wf = smoothstep(c0, c1, uz);   // c0..c1: where the jaw corner turns
+      y += (smax(y, fl, sk * HR.y) - y) * wf;
+    }
+    return out.set(x, y, z);
+  };
+  const _sp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const ptYP = (yaw, pitch, out) => { const cy = Math.cos(pitch); return shapePt(Math.sin(yaw) * cy, Math.sin(pitch), Math.cos(yaw) * cy, out); };
+  // point on the head surface: yaw from the front (+ is the person's left), pitch up; the normal from the surface itself
   const surf = (yaw, pitch, lift = 0.0012) => {
-    const cy = Math.cos(pitch);
-    const y = Math.sin(pitch) * HR.y * yk(pitch), x = Math.sin(yaw) * cy * HR.x * jf(y), z = Math.cos(yaw) * cy * HR.z * zf(y);
-    const n = V(THREE, x / HR.x ** 2, y / HR.y ** 2, z / HR.z ** 2).normalize();
-    return { p: V(THREE, x, y, z).addScaledVector(n, lift), n };
+    const p = ptYP(yaw, pitch, V(THREE, 0, 0, 0)), e = 0.002;
+    const a = ptYP(yaw + e, pitch, _sp[0]).sub(ptYP(yaw - e, pitch, _sp[1])), c = ptYP(yaw, Math.min(1.5707, pitch + e), _sp[2]).sub(ptYP(yaw, Math.max(-1.5707, pitch - e), _sp[3]));
+    const n = a.cross(c).normalize();
+    if (!(n.lengthSq() > 0.5)) n.set(p.x / HR.x ** 2, p.y / HR.y ** 2, p.z / HR.z ** 2).normalize();
+    if (n.dot(p) < 0) n.negate();
+    return { p: p.clone().addScaledVector(n, lift), n: n.clone() };
+  };
+  // the other way: yaw and pitch of the surface point nearest to q (a few Gauss-Newton steps from the ellipsoid guess)
+  const unsurf = (q) => {
+    let pitch = Math.asin(clamp(q.y / (HR.y * yk(q.y)), -0.999, 0.999)), yaw = Math.atan2(q.x / (HR.x * jf(q.y)), q.z / (HR.z * zf(q.y)));
+    const P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), r = new THREE.Vector3(), e = 1e-3;
+    for (let it = 0; it < 6; it++) {
+      ptYP(yaw, pitch, P); r.copy(q).sub(P);
+      ptYP(yaw + e, pitch, A).sub(P).divideScalar(e); ptYP(yaw, pitch + e, B).sub(P).divideScalar(e);
+      const aa = A.dot(A), ab = A.dot(B), bb = B.dot(B), ar = A.dot(r), br = B.dot(r), det = aa * bb - ab * ab;
+      if (Math.abs(det) < 1e-14) break;
+      yaw += (bb * ar - ab * br) / det; pitch = clamp(pitch + (aa * br - ab * ar) / det, -1.56, 1.56);
+    }
+    return [yaw, pitch];
   };
   const hairPivot = new THREE.Group(); hairPivot.position.y = HR.y * 0.8; head.add(hairPivot);
   const jaw = new THREE.Group(); head.add(jaw);
@@ -554,7 +597,7 @@ function makeBody(THREE, S, root) {
     : [[-0.80, 0.03], [-0.72, 0.036], [-0.58, 0.054 * lk], [-0.47, 0.05 * lk], [-0.40, 0.046 * lk], [-0.30, 0.059 * lk], [-0.15, 0.081 * lk], [-0.02, 0.093 * lk], [0.03, 0.095 * lk]]);
   const ctx = {
     THREE, S, male, b, body, hips, upper, head, jaw, hairPivot, hairRoot, skin, tr, depth, czf, radial, torsoShape, torsoRadial, torsoPoint,
-    shoulderX, shoulderY, neckR, HR, jf, zf, yk, surf, hipX, legP, legs: [], arms: null,
+    shoulderX, shoulderY, neckR, HR, jf, zf, yk, surf, shapePt, unsurf, hipX, legP, legs: [], arms: null,
     handK: (male ? 1.36 : 1.28) * (1 + 0.06 * b) * (game ? 0.9 : 1), game, legK, armK, lift: 0.86 * (1 - legK),
     cover: () => 0, motion: { lagX: 0, lagZ: 0 }, faceInfo: { eyes: 0, mouths: 0, blink: [] }, shoeObjs: [], walk: 0, pushers: [],
     L: { topOff: 0, tucked: false, neckGap: () => 0, topTop: male ? 1.47 : 1.452, edgeX: () => 0 },
@@ -571,12 +614,12 @@ function makeBody(THREE, S, root) {
     m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(roll); ctx.add(head, m); return m;
   };
   // bake a placed mark onto the head so every vertex sits the same small distance off the surface (or off a beard)
+  const _bq = new THREE.Vector3();
   ctx.bake = (m, lift = 0.0014) => {
     m.updateMatrix(); const g = m.geometry.clone(); m.geometry.dispose(); g.applyMatrix4(m.matrix);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i), pitch = Math.asin(clamp(y / (HR.y * yk(y)), -0.999, 0.999));
-      const yaw = Math.atan2(p.getX(i) / (HR.x * jf(y)), p.getZ(i) / (HR.z * zf(y)));
+      const [yaw, pitch] = unsurf(_bq.set(p.getX(i), p.getY(i), p.getZ(i)));
       const q = surf(yaw, pitch, lift + ctx.cover(yaw, pitch)).p; p.setXYZ(i, q.x, q.y, q.z);
     }
     g.computeVertexNormals(); m.geometry = g; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); return m;
@@ -601,14 +644,15 @@ function makeBody(THREE, S, root) {
 
 // the skin: torso, neck, head, arms (continuous tapered surfaces), legs
 function buildBodyPart(ctx) {
-  const { THREE, S, male, b, upper, hips, head, skin, HR, jf, zf, yk } = ctx;
+  const { THREE, S, male, b, upper, hips, head, skin, HR } = ctx;
   // the torso skin in two parts: above the waist it squashes and sways with the upper body (like the tops over it),
   // below the waist it stays with the hips (like the trousers over it), so no squash ever pushes skin through cloth
   ctx.skinMesh(ctx.U(new THREE.Mesh(ctx.torsoShell({ y0: 0.97, y1: 1.49, off: 0, rings: 66, segs: 56 }), skin)));
   ctx.skinMesh(ctx.add(hips, new THREE.Mesh(ctx.torsoShell({ y0: 0.80, y1: 0.98, off: 0, rings: 16, segs: 56 }), skin))).name = 'skin-hips';
   ctx.U(new THREE.Mesh(new THREE.CylinderGeometry(ctx.neckR, ctx.neckR * 1.1, 0.16, 20), skin)).position.set(0, 1.47 - 1.0, -0.008);
   const g = new THREE.SphereGeometry(1, 40, 30), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i) * HR.y * yk(p.getY(i)); p.setXYZ(i, p.getX(i) * HR.x * jf(y), y, p.getZ(i) * HR.z * zf(y)); }
+  const q = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { ctx.shapePt(p.getX(i), p.getY(i), p.getZ(i), q); p.setXYZ(i, q.x, q.y, q.z); }
   g.computeVertexNormals(); ctx.mesh(g, skin, head);
   for (const s of [-1, 1]) ctx.ell(0.014, 0.025, 0.012, skin, head, s * HR.x * 0.98, -0.005, -0.006);
   // arms
@@ -1496,7 +1540,10 @@ function buildBeard(ctx, B) {
   if (style === 'none') return;
   const col = B.color || (ctx.S.hair && ctx.S.hair.color) || '#2a2220';
   const stub = style === 'stubble';
-  const m = stub ? toonMat(THREE, new THREE.Color(col).lerp(new THREE.Color(ctx.S.skin), 0.6).getStyle(), { side: THREE.DoubleSide }) : toonMat(THREE, col, { side: THREE.DoubleSide });
+  // stubble: a shadow between hair and skin; on dark skin it is a darker shade of the skin so it still shows
+  const sk = new THREE.Color(ctx.S.skin), lum = 0.3 * sk.r + 0.59 * sk.g + 0.11 * sk.b;
+  const stubCol = lum < 0.3 ? sk.clone().multiplyScalar(0.5).lerp(new THREE.Color(col), 0.3) : new THREE.Color(col).lerp(sk, 0.6);
+  const m = toonMat(THREE, stub ? stubCol.getStyle() : col, { side: THREE.DoubleSide });
   const edge = (u, v, a = 0.2, b = 0.25) => smoothstep(0, a, Math.min(u, 1 - u)) * smoothstep(0, b, Math.min(v, 1 - v));
   const patches = [];   // [yaw0, yaw1, lo, hi, thick]
   // the mustache stays thin and clear of the mouth line, so it never hides the mouth from above
@@ -1521,10 +1568,17 @@ function buildBeard(ctx, B) {
   }
   // each patch is split at the mouth line: the part below rides on the jaw, which drops a little when the mouth opens
   const cut = -0.47;
+  // only over the yaws where a part has some height, so no zero-width strip is left along the cut (it drew a thin line)
+  const spans = (y0, y1, ok) => {
+    const out = []; let a0 = null; const N = 160;
+    for (let i = 0; i <= N; i++) { const yaw = y0 + (y1 - y0) * i / N, on = ok(yaw); if (on && a0 === null) a0 = yaw; if ((!on || i === N) && a0 !== null) { const e = on ? yaw : y0 + (y1 - y0) * (i - 1) / N; if (e - a0 > 0.03) out.push([a0, e]); a0 = null; } }
+    return out;
+  };
   for (const [y0, y1, lo, hi, th] of patches) {
     const loB = (yaw) => lo(yaw), hiB = (yaw) => Math.min(hi(yaw), cut + 0.02), loT = (yaw) => Math.max(lo(yaw), cut - 0.02);
-    if (lo(0) < cut) ctx.headPatch(y0, y1, loB, (yaw) => Math.max(loB(yaw) + 0.001, hiB(yaw)), (yaw, p, v, u) => (p > hi(yaw) || p < lo(yaw) ? 0.0006 : th(yaw, p, (p - lo(yaw)) / Math.max(1e-6, hi(yaw) - lo(yaw)), u)), m, ctx.jaw, 64, 22);
-    if (hi(0) > cut || hi(y1) > cut) ctx.headPatch(y0, y1, loT, (yaw) => Math.max(loT(yaw) + 0.001, hi(yaw)), (yaw, p, v, u) => (p > hi(yaw) || p < lo(yaw) ? 0.0006 : th(yaw, p, (p - lo(yaw)) / Math.max(1e-6, hi(yaw) - lo(yaw)), u)), m, ctx.head, 64, 16);
+    const thick = (yaw, p, v, u) => (p > hi(yaw) || p < lo(yaw) ? 0.0006 : th(yaw, p, (p - lo(yaw)) / Math.max(1e-6, hi(yaw) - lo(yaw)), (yaw - y0) / (y1 - y0)));
+    for (const [a0, a1] of spans(y0, y1, (yaw) => hiB(yaw) - loB(yaw) > 0.004)) ctx.headPatch(a0, a1, loB, hiB, thick, m, ctx.jaw, Math.max(8, Math.round(64 * (a1 - a0) / (y1 - y0))), 22);
+    for (const [a0, a1] of spans(y0, y1, (yaw) => hi(yaw) - loT(yaw) > 0.004)) ctx.headPatch(a0, a1, loT, hi, thick, m, ctx.head, Math.max(8, Math.round(64 * (a1 - a0) / (y1 - y0))), 16);
   }
   // how thick the beard is at a point, so the mouth can sit on top of it
   ctx.cover = (yaw, pitch) => {
