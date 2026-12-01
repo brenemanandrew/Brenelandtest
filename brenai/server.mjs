@@ -1048,7 +1048,7 @@ async function handle(req, res) {
           const now = {}; for (const w of ['wizra', 'zoe', 'belinda', 'margo']) { const cv = castVoice(w); now[w] = { voice: cv.voice, speed: +cv.speed.toFixed(2), picked: !!(choices[w] && choices[w].voice) }; }
           return json(res, 200, { online: !!brain.ws && !!brain.tts, voices: brain.voices || [], now }); }
         if (act === 'selfies' && !post) return json(res, 200, LS.selfies(S));
-        if (act === 'start' && post) { if (S && S.on && !b.again) return json(res, 409, { error: 'A story is already running. Send again: true to start over (the old one is kept as a backup).' }); if (S) db.storyOld = S; db.story = LS.start(b.name || USER_NAME, S); return done(LS.view(db.story)); }
+        if (act === 'start' && post) { if (S && S.on && !b.again) return json(res, 409, { error: 'A story is already running. Send again: true to start over (the old one is kept as a backup).', running: true }); if (S) db.storyOld = S; db.story = LS.start(b.name || USER_NAME, S); return done(LS.view(db.story)); }
         if (!post) return json(res, 404, { error: 'no such route' });
         if (!S) return json(res, 409, { error: 'No story yet: start one first.' });
         if (act === 'choose') return done(LS.choose(S, String(b.id || ''), String(b.answer || '')));
@@ -1069,7 +1069,7 @@ async function handle(req, res) {
             if (brain.ws) return brainJob({ system: p.system, messages: p.messages, max_tokens: 220, temperature: 0.85, stream }, onDelta);
             const m = await client.messages.create({ model: MODEL, max_tokens: 400, system: p.system, messages: p.messages }); return m.content.filter(x => x.type === 'text').map(x => x.text).join(''); });
           storyLine = turn.catch(() => {});
-          try { const raw = cleanLocal(await turn).replace(new RegExp('^\\s*(' + who + ')\\s*:\\s*', 'i'), ''), out = LS.sayDone(S, who, said, raw); save(); storyBusy.delete(key); if (stream) { send({ t: 'done', ...out }); return res.end(); } return json(res, 200, out); }
+          try { const raw = cleanLocal(await turn).replace(new RegExp('^\\s*(' + who + ')\\s*:\\s*', 'i'), '').replace(/^[\s:]+/, ''), out = LS.sayDone(S, who, said, raw); save(); storyBusy.delete(key); if (stream) { send({ t: 'done', ...out }); return res.end(); } return json(res, 200, out); }
           catch (e) { storyBusy.delete(key); if (stream) { send({ t: 'error', error: e.message }); return res.end(); } return json(res, 503, { error: e.message }); } }
         return json(res, 404, { error: 'no such route' }); }
       if (url.pathname === '/api/story') { if (req.method === 'POST') { const b = await readBody(req), add = String(b.add || '').trim().slice(0, 400), gone = String(b.remove || '').trim(); db.facts = db.facts || []; if (add && !db.facts.some(f => f.text === add)) { db.facts.push({ text: add, at: Date.now() }); if (db.facts.length > 30) db.facts.shift(); } if (gone) db.facts = db.facts.filter(f => f.text !== gone); if (b.clear) db.facts = []; save(); } return json(res, 200, { facts: (db.facts || []).map(f => f.text) }); }
