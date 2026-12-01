@@ -428,6 +428,21 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - the drill-down and the CSV work
   - light and dark modes were checked
 
+## Layout editor: warehouse map and station layout (Andrew, 2026-12-01)
+`layout.html` (Trainer tools > Warehouse map editor, or open it directly; works on a phone or PC).
+- **Warehouse map.** The 3D warehouse is split into 48 movable areas (racks, cantilever, flow racks D600-D800, VA, Slow Moving, maintenance, offices, dock doors, each pack station on the line, the conveyors, raw boxes, Lead Hub...). Drag one to move it, turn it with the blue handle, or remove it. Add pieces: pallet rack, cantilever, carton shelving, flow rack, raw box rack, pack station, floor or overhead conveyor, staging lanes, wall, glass wall, dock door, floor zone, hanging sign, desk, work table, pallets, office, map-only note. Their walls for walking move with them.
+- **Locked parts** (red hatching) are the ones the lessons use: Pallet Land training aisle, induction, flow rack zone D, handhelds, PK03/PK04, PK10, Door 4, Pick hospital, receiving drop, chargers, THOR parking. Dragging one saves a note of where it really is; the lessons move with it in a later update.
+- **Staging lanes** are named like the floor signs: E00-01 to E00-09 sit in the old staging strip. E02, E03, E04 (9 each) and E05 (4) wait in the editor's "Not placed yet" list until you drag them in. Each lane has a head post with a scannable `LANE-E00-01` label, a hanging sign and a floor number. The Ship lesson stages in whichever lane is closest to the Lead Hub.
+- **Preview in 3D** opens `index.html?floor=draft` with this device's draft. **Save for everyone** (trainer PIN) stores the shared setting `floorMap`; everyone gets it the next time they open the trainer. **More > Copy** gives the map as text to send to the developer.
+- **Station layout ("what good looks like").** Where everything sits on a pack station, seen from above, measured from the middle of the bench's front edge, with heights. Saved as the shared setting `station`. Default: PK04.
+- `floor-base.json` (the editor's top-down pictures, area list and defaults) is built by `test/floorbase.mjs` from the running app; rebuild it when the warehouse code changes.
+
+## AR table setup and a natural practice station (Andrew, 2026-12-01)
+- **Find your table**: tap "Use the table I am looking at" (the Quest's own room setup gives the table's real edges; the edge nearest you is the front), or touch the front-left and front-right corners with a fingertip and pinch (either order). That replaces marking 13 spots.
+- Everything else comes from the station layout. **Check the station**: at a real station, pinch a green mark and drag it onto the real thing; in the practice station, grab any virtual item and move it. A trainer can save what is on the table as the layout for everyone.
+- **Practice station**: the virtual kit sits on your real table turned to face you, at the table's real height. Things that are off the table in the layout get a virtual stand, a box shelf or a short outfeed conveyor under them, plus a monitor stand.
+- **Natural handling**: "Box on the scale" and "Send it" are now carried with your hand (not a tap). Let go at the right place and the item glides onto it; let go anywhere else and it stays there, upright, resting on whatever is under it (table, shelf, another item, the floor), so you can pick it up again. Before, it jumped back to where it started.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

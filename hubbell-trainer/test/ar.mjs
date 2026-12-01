@@ -17,7 +17,8 @@ const out = {}, errs = [];
   /* mark three spots by clicking surfaces at PK04 */
   const aimAt = async (x, y, z) => ev(([x, y, z]) => { const T = window.TR, c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(x - c.x), -(z - c.z)), Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z))); }, [x, y, z]);
   const st = await ev(() => { const T = window.TR, o = T.OBJ.pk_bench || T.OBJ.bench; return null; });
-  for (let i = 0; i < 3; i++) { await aimAt(5.3, 0.0, 5.6 - i * .3); await w(200); await p.keyboard.press('KeyE'); await w(300); }
+  for (const x of [4.2, 6.4]) { await aimAt(x, .9, 5.72); await w(200); await p.keyboard.press('KeyE'); await w(300); }   /* the bench's front-left, then front-right corner */
+  out.frame = await ev(() => { const f = window.TR.AR.frame; return f && { o: f.o.toArray().map(n => +n.toFixed(2)), x: f.x.toArray().map(n => +n.toFixed(2)), w: +f.w.toFixed(2) }; });
   out.spots = await ev(() => Object.fromEntries(Object.entries(window.TR.AR.spots).map(([k, v]) => [k, [v.x, v.y, v.z].map(n => +n.toFixed(2))])));
   out.afterMarks = await title();
   /* run the rest: answer choices right, press Done on hands-on steps */

@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Arden DC Trainer: layout editor</title>
+<style>
+/* Hubbell house style: black topbar, logo yellow, Calibri */
+:root { --y: #FDDB33; --bg: #f4f4f2; --ink: #111; --mut: #5d5d5d; --line: #d9d9d4; --bad: #b3261e; --good: #2e7d32; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; color: var(--ink); background: var(--bg); overscroll-behavior: none; }
+header { background: #000; color: #fff; display: flex; align-items: center; gap: 8px; padding: 7px 10px; flex-wrap: wrap; }
+header .brand { color: var(--y); font-weight: 700; font-size: 17px; letter-spacing: .4px; margin-right: 6px; }
+header .tabs { display: flex; gap: 4px; }
+header .tabs button { background: #222; color: #ddd; border-color: #444; }
+header .tabs button.on { background: var(--y); color: #000; border-color: var(--y); font-weight: 700; }
+header .sp { flex: 1; }
+header #status { font-size: 13px; color: #bbb; }
+button { font: inherit; font-size: 15px; border: 1px solid #b9b9b4; background: #fff; color: var(--ink); border-radius: 6px; padding: 6px 11px; min-height: 36px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.hot { background: var(--y); border-color: #c8a800; font-weight: 700; color: #000; }
+button.warn { color: var(--bad); }
+#app { position: absolute; left: 0; right: 0; bottom: 0; display: flex; }
+#stage { position: relative; flex: 1; min-width: 0; }
+#cv { width: 100%; height: 100%; display: block; touch-action: none; background: #e7e8e8; }
+#zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+#zoom button { width: 42px; height: 42px; padding: 0; font-size: 20px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+#hint { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.72); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 13px; pointer-events: none; max-width: 70%; }
+#side { width: 340px; overflow: auto; border-left: 1px solid var(--line); background: #fff; padding: 12px; }
+#side h3 { margin: 4px 0 8px; font-size: 18px; }
+#side h4 { margin: 14px 0 6px; font-size: 14px; color: var(--mut); text-transform: uppercase; letter-spacing: .5px; }
+#side p { margin: 6px 0; font-size: 14px; color: #333; line-height: 1.35; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grid button { text-align: left; font-size: 14px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.f { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 6px 0; }
+.f label { font-size: 13px; color: var(--mut); display: flex; flex-direction: column; gap: 2px; }
+.f label.w { grid-column: 1 / 3; }
+input, select, textarea { font: inherit; font-size: 16px; padding: 5px 7px; border: 1px solid #bbb; border-radius: 5px; width: 100%; background: #fff; color: var(--ink); }
+input[type=checkbox] { width: auto; }
+.chip { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: #eee; color: #333; margin-left: 6px; vertical-align: middle; }
+.chip.lock { background: #fde8e6; color: var(--bad); }
+.list button { width: 100%; text-align: left; margin: 3px 0; }
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 9; }
+#modal .box { background: #fff; border-radius: 8px; padding: 16px; width: min(92vw, 420px); }
+#modal h2 { margin: 0 0 8px; font-size: 19px; }
+#modal .err { color: var(--bad); font-size: 14px; min-height: 18px; }
+#toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 15px; display: none; z-index: 10; max-width: 90vw; }
+#toast.good { background: var(--good); } #toast.bad { background: var(--bad); }
+@media (max-width: 780px) {
+  #app { flex-direction: column; }
+  #side { width: auto; height: 40%; border-left: 0; border-top: 1px solid var(--line); }
+  header { gap: 5px; padding: 6px 8px; }
+  header .brand, header .sp { display: none; }
+  header button { font-size: 14px; padding: 4px 8px; min-height: 34px; }
+  header #status { order: 9; width: 100%; font-size: 12px; }
+  .long { display: none; }
+  #hint { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">ARDEN DC TRAINER</span>
+  <span class="tabs"><button id="tFloor" class="on">Warehouse map</button><button id="tStation">Station layout</button></span>
+  <span class="sp"></span>
+  <span id="status"></span>
+  <button id="bUndo" title="Undo">Undo</button><button id="bRedo" title="Redo">Redo</button>
+  <button id="bPreview">Preview<span class="long"> in 3D</span></button>
+  <button id="bSave" class="hot">Save<span class="long"> for everyone</span></button>
+  <button id="bMore">More</button>
+</header>
+<div id="app">
+  <div id="stage"><canvas id="cv"></canvas><div id="zoom"><button id="zIn">+</button><button id="zOut">&minus;</button><button id="zFit" style="font-size:13px">Fit</button></div><div id="hint"></div></div>
+  <div id="side"></div>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+<script>
+/* ============================================================
+   LAYOUT EDITOR (Andrew, 2026-12-01). Two tabs:
+   - Warehouse map: move, turn or remove the parts of the 3D warehouse, add new pieces (racks, lanes, stations, walls, zones...),
+     place the staging lane groups. The parts the lessons use are locked; drag one to note where it really is.
+   - Station layout ("what good looks like"): where everything sits on a pack station. AR uses it to put the marks and the
+     virtual kit on a real table.
+   Both save for everyone (trainer PIN) as the shared settings floorMap and station, and keep a draft on this device.
+   ============================================================ */
+const $ = s => document.querySelector(s), cv = $('#cv'), ctx = cv.getContext('2d');
+const clone = o => JSON.parse(JSON.stringify(o)), r2 = n => Math.round(n * 100) / 100, deg = Math.PI / 180;
+const LS_FLOOR = 'arden.floorDraft', LS_FLOOR_DIRTY = 'arden.floorDraft.unsaved', LS_ST = 'arden.stationDraft', LS_ST_DIRTY = 'arden.stationDraft.unsaved';
+const ST = { tab: location.hash === '#station' ? 'station' : 'floor', base: null, shared: {}, map: null, station: null, sel: null, undo: [], redo: [], imgs: {}, snap: .1,
+  view: { floor: null, station: null }, showRemoved: false };
+function toast(t, kind = '', secs = 2.6) { const e = $('#toast'); e.textContent = t; e.className = kind; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', secs * 1000); }
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').style.display = 'flex'; }
+function closeModal() { $('#modal').style.display = 'none'; }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- the station: items, their footprints (m) and names ---------- */
+const ITEMS = { scale: ['Scale (build cartons here)', .5, .45, '#555'], infeed: ['Totes in (infeed)', .55, .38, '#2a6fd6'], outfeed: ['Outfeed conveyor', 1.2, .6, '#6f7378'], screen: ['Screen', .66, .08, '#111'],
+  keyboard: ['Keyboard', .45, .15, '#333'], scanner: ['Scanner (put-away spot)', .1, .2, '#1b1b1b'], printer: ['Printer (labels, packing list)', .32, .3, '#2b2b2b'], product: ['Product (after unpack)', .28, .2, '#d8c7a0'],
+  tape: ['Tape gun', .08, .2, '#c0392b'], dunnage: ['Dunnage', .4, .3, '#e9e2d0'], box2: ['#2 boxes', .23, .15, '#c49a6c'], box3: ['#3 boxes', .3, .23, '#c49a6c'], box4: ['#4 boxes', .36, .3, '#c49a6c'],
+  box6: ['#6 boxes', .46, .36, '#c49a6c'], box8: ['#8 boxes', .56, .46, '#c49a6c'] };
+/* ---------- pieces you can add to the warehouse ---------- */
+const PCOL = { rack: ['#f07c00', 'rgba(240,124,0,.16)'], cant: ['#2e7d43', 'rgba(46,125,67,.14)'], shelf: ['#6d7880', 'rgba(150,160,168,.3)'], flow: ['#2a6fd6', 'rgba(42,111,214,.16)'], rawbox: ['#1f7a8c', 'rgba(31,122,140,.18)'],
+  station: ['#8a7550', 'rgba(200,180,138,.45)'], conv: ['#444', 'rgba(111,115,120,.5)'], overhead: ['#222', 'rgba(40,40,40,.18)'], lanes: ['#c9a800', 'rgba(253,219,51,.12)'], wall: ['#888', '#d6d4ce'], glass: ['#6aa6c0', 'rgba(170,210,230,.5)'],
+  door: ['#1f4d2f', '#3f7f4f'], zone: ['#c9a800', 'rgba(0,0,0,0)'], sign: ['#111', '#FDDB33'], desk: ['#555', '#a4a9ad'], table: ['#777', '#c9cdd1'], pallets: ['#8d6e4f', 'rgba(180,138,88,.6)'], office: ['#8a8273', '#e3ddd0'], note: ['#9a7d00', '#fff4a8'] };
+const ZCOL = { yellow: '#e0b800', red: '#c0392b', green: '#2e9d3a', blue: '#2a6fd6', white: '#ffffff' };
+
+/* ---------- loading ---------- */
+async function load() {
+  try { ST.base = await (await fetch('floor-base.json', { cache: 'no-cache' })).json(); } catch (e) { $('#side').innerHTML = '<p>Could not load the floor data (floor-base.json).</p>'; return; }
+  try { const r = await fetch('api/shared', { cache: 'no-store' }); if (r.ok) ST.shared = await r.json(); } catch (e) { }
+  const imgP = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  ST.imgs.bg = await imgP(ST.base.bg.img);
+  await Promise.all(Object.entries(ST.base.sprites).map(async ([k, v]) => { ST.imgs[k] = await imgP(v.img); }));
+  const fd = localStorage.getItem(LS_FLOOR_DIRTY) === '1' && localStorage.getItem(LS_FLOOR), sd = localStorage.getItem(LS_ST_DIRTY) === '1' && localStorage.getItem(LS_ST);
+  ST.map = norm(fd ? JSON.parse(fd) : ST.shared.floorMap ? ST.shared.floorMap.value : clone(ST.base.default));
+  ST.station = normSt(sd ? JSON.parse(sd) : ST.shared.station ? ST.shared.station.value : clone(ST.base.station));
+  ST.draftFloor = !!fd; ST.draftSt = !!sd;
+  setTab(ST.tab); fit(); status();
+}
+const norm = m => ({ v: 1, areas: {}, pieces: [], wish: {}, ...(m || {}) });
+const normSt = s => { const d = clone(ST.base.station); s = s && s.items ? s : d; return { v: 1, bench: { ...d.bench, ...(s.bench || {}) }, items: { ...d.items, ...s.items } }; };
+function status() {
+  const meta = ST.tab === 'floor' ? ST.shared.floorMap : ST.shared.station, draft = ST.tab === 'floor' ? ST.draftFloor : ST.draftSt;
+  $('#status').textContent = (draft ? 'Draft on this device, not saved for everyone. ' : '') + (meta ? 'Last saved ' + new Date(meta.at).toLocaleString() + (meta.by ? ' by ' + meta.by : '') : 'Not saved for everyone yet');
+  $('#bUndo').disabled = !ST.undo.length; $('#bRedo').disabled = !ST.redo.length;
+  $('#bPreview').style.display = ST.tab === 'floor' ? '' : 'none';
+}
+function setTab(t) {
+  ST.tab = t; ST.sel = null; ST.undo = []; ST.redo = []; $('#tFloor').classList.toggle('on', t === 'floor'); $('#tStation').classList.toggle('on', t === 'station');
+  history.replaceState(null, '', t === 'station' ? '#station' : '#'); if (!ST.view[t]) fit(); side(); draw(); status();
+  $('#hint').textContent = t === 'floor' ? 'Tap to select. Drag to move. Drag empty floor to pan. Pinch or scroll to zoom.' : 'You stand at the bottom edge. Tap an item to select it, drag to move it.';
+}
+/* ---------- changes, undo, drafts ---------- */
+const data = () => ST.tab === 'floor' ? ST.map : ST.station;
+function snapshot() { return JSON.stringify(data()); }
+function commit(before) { if (before === snapshot()) return; ST.undo.push(before); if (ST.undo.length > 80) ST.undo.shift(); ST.redo = []; saveDraft(); }
+function saveDraft() { if (ST.tab === 'floor') { localStorage.setItem(LS_FLOOR, JSON.stringify(ST.map)); localStorage.setItem(LS_FLOOR_DIRTY, '1'); ST.draftFloor = true; } else { localStorage.setItem(LS_ST, JSON.stringify(ST.station)); localStorage.setItem(LS_ST_DIRTY, '1'); ST.draftSt = true; } status(); }
+function restore(json) { if (ST.tab === 'floor') ST.map = JSON.parse(json); else ST.station = JSON.parse(json); ST.sel = selValid(); saveDraft(); side(); draw(); }
+function selValid() { const s = ST.sel; if (!s) return null; if (s.kind === 'piece') return ST.map.pieces.find(p => p.id === s.id) ? s : null; return s; }
+$('#bUndo').onclick = () => { if (!ST.undo.length) return; ST.redo.push(snapshot()); restore(ST.undo.pop()); };
+$('#bRedo').onclick = () => { if (!ST.redo.length) return; ST.undo.push(snapshot()); restore(ST.redo.pop()); };
+$('#tFloor').onclick = () => setTab('floor'); $('#tStation').onclick = () => setTab('station');
+
+/* ---------- view: metres <-> screen ---------- */
+let W = 0, H = 0, DPR = 1;
+function resize() { const hb = document.querySelector('header').getBoundingClientRect().height; $('#app').style.top = hb + 'px'; const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); draw(); }
+addEventListener('resize', resize);
+const V = () => ST.view[ST.tab];
+/* the station tab looks at the bench from above with the back at the top: screen y = -z */
+const SY = () => ST.tab === 'station' ? -1 : 1;
+const toScreen = (x, z) => { const v = V(); return [(x - v.cx) * v.s + W / 2, (z * SY() - v.cz) * v.s + H / 2]; };
+const toWorld = (sx, sy) => { const v = V(); return [(sx - W / 2) / v.s + v.cx, ((sy - H / 2) / v.s + v.cz) * SY()]; };
+function fit() {
+  if (!ST.base) return;
+  if (ST.tab === 'floor') { const [x0, x1, z0, z1] = ST.base.bounds; const s = Math.min((W || 800) / (x1 - x0 + 2), (H || 500) / (z1 - z0 + 2)); ST.view.floor = { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, s }; }
+  else { const b = ST.station.bench; let x0 = -b.w / 2 - .3, x1 = b.w / 2 + .3, z0 = -.5, z1 = b.d + .3; for (const [k, it] of Object.entries(ST.station.items)) if (it) { x0 = Math.min(x0, it.x - .4); x1 = Math.max(x1, it.x + .4); z0 = Math.min(z0, it.z - .4); z1 = Math.max(z1, it.z + .4); }
+    const s = Math.min((W || 800) / (x1 - x0), (H || 500) / (z1 - z0)); ST.view.station = { cx: (x0 + x1) / 2, cz: -(z0 + z1) / 2, s }; }
+  draw();
+}
+function zoomAt(f, sx = W / 2, sy = H / 2) { const v = V(), [wx, wz] = toWorld(sx, sy); v.s = Math.max(ST.tab === 'floor' ? 4 : 60, Math.min(ST.tab === 'floor' ? 260 : 1400, v.s * f)); const [nx, nz] = toWorld(sx, sy); v.cx += wx - nx; v.cz += (wz - nz) * SY(); draw(); }
+$('#zIn').onclick = () => zoomAt(1.35); $('#zOut').onclick = () => zoomAt(1 / 1.35); $('#zFit').onclick = fit;
+
+/* ---------- the things on the map, with their current placement ---------- */
+function areaState(a) { return ST.map.areas[a.id] || {}; }
+function areaBox(a) { const t = areaState(a), [x0, x1, z0, z1] = a.rect; return { x: (x0 + x1) / 2 + (t.dx || 0), z: (z0 + z1) / 2 + (t.dz || 0), w: x1 - x0, d: z1 - z0, rot: t.rot || 0 }; }
+function trainBox(t) { const [name, x0, x1, z0, z1] = t, w = (ST.map.wish || {})[name] || {}; return { name, x: (x0 + x1) / 2 + (w.dx || 0), z: (z0 + z1) / 2 + (w.dz || 0), w: x1 - x0, d: z1 - z0, rot: w.rot || 0, moved: !!(w.dx || w.dz || w.rot), x0: (x0 + x1) / 2, z0: (z0 + z1) / 2 }; }
+const pieceBox = p => ({ x: p.x, z: p.z, w: p.w, d: p.d, rot: p.rot || 0 });
+const itemBox = (k, it) => ({ x: it.x, z: it.z, w: ITEMS[k][1], d: ITEMS[k][2], rot: it.rot || 0 });
+function local(b, x, z) { const a = b.rot * deg, dx = x - b.x, dz = z - b.z; return [dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a)]; }   /* world -> the thing's own axes (all rotation maths is in world x, z) */
+const inside = (b, x, z, pad = 0) => { const [lx, lz] = local(b, x, z); return Math.abs(lx) <= b.w / 2 + pad && Math.abs(lz) <= b.d / 2 + pad; };
+function hitList() {   /* what can be selected, topmost first */
+  const L = [];
+  if (ST.tab === 'floor') {
+    for (const p of [...ST.map.pieces].reverse()) if (!p.unplaced) L.push({ kind: 'piece', id: p.id, box: pieceBox(p) });
+    for (const a of [...ST.base.areas].reverse()) { const t = areaState(a); if (!t.hidden || ST.showRemoved) L.push({ kind: 'area', id: a.id, box: areaBox(a) }); }
+    ST.base.training.forEach((t, i) => L.push({ kind: 'train', id: i, box: trainBox(t) }));
+  } else {
+    const it = Object.entries(ST.station.items).filter(([, v]) => v).sort((a, b) => (b[1].y || 0) - (a[1].y || 0));
+    for (const [k, v] of it) L.push({ kind: 'item', id: k, box: itemBox(k, v) });
+  }
+  return L;
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+  if (!ST.base || !W) return; const v = V();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  const world = () => ctx.setTransform(DPR * v.s, 0, 0, DPR * v.s * SY(), DPR * (W / 2 - v.cx * v.s), DPR * (H / 2 - v.cz * v.s));
+  const labels = [];
+  world();
+  if (ST.tab === 'floor') drawFloor(labels); else drawStation(labels);
+  /* selection, handles */
+  const s = ST.sel && hitList().find(h => h.kind === ST.sel.kind && h.id === ST.sel.id);
+  if (s) { const b = s.box; ctx.save(); ctx.translate(b.x, b.z); ctx.rotate(b.rot * deg); ctx.lineWidth = 2.5 / v.s; ctx.strokeStyle = '#0a62d0'; ctx.setLineDash([6 / v.s, 4 / v.s]); ctx.strokeRect(-b.w / 2, -b.d / 2, b.w, b.d); ctx.setLineDash([]); ctx.restore(); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const l of labels) { const [sx, sy] = toScreen(l.x, l.z); if (sx < -60 || sy < -20 || sx > W + 60 || sy > H + 20) continue; ctx.font = `${l.b ? 'bold ' : ''}${l.size || 12}px Calibri, Carlito, Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(l.t).width; if (l.bg) { ctx.fillStyle = l.bg; ctx.fillRect(sx - tw / 2 - 3, sy - 8, tw + 6, 16); } ctx.fillStyle = l.c || '#111'; ctx.fillText(l.t, sx, sy); }
+  if (s) for (const hd of handles(s)) { ctx.beginPath(); ctx.arc(hd.sx, hd.sy, hd.kind === 'rot' ? 9 : 7, 0, Math.PI * 2); ctx.fillStyle = hd.kind === 'rot' ? '#0a62d0' : '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0a62d0'; ctx.stroke(); if (hd.kind === 'rot') { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial'; ctx.fillText('↻', hd.sx, hd.sy + 1); } }
+  /* scale bar */
+  const m = ST.tab === 'floor' ? (v.s > 40 ? 1 : 5) : .1, px = m * v.s; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(8, 8, px + 16, 26); ctx.fillStyle = '#111'; ctx.fillRect(16, 26, px, 3); ctx.font = '12px Calibri, Arial'; ctx.textAlign = 'left'; ctx.fillText(ST.tab === 'floor' ? m + ' m' : '10 cm', 16, 17);
+}
+function handles(s) {
+  const b = s.box, out = [], v = V(); if (s.kind === 'item') return out;
+  const pt = (lx, lz) => { const a = b.rot * deg, x = b.x + lx * Math.cos(a) - lz * Math.sin(a), z = b.z + lx * Math.sin(a) + lz * Math.cos(a); return toScreen(x, z); };
+  if (s.kind === 'piece') for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, y] = pt(sx * b.w / 2, sz * b.d / 2); out.push({ kind: 'size', sx: x, sy: y, cx: sx, cz: sz }); }
+  const [x, y] = pt(0, -b.d / 2 - 26 / v.s); out.push({ kind: 'rot', sx: x, sy: y });
+  return out;
+}
+function hatch() { if (hatch.p) return hatch.p; const c = document.createElement('canvas'); c.width = c.height = 12; const g = c.getContext('2d'); g.strokeStyle = 'rgba(179,38,30,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 12); g.lineTo(12, 0); g.stroke(); return hatch.p = ctx.createPattern(c, 'repeat'); }
+function drawFloor(labels) {
+  const v = V(), B = ST.base.bg.rect, lw = 1 / v.s;
+  if (ST.imgs.bg) ctx.drawImage(ST.imgs.bg, B[0], B[2], B[1] - B[0], B[3] - B[2]);
+  if (v.s > 14) { ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.lineWidth = lw; ctx.beginPath(); for (let x = Math.ceil(B[0]); x <= B[1]; x++) { ctx.moveTo(x, B[2]); ctx.lineTo(x, B[3]); } for (let z = Math.ceil(B[2]); z <= B[3]; z++) { ctx.moveTo(B[0], z); ctx.lineTo(B[1], z); } ctx.stroke(); }
+  /* the parts the lessons use: locked */
+  ST.base.training.forEach((t, i) => { const b = trainBox(t);
+    ctx.save(); ctx.translate(b.x0, b.z0); ctx.fillStyle = hatch(); ctx.setTransform(ctx.getTransform().scale(1 / v.s, 1 / v.s)); ctx.fillRect(-b.w / 2 * v.s, -b.d / 2 * v.s, b.w * v.s, b.d * v.s); ctx.restore();
+    ctx.lineWidth = 1.5 * lw; ctx.strokeStyle = 'rgba(179,38,30,.8)'; ctx.strokeRect(b.x0 - b.w / 2, b.z0 - b.d / 2, b.w, b.d);
+    if (b.moved) { ctx.save(); ctx.translate(b.x, b.z); ctx.rotate(b.rot * deg); ctx.setLineDash([5 * lw, 4 * lw]); ctx.lineWidth = 2 * lw; ctx.strokeStyle = '#b3261e'; ctx.strokeRect(-b.w / 2, -b.d / 2, b.w, b.d); ctx.setLineDash([]); ctx.restore(); labels.push({ x: b.x, z: b.z, t: 'Really here: ' + b.name, c: '#fff', bg: 'rgba(179,38,30,.85)', size: 11 }); }
+    if (v.s > 9) labels.push({ x: b.x0, z: b.z0, t: '🔒 ' + b.name, c: '#7a1a14', bg: 'rgba(255,255,255,.8)', size: 11 }); });
+  /* areas: their picture, moved and turned */
+  for (const a of ST.base.areas) { const t = areaState(a), b = areaBox(a), sp = ST.base.sprites[a.id], img = ST.imgs[a.id];
+    if (t.hidden) { if (ST.showRemoved) { ctx.save(); ctx.translate(b.x, b.z); ctx.rotate(b.rot * deg); ctx.globalAlpha = .25; if (img) ctx.drawImage(img, sp.rect[0] - (a.rect[0] + a.rect[1]) / 2, sp.rect[2] - (a.rect[2] + a.rect[3]) / 2, sp.rect[1] - sp.rect[0], sp.rect[3] - sp.rect[2]); ctx.restore(); labels.push({ x: b.x, z: b.z, t: 'Removed: ' + a.name, c: '#b3261e', bg: '#fff', size: 11 }); } continue; }
+    ctx.save(); ctx.translate(b.x, b.z); ctx.rotate(b.rot * deg);
+    if (img) ctx.drawImage(img, sp.rect[0] - (a.rect[0] + a.rect[1]) / 2, sp.rect[2] - (a.rect[2] + a.rect[3]) / 2, sp.rect[1] - sp.rect[0], sp.rect[3] - sp.rect[2]);
+    if (t.dx || t.dz || t.rot) { ctx.lineWidth = 1.5 * lw; ctx.strokeStyle = 'rgba(10,98,208,.6)'; ctx.strokeRect(-b.w / 2, -b.d / 2, b.w, b.d); }
+    ctx.restore();
+    if (v.s > 16 || (ST.sel && ST.sel.id === a.id)) labels.push({ x: b.x, z: b.z, t: a.name, c: '#111', bg: 'rgba(255,255,255,.75)', size: 11 }); }
+  /* added pieces */
+  for (const p of ST.map.pieces) if (!p.unplaced) drawPiece(p, labels);
+}
+function drawPiece(p, labels) {
+  const v = V(), lw = 1 / v.s, [st, fi] = PCOL[p.type] || ['#333', 'rgba(0,0,0,.1)'], w = p.w, d = p.d;
+  ctx.save(); ctx.translate(p.x, p.z); ctx.rotate((p.rot || 0) * deg); ctx.lineWidth = 1.5 * lw; ctx.strokeStyle = st; ctx.fillStyle = fi;
+  if (p.type === 'zone') { ctx.lineWidth = .1; ctx.strokeStyle = ZCOL[p.color] || ZCOL.yellow; ctx.strokeRect(-w / 2 + .05, -d / 2 + .05, w - .1, d - .1); }
+  else if (p.type === 'lanes') {
+    const n = Math.max(1, p.count | 0), lwid = w / n; ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeStyle = '#d4a900'; ctx.lineWidth = Math.max(.08, 1.2 * lw);
+    ctx.beginPath(); for (let i = 0; i <= n; i++) { ctx.moveTo(-w / 2 + i * lwid, -d / 2); ctx.lineTo(-w / 2 + i * lwid, d / 2); } ctx.stroke();
+    ctx.fillStyle = '#333'; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(-w / 2 + (i + .5) * lwid, -d / 2 - .15, .09, 0, Math.PI * 2); ctx.fill(); }
+  } else if (p.type === 'overhead') { ctx.setLineDash([.4, .25]); ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeRect(-w / 2, -d / 2, w, d); ctx.setLineDash([]); }
+  else if (p.type === 'conv') { ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeRect(-w / 2, -d / 2, w, d); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); const L = Math.max(w, d); for (let k = -L / 2 + .15; k < L / 2; k += .3) { if (w >= d) { ctx.moveTo(k, -d / 2 + .05); ctx.lineTo(k, d / 2 - .05); } else { ctx.moveTo(-w / 2 + .05, k); ctx.lineTo(w / 2 - .05, k); } } ctx.stroke(); }
+  else if (p.type === 'rack' || p.type === 'rawbox' || p.type === 'cant') { ctx.fillRect(-w / 2, -d / 2, w, d); ctx.lineWidth = Math.max(.06, 1.5 * lw); ctx.strokeRect(-w / 2, -d / 2, w, d); const L = Math.max(w, d), n = Math.max(1, Math.round(L / 2.7)); ctx.beginPath(); for (let i = 1; i < n; i++) { const k = -L / 2 + i * L / n; if (w >= d) { ctx.moveTo(k, -d / 2); ctx.lineTo(k, d / 2); } else { ctx.moveTo(-w / 2, k); ctx.lineTo(w / 2, k); } } ctx.stroke(); }
+  else if (p.type === 'note') { ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeRect(-w / 2, -d / 2, w, d); }
+  else { ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeRect(-w / 2, -d / 2, w, d); if (p.type === 'station') { ctx.fillStyle = '#161616'; ctx.fillRect(-w / 2 + .3, d / 2 - .75, 2.2, .7); } }
+  ctx.restore();
+  const t = p.type === 'lanes' ? `${p.prefix}-${String(p.first || 1).padStart(2, '0')} to ${String((p.first || 1) + (p.count || 1) - 1).padStart(2, '0')}` : p.type === 'station' ? 'Station ' + (p.num || '?') : p.text || ST.base.types[p.type].name;
+  if (v.s > 8 || p.type === 'note') labels.push({ x: p.x, z: p.z, t, c: p.type === 'note' ? '#5a4600' : '#111', bg: p.type === 'note' ? '#fff4a8' : 'rgba(255,255,255,.75)', size: p.type === 'note' ? 12 : 11, b: p.type === 'lanes' });
+  if (p.type === 'lanes' && v.s > 28) { const n = Math.max(1, p.count | 0), a = (p.rot || 0) * deg; for (let i = 0; i < n; i++) { const lx = -w / 2 + (i + .5) * w / n, lz = -d / 2 + .6; labels.push({ x: p.x + lx * Math.cos(a) - lz * Math.sin(a), z: p.z + lx * Math.sin(a) + lz * Math.cos(a), t: String((p.first || 1) + i).padStart(2, '0'), size: 10, bg: 'rgba(255,255,255,.7)' }); } }
+}
+function drawStation(labels) {
+  const v = V(), lw = 1 / v.s, S = ST.station, b = S.bench;
+  ctx.strokeStyle = 'rgba(0,0,0,.06)'; ctx.lineWidth = lw; ctx.beginPath(); for (let x = -3; x <= 3.001; x += .1) { ctx.moveTo(x, -1.5); ctx.lineTo(x, 3); } for (let z = -1.5; z <= 3.001; z += .1) { ctx.moveTo(-3, z); ctx.lineTo(3, z); } ctx.stroke();
+  ctx.fillStyle = '#c9cdd1'; ctx.fillRect(-b.w / 2, 0, b.w, b.d); ctx.lineWidth = 2 * lw; ctx.strokeStyle = '#8a8f94'; ctx.strokeRect(-b.w / 2, 0, b.w, b.d);
+  ctx.fillStyle = '#161616'; ctx.fillRect(-b.w / 2 + .1, -.85, b.w - .2, .75);   /* the mat you stand on */
+  labels.push({ x: 0, z: -.47, t: 'You stand here (front of the bench)', c: '#fff', size: 12 });
+  labels.push({ x: 0, z: b.d + .08, t: `Bench ${Math.round(b.w * 100)} x ${Math.round(b.d * 100)} cm`, c: '#555', size: 11 });
+  const items = Object.entries(S.items).filter(([, it]) => it).sort((a, c) => (a[1].y || 0) - (c[1].y || 0));
+  for (const [k, it] of items) { const [nm, w, d, col] = ITEMS[k], off = Math.abs(it.x) > b.w / 2 + .02 || it.z < -.02 || it.z > b.d + .02 || Math.abs(it.y || 0) > .08;
+    ctx.save(); ctx.translate(it.x, it.z); ctx.rotate((it.rot || 0) * deg);
+    if (off) { ctx.setLineDash([.03, .02]); ctx.lineWidth = 1.5 * lw; ctx.strokeStyle = '#777'; ctx.strokeRect(-Math.max(w, .62) / 2, -Math.max(d, .5) / 2, Math.max(w, .62), Math.max(d, .5)); ctx.setLineDash([]); }
+    ctx.globalAlpha = .9; ctx.fillStyle = col; ctx.fillRect(-w / 2, -d / 2, w, d); ctx.globalAlpha = 1; ctx.lineWidth = 1.5 * lw; ctx.strokeStyle = '#222'; ctx.strokeRect(-w / 2, -d / 2, w, d);
+    if (k === 'screen') { ctx.fillStyle = '#5fa8ff'; ctx.fillRect(-w / 2 + .01, -d / 2 - .012, w - .02, .012); }
+    ctx.restore();
+    const h = Math.round((it.y || 0) * 100); labels.push({ x: it.x, z: it.z, t: nm.replace(/ \(.*\)/, '') + (h ? ` (${h > 0 ? '+' : ''}${h} cm)` : ''), size: 11, bg: 'rgba(255,255,255,.82)' }); }
+}
+
+/* ---------- pointer: select, move, resize, turn, pan, pinch ---------- */
+const PTR = new Map(); let G = null;
+const snapV = (n, s = ST.tab === 'floor' ? ST.snap : .01) => Math.round(n / s) * s;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); PTR.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (PTR.size === 2) { const [a, b] = [...PTR.values()]; G = { mode: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]), s0: V().s, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], before: G && G.before }; return; }
+  const [wx, wz] = toWorld(e.offsetX, e.offsetY), before = snapshot();
+  const s = ST.sel && hitList().find(h => h.kind === ST.sel.kind && h.id === ST.sel.id);
+  if (s) for (const hd of handles(s)) if (Math.hypot(hd.sx - e.offsetX, hd.sy - e.offsetY) < 16) { G = { mode: hd.kind, hd, s, b0: { ...s.box }, before, x0: e.offsetX, y0: e.offsetY, moved: false }; return; }
+  const pad = 6 / V().s, hit = hitList().find(h => inside(h.box, wx, wz, pad));
+  G = hit ? { mode: 'move', hit, w0: [wx, wz], b0: { ...hit.box }, st0: stateOf(hit), before, x0: e.offsetX, y0: e.offsetY, moved: false } : { mode: 'pan', x0: e.offsetX, y0: e.offsetY, c0: [V().cx, V().cz], moved: false };
+});
+cv.addEventListener('pointermove', e => {
+  if (!PTR.has(e.pointerId) || !G) return; PTR.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (G.mode === 'pinch') { if (PTR.size < 2) return; const [a, b] = [...PTR.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); const f = G.s0 * d / G.d0 / V().s; zoomAt(f, G.mid[0], G.mid[1]); return; }
+  if (Math.hypot(e.offsetX - G.x0, e.offsetY - G.y0) > 4) G.moved = true; if (!G.moved) return;
+  const [wx, wz] = toWorld(e.offsetX, e.offsetY);
+  if (G.mode === 'pan') { const v = V(); v.cx = G.c0[0] - (e.offsetX - G.x0) / v.s; v.cz = G.c0[1] - (e.offsetY - G.y0) / v.s; draw(); return; }
+  if (G.mode === 'move') { if (!ST.sel || ST.sel.id !== G.hit.id || ST.sel.kind !== G.hit.kind) { ST.sel = { kind: G.hit.kind, id: G.hit.id }; }
+    moveTo(G.hit, G.st0, wx - G.w0[0], wz - G.w0[1]); draw(); return; }
+  if (G.mode === 'rot') { const b = G.b0; let a = Math.atan2(wx - b.x, -(wz - b.z)) / deg; a = (Math.round(a / 15) * 15 + 360) % 360; setRot(G.s, a); draw(); return; }
+  if (G.mode === 'size') { const p = ST.map.pieces.find(q => q.id === G.s.id); if (!p) return; const b = G.b0, a = b.rot * deg, ca = Math.cos(a), sa = Math.sin(a), dx = wx - b.x, dz = wz - b.z;
+    const lx = dx * ca + dz * sa, lz = -dx * sa + dz * ca, ox = -G.hd.cx * b.w / 2, oz = -G.hd.cz * b.d / 2;
+    const w = Math.max(.2, snapV(G.hd.cx * (lx - ox))), d = Math.max(.2, snapV(G.hd.cz * (lz - oz))), cx = ox + G.hd.cx * w / 2, cz = oz + G.hd.cz * d / 2;
+    p.w = r2(w); p.d = r2(d); p.x = r2(b.x + cx * ca - cz * sa); p.z = r2(b.z + cx * sa + cz * ca); draw(); return; }
+});
+const endPtr = e => { PTR.delete(e.pointerId); if (!G) return;
+  if (G.mode === 'pinch') { if (PTR.size === 0) G = null; return; }
+  if (!G.moved && G.mode === 'move') { ST.sel = { kind: G.hit.kind, id: G.hit.id }; side(); draw(); }
+  else if (!G.moved && G.mode === 'pan') { ST.sel = null; side(); draw(); }
+  if (G.before) commit(G.before); if (G.moved && G.mode !== 'pan') side(); G = null; };
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.offsetX, e.offsetY); }, { passive: false });
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); (e.shiftKey ? $('#bRedo') : $('#bUndo')).click(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && ST.sel) { e.preventDefault(); act('del'); }
+  else if (e.key === 'r' && ST.sel) act('r90'); else if (e.key === 'Escape') { ST.sel = null; side(); draw(); } });
+function stateOf(h) {
+  if (h.kind === 'piece') { const p = ST.map.pieces.find(q => q.id === h.id); return { x: p.x, z: p.z }; }
+  if (h.kind === 'area') { const t = ST.map.areas[h.id] || {}; return { dx: t.dx || 0, dz: t.dz || 0 }; }
+  if (h.kind === 'train') { const t = (ST.map.wish || {})[ST.base.training[h.id][0]] || {}; return { dx: t.dx || 0, dz: t.dz || 0 }; }
+  const it = ST.station.items[h.id]; return { x: it.x, z: it.z };
+}
+function moveTo(h, s0, ddx, ddz) {
+  if (h.kind === 'piece') { const p = ST.map.pieces.find(q => q.id === h.id); p.x = r2(snapV(s0.x + ddx)); p.z = r2(snapV(s0.z + ddz)); }
+  else if (h.kind === 'area') { const t = ST.map.areas[h.id] = ST.map.areas[h.id] || {}; t.dx = r2(snapV(s0.dx + ddx)); t.dz = r2(snapV(s0.dz + ddz)); }
+  else if (h.kind === 'train') { ST.map.wish = ST.map.wish || {}; const k = ST.base.training[h.id][0], t = ST.map.wish[k] = ST.map.wish[k] || {}; t.dx = r2(snapV(s0.dx + ddx)); t.dz = r2(snapV(s0.dz + ddz)); }
+  else { const it = ST.station.items[h.id]; it.x = +snapV(s0.x + ddx).toFixed(3); it.z = +snapV(s0.z + ddz).toFixed(3); }
+}
+function setRot(h, a) {
+  if (h.kind === 'piece') ST.map.pieces.find(q => q.id === h.id).rot = a;
+  else if (h.kind === 'area') (ST.map.areas[h.id] = ST.map.areas[h.id] || {}).rot = a;
+  else if (h.kind === 'train') { ST.map.wish = ST.map.wish || {}; const k = ST.base.training[h.id][0]; (ST.map.wish[k] = ST.map.wish[k] || {}).rot = a; }
+  else ST.station.items[h.id].rot = a;
+}
+
+/* ---------- the side panel ---------- */
+const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function act(what, arg) {
+  const before = snapshot(), s = ST.sel;
+  if (what === 'add') { const T = ST.base.types[arg], v = V(), p = { id: uid(), type: arg, x: r2(snapV(v.cx)), z: r2(snapV(v.cz)), w: T.w, d: T.d, rot: 0 };
+    if (arg === 'lanes') Object.assign(p, { prefix: 'E06', count: 4, first: 1, w: 5.2, d: 6.2 }); if (arg === 'station') p.num = ''; if (/sign|office|zone|note/.test(arg)) p.text = arg === 'note' ? 'Note' : arg === 'sign' ? 'SIGN' : ''; if (arg === 'zone') p.color = 'yellow';
+    ST.map.pieces.push(p); ST.sel = { kind: 'piece', id: p.id }; }
+  else if (what === 'place') { const p = ST.map.pieces.find(q => q.id === arg), v = V(); p.unplaced = false; p.x = r2(snapV(v.cx)); p.z = r2(snapV(v.cz)); ST.sel = { kind: 'piece', id: p.id }; toast('Placed in the middle of your view. Drag it where it goes.', 'good'); }
+  else if (what === 'restore') { const t = ST.map.areas[arg]; if (t) delete t.hidden; ST.sel = { kind: 'area', id: arg }; }
+  else if (!s) return;
+  else if (what === 'r90') { const b = hitList().find(h => h.kind === s.kind && h.id === s.id).box; setRot(s, ((b.rot || 0) + 90) % 360); }
+  else if (what === 'del') { if (s.kind === 'piece') { ST.map.pieces = ST.map.pieces.filter(q => q.id !== s.id); ST.sel = null; } else if (s.kind === 'area') { (ST.map.areas[s.id] = ST.map.areas[s.id] || {}).hidden = true; ST.sel = null; } else if (s.kind === 'item') { ST.station.items[s.id] = null; ST.sel = null; } }
+  else if (what === 'dup' && s.kind === 'piece') { const p = clone(ST.map.pieces.find(q => q.id === s.id)); p.id = uid(); p.x = r2(p.x + 1); p.z = r2(p.z + 1); if (p.type === 'lanes') p.first = (p.first || 1) + (p.count || 1); ST.map.pieces.push(p); ST.sel = { kind: 'piece', id: p.id }; }
+  else if (what === 'tray' && s.kind === 'piece') { ST.map.pieces.find(q => q.id === s.id).unplaced = true; ST.sel = null; }
+  else if (what === 'reset') { if (s.kind === 'area') delete ST.map.areas[s.id]; else if (s.kind === 'train') delete ST.map.wish[ST.base.training[s.id][0]]; else if (s.kind === 'item') ST.station.items[s.id] = clone(ST.base.station.items[s.id]); }
+  commit(before); side(); draw();
+}
+function field(label, key, val, type = 'number', extra = '') { return `<label class="${type === 'textarea' || extra.includes('wide') ? 'w' : ''}">${label}${type === 'textarea' ? `<textarea data-k="${key}" rows="3">${esc(val)}</textarea>` : type === 'select' ? `<select data-k="${key}">${extra.replace('wide', '')}</select>` : `<input data-k="${key}" type="${type}" value="${esc(val)}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''}>`}</label>`; }
+function side() {
+  const el = $('#side'); if (!ST.base) return; const s = ST.sel;
+  if (ST.tab === 'station') return sideStation(el);
+  if (!s) {
+    const tray = ST.map.pieces.filter(p => p.unplaced), removed = ST.base.areas.filter(a => (ST.map.areas[a.id] || {}).hidden), wishes = Object.keys(ST.map.wish || {}).length;
+    el.innerHTML = `<h3>Warehouse map</h3><p>Lay the floor out the way it really is. Tap something to select it, then drag it, turn it with the blue handle, or change it here. <b>Preview in 3D</b> walks your draft; <b>Save for everyone</b> needs the trainer PIN.</p>
+      ${tray.length ? `<h4>Not placed yet</h4><div class="list">${tray.map(p => `<button data-place="${p.id}">Place ${esc(p.type === 'lanes' ? `lanes ${p.prefix}-01 to ${String((p.first || 1) + p.count - 1).padStart(2, '0')} (${p.count})` : p.text || p.type)}</button>`).join('')}</div>` : ''}
+      <h4>Add</h4><div class="grid">${Object.entries(ST.base.types).map(([k, t]) => `<button data-add="${k}">${esc(t.name)}</button>`).join('')}</div>
+      <h4>Removed from the floor</h4>${removed.length ? `<div class="list">${removed.map(a => `<button data-restore="${a.id}">Put back: ${esc(a.name)}</button>`).join('')}</div>` : '<p>Nothing removed.</p>'}
+      <div class="row"><label style="font-size:14px"><input type="checkbox" id="cRem" ${ST.showRemoved ? 'checked' : ''}> Show removed parts</label><label style="font-size:14px"><input type="checkbox" id="cSnap" ${ST.snap === .5 ? 'checked' : ''}> Snap to 0.5 m</label></div>
+      <h4>Locked <span class="chip lock">lessons</span></h4><p>Red hatched parts are used by the lessons, so the 3D keeps them where they are. If one is in the wrong place, drag it to where it really is: that is saved as a note${wishes ? ` (${wishes} so far)` : ''}, and the next update moves it.</p>
+      <p style="color:#777;font-size:13px">One grid square is 1 m in the 3D warehouse.</p>`;
+  } else if (s.kind === 'piece') {
+    const p = ST.map.pieces.find(q => q.id === s.id), T = ST.base.types[p.type]; let extra = '';
+    if (p.type === 'lanes') extra = field('Group (like E02)', 'prefix', p.prefix, 'text') + field('First lane number', 'first', p.first || 1) + field('Number of lanes', 'count', p.count) + field('Lane width (m)', 'lanew', r2(p.w / (p.count || 1)));
+    if (p.type === 'station') extra = field('Station number', 'num', p.num || '', 'text');
+    if (/sign|office|zone/.test(p.type)) extra = field(p.type === 'sign' ? 'Sign text' : 'Label', 'text', p.text || '', 'text', 'wide');
+    if (p.type === 'zone') extra += field('Line colour', 'color', '', 'select', Object.keys(ZCOL).map(c => `<option ${p.color === c ? 'selected' : ''}>${c}</option>`).join(''));
+    if (p.type === 'wall' || p.type === 'glass') extra = field('Height (m)', 'h', p.h || (p.type === 'wall' ? 3 : 2.4));
+    if (p.type === 'note') extra = field('Note (shown only on this map)', 'text', p.text || '', 'textarea');
+    el.innerHTML = `<h3>${esc(T.name)}</h3>${p.type === 'lanes' ? `<p>Lanes ${esc(p.prefix)}-${String(p.first || 1).padStart(2, '0')} to ${String((p.first || 1) + p.count - 1).padStart(2, '0')}. The dots are the lane heads (post, barcode label, number); the Ship lesson stages in the lane closest to the Lead Hub.</p>` : ''}
+      <div class="f">${extra}${field('Across, x (m)', 'x', p.x)}${field('Down, z (m)', 'z', p.z)}${field(p.type === 'lanes' ? 'Width (m)' : 'Width (m)', 'w', p.w)}${field(p.type === 'lanes' ? 'Lane length (m)' : 'Depth (m)', 'd', p.d)}${field('Turn (degrees)', 'rot', p.rot || 0)}</div>
+      <div class="row"><button data-act="r90">Turn 90°</button><button data-act="dup">Duplicate</button>${p.type === 'lanes' ? '<button data-act="tray">Not placed yet</button>' : ''}<button data-act="del" class="warn">Delete</button><button data-desel>Done</button></div>`;
+  } else if (s.kind === 'area') {
+    const a = ST.base.areas.find(q => q.id === s.id), t = ST.map.areas[a.id] || {};
+    el.innerHTML = `<h3>${esc(a.name)}</h3><p>Part of the 3D warehouse. Drag it, or turn it with the blue handle. Remove it if it is not on the real floor.</p>
+      <div class="f">${field('Moved across (m)', 'dx', t.dx || 0)}${field('Moved down (m)', 'dz', t.dz || 0)}${field('Turn (degrees)', 'rot', t.rot || 0)}</div>
+      <div class="row"><button data-act="r90">Turn 90°</button><button data-act="reset">Back to where it was</button><button data-act="del" class="warn">Remove from the floor</button><button data-desel>Done</button></div>`;
+  } else if (s.kind === 'train') {
+    const t = ST.base.training[s.id], w = (ST.map.wish || {})[t[0]];
+    el.innerHTML = `<h3>${esc(t[0])} <span class="chip lock">locked</span></h3><p>The lessons use this part, so it stays put in the 3D for now. Drag it to where it really is (or turn it): that is saved with the map as a note, and the next update moves it and its lessons together.</p>
+      ${w ? `<p><b>Noted:</b> ${w.dx || 0} m across, ${w.dz || 0} m down${w.rot ? ', turned ' + w.rot + '°' : ''}.</p>` : ''}
+      <div class="row"><button data-act="r90">Turn 90°</button>${w ? '<button data-act="reset">Clear the note</button>' : ''}<button data-desel>Done</button></div>`;
+  }
+  wire(el);
+}
+function sideStation(el) {
+  const S = ST.station, s = ST.sel, b = S.bench;
+  if (!s) {
+    el.innerHTML = `<h3>Station layout</h3><p>What good looks like at a pack station: where each thing sits, seen from above, with you standing at the bottom edge. AR at a real station puts its marks here, and the AR practice station puts its virtual items here on any table.</p>
+      <div class="f">${field('Bench width (cm)', 'bw', Math.round(b.w * 100))}${field('Bench depth (cm)', 'bd', Math.round(b.d * 100))}${field('Bench height (cm)', 'bh', Math.round(b.h * 100))}</div>
+      <h4>Items</h4><div class="list">${Object.keys(ITEMS).map(k => `<button data-item="${k}">${S.items[k] ? '' : '<s>'}${esc(ITEMS[k][0])}${S.items[k] ? '' : '</s> (not at this station)'}</button>`).join('')}</div>
+      <p style="color:#777;font-size:13px">Grid squares are 10 cm. Dashed outlines are stands or shelves off the bench (AR draws them).</p>
+      <div class="row"><button id="bStDef">Start from PK04 (the default)</button></div>`;
+    el.querySelector('#bStDef').onclick = () => { if (!confirm('Replace this layout with the PK04 default?')) return; const before = snapshot(); ST.station = clone(ST.base.station); commit(before); fit(); side(); };
+  } else {
+    const it = S.items[s.id], [nm] = ITEMS[s.id];
+    el.innerHTML = `<h3>${esc(nm)}</h3>` + (it ? `<p>Measured from the middle of the bench's front edge.</p>
+      <div class="f">${field('Right of the middle (cm)', 'ix', Math.round(it.x * 100))}${field('Back from the front edge (cm)', 'iz', Math.round(it.z * 100))}${field('Height above the bench top (cm, minus = below)', 'iy', Math.round((it.y || 0) * 100), 'number', 'wide')}${field('Turn (degrees)', 'irot', it.rot || 0)}</div>
+      <div class="row"><button data-act="r90">Turn 90°</button><button data-act="reset">Back to PK04's spot</button><button data-act="del" class="warn">Not at this station</button><button data-desel>Done</button></div>`
+      : `<p>Not at this station.</p><div class="row"><button data-act="reset" class="hot">Add it back</button><button data-desel>Done</button></div>`);
+  }
+  wire(el);
+}
+function wire(el) {
+  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => act('add', b.dataset.add));
+  el.querySelectorAll('[data-place]').forEach(b => b.onclick = () => act('place', b.dataset.place));
+  el.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => act('restore', b.dataset.restore));
+  el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
+  el.querySelectorAll('[data-desel]').forEach(b => b.onclick = () => { ST.sel = null; side(); draw(); });
+  el.querySelectorAll('[data-item]').forEach(b => b.onclick = () => { ST.sel = { kind: 'item', id: b.dataset.item }; side(); draw(); });
+  const cr = el.querySelector('#cRem'); if (cr) cr.onchange = () => { ST.showRemoved = cr.checked; draw(); };
+  const cs = el.querySelector('#cSnap'); if (cs) cs.onchange = () => { ST.snap = cs.checked ? .5 : .1; };
+  el.querySelectorAll('[data-k]').forEach(inp => inp.onchange = () => setField(inp.dataset.k, inp.value));
+}
+function setField(k, raw) {
+  const before = snapshot(), s = ST.sel, n = parseFloat(raw), num = isFinite(n);
+  if (ST.tab === 'station') {
+    const S = ST.station;
+    if (k === 'bw' && num) S.bench.w = Math.max(.3, n / 100); else if (k === 'bd' && num) S.bench.d = Math.max(.3, n / 100); else if (k === 'bh' && num) S.bench.h = Math.max(.3, n / 100);
+    else if (s && S.items[s.id]) { const it = S.items[s.id]; if (k === 'ix' && num) it.x = n / 100; if (k === 'iz' && num) it.z = n / 100; if (k === 'iy' && num) it.y = n / 100; if (k === 'irot' && num) it.rot = ((n % 360) + 360) % 360; }
+  } else if (s && s.kind === 'piece') {
+    const p = ST.map.pieces.find(q => q.id === s.id);
+    if (['x', 'z', 'w', 'd', 'h'].includes(k) && num) p[k] = k === 'w' || k === 'd' || k === 'h' ? Math.max(.1, n) : n;
+    else if (k === 'rot' && num) p.rot = ((n % 360) + 360) % 360;
+    else if (k === 'count' && num) { const lw = p.w / (p.count || 1); p.count = Math.max(1, Math.min(30, Math.round(n))); p.w = r2(lw * p.count); }
+    else if (k === 'lanew' && num) p.w = r2(Math.max(.5, n) * (p.count || 1));
+    else if (k === 'first' && num) p.first = Math.max(0, Math.round(n));
+    else if (k === 'prefix') p.prefix = raw.trim().toUpperCase().slice(0, 6) || 'E00';
+    else if (k === 'num' || k === 'text' || k === 'color') p[k] = raw.slice(0, 200);
+  } else if (s && s.kind === 'area') { const t = ST.map.areas[s.id] = ST.map.areas[s.id] || {}; if (num) t[k] = k === 'rot' ? ((n % 360) + 360) % 360 : n; }
+  commit(before); side(); draw();
+}
+
+/* ---------- saving ---------- */
+function askPin() {
+  return new Promise(ok => {
+    modal(`<h2>Trainer PIN</h2><p>Saving for everyone needs the trainer PIN.</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="perr"></div><div class="row"><button id="pOk" class="hot">Unlock</button><button id="pNo">Cancel</button></div>`);
+    const go = async () => { const pin = $('#pin').value.trim(); if (!pin) return; let r; try { r = await fetch('api/trainer/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) }); } catch (e) { r = null; }
+      if (r && r.ok) { sessionStorage.setItem('arden.dash.pin', pin); closeModal(); ok(pin); } else $('#perr').textContent = !r ? 'No connection.' : r.status === 429 ? 'Too many wrong PINs. Try again in 5 minutes.' : r.status === 503 ? 'The PIN is not set on the server.' : 'Wrong PIN.'; };
+    $('#pOk').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#pNo').onclick = () => { closeModal(); ok(null); }; setTimeout(() => $('#pin').focus(), 50);
+  });
+}
+async function saveShared() {
+  const key = ST.tab === 'floor' ? 'floorMap' : 'station', value = data();
+  let pin = sessionStorage.getItem('arden.dash.pin') || await askPin(); if (!pin) return;
+  const put = p => fetch('api/shared/' + key, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-trainer-pin': p, 'x-trainer-name': (localStorage.getItem('arden.trainer.name') || '').slice(0, 80) }, body: JSON.stringify({ value }) });
+  let r; try { r = await put(pin); } catch (e) { return toast('No connection. Your draft is kept on this device.', 'bad', 4); }
+  if (r.status === 403) { sessionStorage.removeItem('arden.dash.pin'); pin = await askPin(); if (!pin) return; r = await put(pin); }
+  if (!r.ok) { let j = {}; try { j = await r.json(); } catch (e) { } return toast('Could not save: ' + (j.error || r.status), 'bad', 4); }
+  if (ST.tab === 'floor') { localStorage.setItem(LS_FLOOR_DIRTY, '0'); ST.draftFloor = false; } else { localStorage.setItem(LS_ST_DIRTY, '0'); ST.draftSt = false; }
+  try { const r2_ = await fetch('api/shared', { cache: 'no-store' }); if (r2_.ok) ST.shared = await r2_.json(); } catch (e) { }
+  toast(ST.tab === 'floor' ? 'Saved. Everyone gets this map the next time they open the trainer.' : 'Saved. AR uses this station layout from now on.', 'good', 3.5); status();
+}
+$('#bSave').onclick = saveShared;
+$('#bPreview').onclick = () => { localStorage.setItem(LS_FLOOR, JSON.stringify(ST.map)); localStorage.setItem(LS_FLOOR_DIRTY, ST.draftFloor ? '1' : '0'); window.open('index.html?floor=draft', '_blank'); };
+$('#bMore').onclick = () => {
+  const fl = ST.tab === 'floor';
+  modal(`<h2>More</h2><div class="list">
+    <button id="mCopy">Copy this ${fl ? 'map' : 'layout'} as text (to send to the developer)</button>
+    <button id="mPaste">Paste a ${fl ? 'map' : 'layout'} from text</button>
+    ${(fl ? ST.draftFloor : ST.draftSt) ? `<button id="mDrop">Throw away this device's draft (go back to the saved one)</button>` : ''}
+    <button id="mDef" class="warn">Start over from the default ${fl ? 'map' : '(PK04)'}</button>
+    <button id="mClose">Close</button></div>`);
+  $('#mClose').onclick = closeModal;
+  $('#mCopy').onclick = async () => { const t = JSON.stringify(data()); try { await navigator.clipboard.writeText(t); toast('Copied.', 'good'); closeModal(); } catch (e) { modal(`<h2>Copy this text</h2><textarea rows="10" style="width:100%">${esc(t)}</textarea><div class="row"><button onclick="closeModal()">Close</button></div>`); } };
+  $('#mPaste').onclick = () => { modal(`<h2>Paste</h2><textarea id="pt" rows="10" style="width:100%"></textarea><div class="row"><button id="ptOk" class="hot">Use it</button><button onclick="closeModal()">Cancel</button></div>`);
+    $('#ptOk').onclick = () => { try { const v = JSON.parse($('#pt').value), before = snapshot(); if (fl) { if (!v.pieces) throw 0; ST.map = norm(v); } else { if (!v.items) throw 0; ST.station = normSt(v); } commit(before); closeModal(); side(); fit(); } catch (e) { toast('That text is not a ' + (fl ? 'map' : 'station layout') + '.', 'bad'); } }; };
+  const md = $('#mDrop'); if (md) md.onclick = () => { if (fl) { localStorage.setItem(LS_FLOOR_DIRTY, '0'); ST.draftFloor = false; ST.map = norm(ST.shared.floorMap ? ST.shared.floorMap.value : clone(ST.base.default)); } else { localStorage.setItem(LS_ST_DIRTY, '0'); ST.draftSt = false; ST.station = normSt(ST.shared.station ? ST.shared.station.value : null); } ST.undo = []; ST.redo = []; ST.sel = null; closeModal(); side(); draw(); status(); };
+  $('#mDef').onclick = () => { if (!confirm('Start over from the default? (You can undo.)')) return; const before = snapshot(); if (fl) ST.map = norm(clone(ST.base.default)); else ST.station = clone(ST.base.station); ST.sel = null; commit(before); closeModal(); side(); fit(); };
+};
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+resize(); load().then(resize);
+window.LAYOUT = { ST, act, setField, hitList, toWorld, toScreen, draw, side, saveShared, fit, setTab };   /* for the headless checks */
+</script>
+</body>
+</html>

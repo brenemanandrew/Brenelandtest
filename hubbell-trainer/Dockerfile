@@ -7,5 +7,5 @@ COPY deploy/api.js /srv/api.js
 COPY deploy/30-api.sh /docker-entrypoint.d/30-api.sh
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/20-trainer-auth.sh /docker-entrypoint.d/20-trainer-auth.sh
-COPY index.html dashboard.html floorplan-top-view.png deploy/login.html /usr/share/nginx/html/
+COPY index.html dashboard.html layout.html floor-base.json floorplan-top-view.png deploy/login.html /usr/share/nginx/html/
 EXPOSE 8080

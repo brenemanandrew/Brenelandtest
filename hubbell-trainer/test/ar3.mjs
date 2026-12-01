@@ -24,30 +24,21 @@ out.qr = await ev(async () => { const T = window.TR;
   return { found: found.map(f => ({ text: f.text, cx: Math.round(f.cx), size: Math.round(f.size) })), placed: T.AR.spots.screen && T.AR.spots.screen.toArray().map(v => +v.toFixed(2)) }; });
 let R = 1;
 const markAt = async (x, y, z) => { await ev(([x, y, z]) => { const c = window.__dev.controllers.right; c.position.set(x, y, z); }, [x, y, z]); await w(350); await ev(R => window.TR.arMarkSpot(R), R); await w(300); };
-/* the quick virtual station */
-await ev(() => window.TR.arStart('arstaged')); await w(1500); R = await ev(() => window.TR.ctrls.findIndex(c => c.userData.hand === 'right'));
-await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(300);
-out.staged1 = { title: await title(), btns: await ev(() => window.TR.panelState().btns.map(b => b.label)) };
-await ev(() => window.TR.arUseTable()); await w(300); out.noTable = await title();
-await markAt(0, .9, -.6);
-out.staged2 = { title: await title(), btns: await ev(() => window.TR.panelState().btns.map(b => b.label)) };
-await ev(() => window.TR.arFaceMe()); await w(800);
-out.spotsNow = await ev(() => Object.keys(window.TR.AR.spots)); out.dbgMark = await ev(R => { const T = window.TR, st = T.cur(); let r, err; try { r = T.arMarkSpot(R); } catch (e) { err = e.message; } return { on: T.AR.on, preview: T.AR.preview, pres: T.renderer.xr.isPresenting, r, err, type: st && st.type, key: st && st.key, phase: T.S.phase, live: T.HANDS.map(h => h.live), spots: Object.keys(T.AR.spots) }; }, R); console.log('PARTIAL', JSON.stringify(out)); out.staged3 = await ev(() => { const T = window.TR, V = T.THREE.Vector3; if (!T.AR.spots.bench) return 'no bench'; const bench = T.rig.localToWorld(T.AR.spots.bench.clone()), scale = T.OBJ.pk_scale.getWorldPosition(new V()); return { title: T.panelState().title, benchToScale: +bench.distanceTo(scale).toFixed(2), kit: T.AR.kit ? T.AR.kit.size : 0 }; });
-await ev(() => window.TR.renderer.xr.getSession().end()); await w(1000);
+/* (the quick virtual station is in ar4.mjs now) */
 /* the real station with the tote outline */
 await ev(() => window.TR.arStart('arpack')); await w(1500);
 await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(300);
-await markAt(0, .9, -.6); await markAt(-.7, .85, -.5); await markAt(0, .8, -1.2); await markAt(-.4, 1.3, -.9);
-for (let k = 0; k < 12 && /Mark/.test(await title()); k++) { const t = await title(); if (/scanner/.test(t)) await markAt(.4, .95, -.6); else await ev(() => window.TR.panelState().btns[0].fn()); await w(200); }
+R = await ev(() => window.TR.ctrls.findIndex(c => c.userData.hand === 'right'));
+await markAt(-.6, .9, -.6); await markAt(.6, .9, -.6);
 out.realAfterMarks = await title();
 await ev(() => { const T = window.TR; while (T.cur() && !(T.cur().ar && T.cur().spots && T.cur().spots.includes('infeed'))) T.next(); }); await w(500);
 out.toteStep = await title();
 out.ghost = await ev(() => { const T = window.TR, g = T.AR.ghost; return { visible: g.visible, at: g.getWorldPosition(new T.THREE.Vector3()).toArray().map(v => +v.toFixed(2)) }; });
 const hand = (pos, grip) => ev(([pos, grip]) => { const T = window.TR, V = a => T.rig.localToWorld(new T.THREE.Vector3(...a)); T.FAKE_HANDS.list = [{ side: 'right', kind: 'controller', at: V(pos), q: T.rig.getWorldQuaternion(new T.THREE.Quaternion()), pinch: 0, squeeze: grip, tip: V(pos) }]; }, [pos, grip]);
-await hand([-.7, 1.0, -.5], 0); await w(300); await hand([-.7, 1.0, -.5], 1); await w(500);
+const gp = await ev(() => window.TR.AR.ghost.position.toArray()); await hand([gp[0], gp[1] + .15, gp[2]], 0); await w(300); await hand([gp[0], gp[1] + .15, gp[2]], 1); await w(500);
 out.grabbed = await ev(() => !!window.TR.AR.ghostGrab);
-for (let k = 1; k <= 6; k++) { await hand([-.7 + .7 * k / 6, 1.0 + .05 * k / 6, -.5 - .1 * k / 6], 1); await w(250); }
+const bp = await ev(() => window.TR.AR.spots.bench.toArray()); for (let k = 1; k <= 6; k++) { await hand([gp[0] + (bp[0] - gp[0]) * k / 6, gp[1] + .15, gp[2] + (bp[2] - gp[2]) * k / 6], 1); await w(250); }
 out.ghostMoved = await ev(() => window.TR.AR.ghost.position.toArray().map(v => +v.toFixed(2)));
-await hand([0, 1.05, -.6], 0); await w(600);
+await hand([bp[0], gp[1] + .15, bp[2]], 0); await w(600);
 out.afterDrop = { title: await title(), points: await ev(() => window.TR.S.points) };
 console.log(JSON.stringify(out, null, 1)); console.log('ERRORS', JSON.stringify(errs)); await b.close();
