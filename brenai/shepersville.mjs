@@ -402,7 +402,7 @@ const THEME = { arrival: 'arriving somewhere new, and the place starting to tell
 function freshChap() { return { talk: {}, words: 0, lies: 0, choices: [], notices: 0, romance: 0 }; }
 const bookOf = ch => ch <= 4 ? 1 : ch <= 8 ? 2 : 3;
 function themeOf(S) { const c = S.chap; if (!c) return 'arrival'; const talks = Object.values(c.talk).reduce((a, b) => a + b, 0);
-  if (c.lies >= 1) return 'lies'; if (c.romance) return 'love'; if (c.notices >= 2) return 'unease'; if (talks < 3 && c.words < 3000) return 'drift'; return c.words >= talks * 900 ? 'work' : 'trust'; }
+  if (c.lies >= 2) return 'lies';   /* (one fib is not a month of lies: it takes two) */ if (c.romance) return 'love'; if (c.notices >= 2) return 'unease'; if (talks < 3 && c.words < 3000) return 'drift'; return c.words >= talks * 900 ? 'work' : 'trust'; }
 function recapOf(S) { const c = S.chap; if (!c) return ''; const top = Object.entries(c.talk).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${NAME[w]} (${n} times)`);
   return [`talked most with ${top.join(' and ') || 'nobody'}`, `wrote ${c.words.toLocaleString('en-US')} words`, c.lies ? `lied ${c.lies} time${c.lies > 1 ? 's' : ''}` : '', c.romance ? 'a romantic moment' : '', c.notices ? `noticed ${c.notices} odd thing${c.notices > 1 ? 's' : ''}` : '', ...c.choices.slice(-4).map(x => `chose: ${x}`)].filter(Boolean).join('; '); }
 function newChapter(S) { const ch = dateOf(S.day).m + 1; (S.openings || (S.openings = [])).push({ chapter: ch, book: bookOf(ch), day: S.day, theme: themeOf(S), recap: recapOf(S), text: '' }); S.chap = freshChap(); return ch; }
