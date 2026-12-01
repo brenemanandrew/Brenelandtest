@@ -3310,6 +3310,7 @@ function trainerMenu() {
       { icon: 'vr', label: AR.on ? 'Save this AR station for everyone' : 'Save an AR station (start AR and mark it first)', fn: saveARSetup },
       { icon: 'skip', label: 'Clear the shared AR station', fn: async () => { const r = await api('shared/arSetup', { method: 'DELETE', trainer: true }); toast(r.ok ? 'Shared AR station cleared.' : 'Could not clear it.', r.ok ? 'good' : 'bad', 2); await loadShared(); trainerMenu(); } },
       { icon: 'person', label: 'Everyone\'s records', fn: allRecords },
+      { icon: 'guide', label: 'Supervisor dashboard (opens a page)', fn: () => { try { sessionStorage.setItem('arden.dash.pin', TRAINER.pin); } catch (e) { } if (renderer.xr.isPresenting) return toast('The dashboard opens on the page (PC, tablet or phone): dashboard.html', 'info', 4); window.open('dashboard.html', '_blank'); } },
       { icon: 'guide', label: 'Notes on steps (shared with the team)', fn: notesEditor },
       { icon: 'vr', label: 'Print QR labels for a station', fn: printQRLabels },
       { icon: 'tour', label: 'Controls check at start on this device: ' + (LS.getItem('arden.trainer.skipCal') === '1' ? 'off' : 'on'), fn: () => { LS.setItem('arden.trainer.skipCal', LS.getItem('arden.trainer.skipCal') === '1' ? '0' : '1'); trainerMenu(); } },

@@ -407,6 +407,27 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
   - **Tote outline:** it appeared at the tote spot, followed a gripping hand to the bench, and completed the tote step on release.
   - **Not tested:** "Use the table I am looking at" (the emulator has no room setup) and real camera reading; both need the headset.
 
+## Supervisor dashboard (Andrew, 2026-12-01)
+`dashboard.html` (Trainer tools, "Supervisor dashboard", or ardenvt.fly.dev/dashboard.html) shows every trainee's completion reports from every headset and computer. It sits behind the site password and the trainer PIN.
+- **Filters:** period (7 / 30 / 90 days / all), module, mode (practice, check-off, AR), and a name search.
+- **Headline numbers:** trainees active, runs, pass rate, check-offs passed, safety calls, average run time.
+- **Training matrix:** each trainee against each module. Each status has an icon and a word, never color alone:
+  - **Signed off:** a check-off passed.
+  - **Practising:** passed in practice.
+  - **Needs help:** the last two runs did not pass.
+  - **Safety call:** a safety call in the last run.
+  - **Blank:** not started.
+- **Where the team struggles:** ranked bars of the steps with the most mistakes (hover for how many trainees and the fix), and of the skill areas (lifting technique, box placement, device entry, safety...).
+- **Runs per day,** and **points leaders**.
+- **Recent runs:** a table, newest first. Click any name for that trainee's history: status per module, best scores, and what to work on from their latest run.
+- **Export CSV** of the filtered runs. Light and dark follow the device setting.
+- Tested (`test/dash.mjs`) with 70 made-up runs through the local store:
+  - a wrong PIN is refused
+  - the numbers, the matrix and both bar charts render, with hover tooltips
+  - the 7-day filter works
+  - the drill-down and the CSV work
+  - light and dark modes were checked
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

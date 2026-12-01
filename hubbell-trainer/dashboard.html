@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Arden DC Trainer: supervisor dashboard</title>
+<style>
+/* Arden DC Trainer supervisor dashboard. Reads every trainee's completion records from the shared store (/api/records, trainer PIN).
+   Charts follow the data-viz method: one sequential blue for magnitude, the fixed status palette with icon + label for state. */
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f4f5f7; --surface-1: #ffffff; --line: #e3e5e8; --grid: #eceef1;
+  --text-primary: #191919; --text-secondary: #666666;
+  --seq-1: #cce3fd; --seq-4: #257de0; --seq-6: #1757ac;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --accent: #FDDB33;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark; --surface-0: #111111; --surface-1: #191919; --line: #2c2c2c; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --seq-1: #1b3a63; --seq-4: #338ced; --seq-6: #84b9f3;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #000; color: #fff; }
+header b { color: var(--accent); letter-spacing: .5px; } header .sp { flex: 1; } header a, header button { color: #fff; }
+button, select, input { font: inherit; } button { cursor: pointer; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 6px 12px; }
+header button { background: #222; border-color: #444; }
+main { padding: 16px 20px 40px; max-width: 1400px; margin: 0 auto; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.filters label { font-size: 13px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; }
+.filters select, .filters input { border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 6px 8px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .label { font-size: 13px; color: var(--text-secondary); } .tile .value { font-size: 30px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; } .tile .sub { font-size: 12px; color: var(--text-secondary); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.card h2 { font-size: 16px; margin: 0 0 4px; } .card .hint { font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; background: var(--surface-1); }
+.scroll { max-height: 420px; overflow: auto; }
+.matrix td { white-space: nowrap; } .matrix td.name { font-weight: 600; } .matrix th.mod { white-space: normal; min-width: 104px; max-width: 130px; vertical-align: bottom; font-weight: 500; font-size: 12px; line-height: 1.25; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; } .st i { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; color: #111; font-weight: 700; }
+.st.good i { background: var(--good); color: #fff; } .st.warning i { background: var(--warning); } .st.serious i { background: var(--serious); } .st.critical i { background: var(--critical); color: #fff; } .st.none { color: var(--text-secondary); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
+a.link { color: var(--seq-4); cursor: pointer; text-decoration: underline; }
+svg text { fill: var(--text-secondary); font-size: 12px; } svg .v { fill: var(--text-primary); }
+.bar { fill: var(--seq-4); } .bar:hover, .bar.hot { fill: var(--seq-6); } .gridline { stroke: var(--grid); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; z-index: 10; max-width: 320px; }
+#gate { max-width: 360px; margin: 12vh auto; } #gate input { width: 100%; padding: 8px; margin: 8px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); } .err { color: var(--critical); font-size: 13px; min-height: 18px; }
+#drill { display: none; } .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--text-secondary); }
+.empty { color: var(--text-secondary); font-size: 13px; padding: 10px 0; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header><b>ARDEN DC TRAINER</b><span>Supervisor dashboard</span><span class="sp"></span><span id="who"></span><button id="csv" hidden>Export CSV</button><button id="lock" hidden>Lock</button><a href="index.html">Back to the trainer</a></header>
+<main>
+  <div id="gate" class="card"><h2>Supervisor dashboard</h2><p class="hint">Every trainee's completion reports, from every headset and computer. Enter the trainer PIN.</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Trainer PIN"><div class="err" id="err"></div><button id="go">Open the dashboard</button></div>
+  <div id="dash" hidden>
+    <div class="filters">
+      <label>Period <select id="fDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option></select></label>
+      <label>Module <select id="fMod"><option value="">All modules</option></select></label>
+      <label>Mode <select id="fMode"><option value="">Practice and check-off</option><option value="Practice">Practice</option><option value="Check-off">Check-off</option><option value="AR">AR</option></select></label>
+      <label>Trainee <input id="fName" placeholder="Search a name"></label>
+      <span class="pill" id="count"></span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card" style="margin-bottom:14px"><h2>Training matrix</h2><p class="hint">Each trainee against each module, from all their runs in the period. Click a name for their history.</p>
+      <div class="scroll"><table class="matrix" id="matrix"></table></div>
+      <div class="legend"><span class="st good"><i>&#10003;</i>Signed off (check-off passed)</span><span class="st warning"><i>~</i>Practising (passed in practice)</span><span class="st serious"><i>!</i>Needs help (last two runs not passed)</span><span class="st critical"><i>&#9888;</i>Safety call in the last run</span><span class="st none">blank: not started</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Where the team struggles: steps</h2><p class="hint">Mistakes on each step across all runs in the period, most first.</p><div id="steps"></div></div>
+      <div class="card"><h2>Where the team struggles: areas</h2><p class="hint">Mistakes by kind of skill (lifting technique, box placement, device entry, safety...).</p><div id="areas"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Runs per day</h2><p class="hint">Completed runs per day in the period.</p><div id="days"></div></div>
+      <div class="card"><h2>Points leaders</h2><p class="hint">Points earned in the period (10 for each step right first time, check-off bonus).</p><div id="points"></div></div>
+    </div>
+    <div class="card" id="drill" style="margin-bottom:14px"></div>
+    <div class="card"><h2>Recent runs</h2><p class="hint">Newest first. Click a name for the trainee's history.</p><div class="scroll"><table id="recent"></table></div></div>
+  </div>
+</main>
+<div id="tip"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let PIN = sessionStorage.getItem('arden.dash.pin') || '', ALL = [];
+const tip = $('#tip'); function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - 330, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; } function hideTip() { tip.style.display = 'none'; }
+async function load() {
+  const r = await fetch('api/records', { headers: { 'x-trainer-pin': PIN }, credentials: 'same-origin' });
+  if (r.status !== 200) { sessionStorage.removeItem('arden.dash.pin'); PIN = ''; $('#gate').hidden = false; $('#dash').hidden = true; let m = 'Wrong PIN.'; try { m = (await r.json()).error || m; } catch (e) { } if (r.status === 401) m = 'Sign in to the trainer first (the site password).'; $('#err').textContent = m; return; }
+  ALL = (await r.json()).map(x => ({ ...x, t: Date.parse((x.date || '').replace(' ', 'T')) || Date.parse(x.savedAt) || 0 }));
+  sessionStorage.setItem('arden.dash.pin', PIN); $('#gate').hidden = true; $('#dash').hidden = false; $('#csv').hidden = $('#lock').hidden = false;
+  const mods = [...new Set(ALL.map(x => x.module).filter(Boolean))].sort(); $('#fMod').innerHTML = '<option value="">All modules</option>' + mods.map(m => `<option>${esc(m)}</option>`).join('');
+  render();
+}
+function filtered() {
+  const days = +$('#fDays').value, mod = $('#fMod').value, mode = $('#fMode').value, q = $('#fName').value.trim().toLowerCase(), since = days ? Date.now() - days * 864e5 : 0;
+  return ALL.filter(x => x.t >= since && (!mod || x.module === mod) && (!mode || (x.mode || '').includes(mode)) && (!q || (x.name || '').toLowerCase().includes(q)));
+}
+const fmt = n => n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toLocaleString();
+function tile(label, value, sub) { return `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${value}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>`; }
+function render() {
+  const R = filtered(); $('#count').textContent = R.length + ' runs';
+  const names = [...new Set(R.map(x => x.name))], pass = R.filter(x => x.pass).length, co = R.filter(x => x.pass && /Check-off/.test(x.mode || '')).length, safety = R.reduce((a, x) => a + (+x.safety || 0), 0), avg = R.length ? R.reduce((a, x) => a + (+x.secs || 0), 0) / R.length : 0;
+  $('#kpis').innerHTML = tile('Trainees active', names.length) + tile('Runs', fmt(R.length)) + tile('Pass rate', R.length ? Math.round(pass / R.length * 100) + '%' : 'n/a', pass + ' passed') + tile('Check-offs passed', co, 'signed off by a check-off run') + tile('Safety calls', safety, safety ? 'see the areas chart' : 'none in the period') + tile('Average run time', R.length ? Math.floor(avg / 60) + ':' + String(Math.round(avg % 60)).padStart(2, '0') : 'n/a');
+  matrix(R); bars('#steps', weakSteps(R), 10, 'mistakes'); bars('#areas', weakAreas(R), 8, 'mistakes'); daysChart(R); bars('#points', pointsBy(R), 10, 'points'); recent(R);
+}
+function statusOf(runs) {   /* one trainee, one module: signed off > safety in the last run > needs help > practising */
+  if (!runs.length) return null; runs.sort((a, b) => a.t - b.t); const last = runs[runs.length - 1], last2 = runs.slice(-2);
+  if (runs.some(x => x.pass && /Check-off/.test(x.mode || ''))) return ['good', '&#10003;', 'Signed off'];
+  if (+last.safety > 0) return ['critical', '&#9888;', 'Safety call'];
+  if (last2.length === 2 && last2.every(x => !x.pass)) return ['serious', '!', 'Needs help'];
+  if (runs.some(x => x.pass)) return ['warning', '~', 'Practising'];
+  return ['serious', '!', 'Needs help'];
+}
+function matrix(R) {
+  const names = [...new Set(R.map(x => x.name))].sort(), mods = [...new Set(R.map(x => x.module))].sort();
+  if (!names.length) { $('#matrix').innerHTML = '<tr><td class="empty">No runs in this period.</td></tr>'; return; }
+  let h = '<tr><th>Trainee</th>' + mods.map(m => `<th class="mod">${esc(m)}</th>`).join('') + '<th>Runs</th></tr>';
+  for (const n of names) { const mine = R.filter(x => x.name === n); h += `<tr><td class="name"><a class="link" data-n="${esc(n)}">${esc(n)}</a></td>` + mods.map(m => { const runs = mine.filter(x => x.module === m), s = statusOf(runs); if (!s) return '<td></td>'; const best = Math.max(...runs.map(x => +x.score || 0)); return `<td title="${esc(s[2])}: ${runs.length} runs, best ${best}%"><span class="st ${s[0]}"><i>${s[1]}</i>${esc(s[2])}</span></td>`; }).join('') + `<td>${mine.length}</td></tr>`; }
+  $('#matrix').innerHTML = h; document.querySelectorAll('#matrix a.link').forEach(a => a.onclick = () => drill(a.dataset.n));
+}
+function weakSteps(R) { const m = new Map(); for (const x of R) for (const i of ((x.report && x.report.improve) || [])) { const k = (x.module || '') + ' / ' + (i.title || 'Step ' + i.step); const v = m.get(k) || { n: 0, who: new Set(), fix: i.fix }; v.n += +i.count || 1; v.who.add(x.name); m.set(k, v); } return [...m].map(([k, v]) => ({ k, n: v.n, tip: `${v.who.size} trainee${v.who.size === 1 ? '' : 's'}${v.fix ? '<br>' + esc(v.fix) : ''}` })).sort((a, b) => b.n - a.n); }
+function weakAreas(R) { const m = new Map(); for (const x of R) for (const i of ((x.report && x.report.improve) || [])) m.set(i.area || 'Other', (m.get(i.area || 'Other') || 0) + (+i.count || 1)); for (const x of R) if (+x.safety) m.set('Safety calls', (m.get('Safety calls') || 0) + +x.safety); return [...m].map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n); }
+function pointsBy(R) { const m = new Map(); for (const x of R) m.set(x.name, (m.get(x.name) || 0) + (+x.points || 0)); return [...m].map(([k, n]) => ({ k, n })).filter(x => x.n > 0).sort((a, b) => b.n - a.n); }
+function bars(sel, rows, max, unit) {   /* ranked horizontal bars, one hue, value at the end, tooltip on hover */
+  const el = $(sel); rows = rows.slice(0, max); if (!rows.length) { el.innerHTML = '<div class="empty">Nothing in this period.</div>'; return; }
+  const W = el.clientWidth || 520, lab = Math.min(260, W * .48), bh = 18, gap = 8, H = rows.length * (bh + gap), top = Math.max(...rows.map(r => r.n)), sx = v => (W - lab - 46) * v / top;
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(sel.slice(1))} chart">` + rows.map((r, i) => { const y = i * (bh + gap), w = Math.max(2, sx(r.n)); const name = r.k.length > 40 ? r.k.slice(0, 38) + '...' : r.k;
+    return `<text x="${lab - 8}" y="${y + bh - 5}" text-anchor="end">${esc(name)}</text><rect class="bar" data-i="${i}" x="${lab}" y="${y}" width="${w}" height="${bh}" rx="4"/><text class="v" x="${lab + w + 6}" y="${y + bh - 5}">${r.n}</text><rect x="0" y="${y - 2}" width="${W}" height="${bh + 4}" fill="transparent" data-i="${i}" class="hit"/>`; }).join('') + '</svg>';
+  el.querySelectorAll('.hit').forEach(h => { const r = rows[+h.dataset.i], b = el.querySelector(`.bar[data-i="${h.dataset.i}"]`); h.onmousemove = e => { b.classList.add('hot'); showTip(e, `<b>${esc(r.k)}</b><br>${r.n} ${unit}${r.tip ? '<br>' + r.tip : ''}`); }; h.onmouseleave = () => { b.classList.remove('hot'); hideTip(); }; });
+}
+function daysChart(R) {   /* columns per day, single series, sequential blue */
+  const el = $('#days'), days = +$('#fDays').value || Math.max(7, Math.ceil((Date.now() - Math.min(...R.map(x => x.t), Date.now())) / 864e5) + 1), n = Math.min(days, 90), W = el.clientWidth || 520, H = 180, padL = 30, padB = 22, padT = 12;
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0); const keys = [...Array(n)].map((_, i) => new Date(day0.getTime() - (n - 1 - i) * 864e5)), counts = keys.map(d => R.filter(x => x.t >= d.getTime() && x.t < d.getTime() + 864e5).length);
+  if (!R.length) { el.innerHTML = '<div class="empty">No runs in this period.</div>'; return; }
+  const top = Math.max(1, ...counts), bw = (W - padL) / n, sy = v => (H - padB - padT) * v / top, ticks = [0, Math.ceil(top / 2), top];
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Runs per day">` + ticks.map(t => `<line class="gridline" x1="${padL}" x2="${W}" y1="${H - padB - sy(t)}" y2="${H - padB - sy(t)}"/><text x="${padL - 6}" y="${H - padB - sy(t) + 4}" text-anchor="end">${t}</text>`).join('') +
+    counts.map((c, i) => { const x = padL + i * bw + 1, h = sy(c); return (c ? `<path class="bar" data-i="${i}" d="M${x},${H - padB} v${-Math.max(0, h - 3)} q0,-3 3,-3 h${Math.max(1, bw - 8)} q3,0 3,3 v${Math.max(0, h - 3)} z"/>` : '') + `<rect class="hit" data-i="${i}" x="${padL + i * bw}" y="0" width="${bw}" height="${H - padB}" fill="transparent"/>`; }).join('') +
+    [0, Math.floor(n / 2), n - 1].map(i => `<text x="${padL + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${keys[i].getMonth() + 1}/${keys[i].getDate()}</text>`).join('') + '</svg>';
+  el.querySelectorAll('.hit').forEach(h => { const i = +h.dataset.i; h.onmousemove = e => showTip(e, `<b>${keys[i].toDateString()}</b><br>${counts[i]} run${counts[i] === 1 ? '' : 's'}`); h.onmouseleave = hideTip; });
+}
+function recent(R) {
+  const rows = R.slice().sort((a, b) => b.t - a.t).slice(0, 200);
+  $('#recent').innerHTML = '<tr><th>When</th><th>Trainee</th><th>Module</th><th>Mode</th><th>Score</th><th>Result</th><th>Mistakes</th><th>Safety</th><th>Time</th><th>Points</th></tr>' + rows.map(x => `<tr><td>${esc(x.date)}</td><td><a class="link" data-n="${esc(x.name)}">${esc(x.name)}</a></td><td>${esc(x.module)}</td><td>${esc(x.mode)}</td><td>${esc(x.score)}%</td><td><span class="st ${x.pass ? 'good' : 'serious'}"><i>${x.pass ? '&#10003;' : '!'}</i>${x.pass ? 'PASS' : 'RETRY'}</span></td><td>${esc(x.mistakes)}</td><td>${esc(x.safety)}</td><td>${Math.floor((+x.secs || 0) / 60)}:${String((+x.secs || 0) % 60).padStart(2, '0')}</td><td>${esc(x.points || 0)}</td></tr>`).join('');
+  document.querySelectorAll('#recent a.link').forEach(a => a.onclick = () => drill(a.dataset.n));
+}
+function drill(name) {
+  const mine = ALL.filter(x => x.name === name).sort((a, b) => b.t - a.t), last = mine[0], imp = (last && last.report && last.report.improve) || [], pts = mine.reduce((a, x) => a + (+x.points || 0), 0);
+  const mods = [...new Set(mine.map(x => x.module))].map(m => { const r = mine.filter(x => x.module === m), s = statusOf(r.slice()); return `<tr><td>${esc(m)}</td><td><span class="st ${s[0]}"><i>${s[1]}</i>${esc(s[2])}</span></td><td>${r.length}</td><td>${Math.max(...r.map(x => +x.score || 0))}%</td><td>${esc(r[0].date)}</td></tr>`; }).join('');
+  const d = $('#drill'); d.style.display = 'block';
+  d.innerHTML = `<h2>${esc(name)} <button id="dClose" style="float:right">Close</button></h2><p class="hint">${mine.length} runs in all, ${pts} points. Their latest run: ${esc(last.module)} (${esc(last.mode)}), ${esc(last.score)}% ${last.pass ? 'PASS' : 'RETRY'}, ${esc(last.date)}.</p>
+    <div class="grid2"><div><table><tr><th>Module</th><th>Status</th><th>Runs</th><th>Best</th><th>Last</th></tr>${mods}</table></div>
+    <div><b style="font-size:13px">To work on, from the latest run</b>${imp.length ? '<table>' + imp.slice(0, 8).map(i => `<tr><td><span class="pill">${esc(i.area)}</span><br>${esc(i.title)}</td><td>${esc((i.msgs || [])[0] || '')}<br><span style="color:var(--text-secondary)">${esc(i.fix || '')}</span></td></tr>`).join('') + '</table>' : '<div class="empty">Nothing: a clean run.</div>'}</div></div>`;
+  $('#dClose').onclick = () => { d.style.display = 'none'; }; d.scrollIntoView({ behavior: 'smooth' });
+}
+$('#csv').onclick = () => { const R = filtered(), cols = ['date', 'name', 'module', 'mode', 'secs', 'mistakes', 'safety', 'score', 'pass', 'points']; const csv = [cols.join(',')].concat(R.map(x => cols.map(c => '"' + String(x[c] == null ? '' : x[c]).replace(/"/g, '""') + '"').join(','))).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'arden-trainer-records.csv'; a.click(); };
+$('#lock').onclick = () => { sessionStorage.removeItem('arden.dash.pin'); location.reload(); };
+for (const id of ['#fDays', '#fMod', '#fMode']) $(id).onchange = render; $('#fName').oninput = render; addEventListener('resize', () => ALL.length && render());
+$('#go').onclick = () => { PIN = $('#pin').value; $('#err').textContent = ''; load(); }; $('#pin').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+if (PIN) load();
+</script>
+</body>
+</html>
