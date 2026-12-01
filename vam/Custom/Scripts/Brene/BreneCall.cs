@@ -19,7 +19,7 @@ namespace Brene
     {
         static readonly string[] POSE_CTRLS = { "headControl", "neckControl", "chestControl", "rHandControl", "lHandControl", "rElbowControl", "lElbowControl" };
         class Held { public FreeControllerV3 fc; public Vector3 pos; public Quaternion rot; public FreeControllerV3.PositionState ps; public FreeControllerV3.RotationState rs; }
-        JSONStorableBool callPoseOn, fixTPose; JSONStorableString callPose; JSONStorableFloat handTurn, viewAim;
+        JSONStorableBool callPoseOn, fixTPose; JSONStorableString callPose; JSONStorableFloat handTurn, viewAim, handHigh;
         List<Held> callHeld = new List<Held>();
         Atom callBody; Camera callCam; GameObject callPhone; Material callPhoneMat, callPhoneScreenMat; Transform handR, handL; string gripMorph; float gripWas; RenderTexture callRt; Light callLight; string callLookWas;
         HashSet<string> tposeChecked = new HashSet<string>();
@@ -33,6 +33,7 @@ namespace Brene
             handTurn = new JSONStorableFloat("Phone hand turn (degrees)", 0f, (float v) => { if (callBody != null && callPose.val == "") PhoneHand(callBody); }, -180f, 180f);
             RegisterFloat(handTurn); CreateSlider(handTurn);
             viewAim = new JSONStorableFloat("Call view height (m)", 0f, (float v) => { }, -0.3f, 0.3f); RegisterFloat(viewAim); CreateSlider(viewAim);
+            handHigh = new JSONStorableFloat("Phone hand height (m)", -0.06f, (float v) => { if (callBody != null && callPose.val == "") PhoneHandAt(callBody); }, -0.3f, 0.2f); RegisterFloat(handHigh); CreateSlider(handHigh);
             CreateButton("Save her pose as the call pose").button.onClick.AddListener(SaveCallPose);
             CreateButton("Back to the built-in call pose").button.onClick.AddListener(() => callPose.val = "");
         }
@@ -110,7 +111,7 @@ namespace Brene
             var up = Vector3.up;
             var rs = P(body, "rShoulderControl"); var ls = P(body, "lShoulderControl");
             if (Fc(body, "rShoulderControl") == null) { rs = head - up * 0.22f + r * 0.17f; ls = head - up * 0.22f - r * 0.17f; }
-            var eyes = Eyes(body); var phone = eyes + f * 0.38f + r * 0.03f - up * 0.24f;   /* her wrist: the phone above it, its screen level with her chin */
+            var eyes = Eyes(body); var phone = eyes + f * 0.38f + r * 0.03f - up * (0.24f - handHigh.val);   /* her wrist: the phone above it, its screen level with her chin */
             Place(body, "rHandControl", phone, null); PhoneHand(body);
             Place(body, "rElbowControl", rs - up * 0.26f + f * 0.14f + r * 0.06f, null);
             Place(body, "lHandControl", ls - up * 0.58f + f * 0.06f - r * 0.04f, null);
@@ -127,6 +128,13 @@ namespace Brene
             var b = Quaternion.LookRotation(f, Vector3.up);
             var rot = Quaternion.AngleAxis(handTurn.val, Vector3.up) * b * Quaternion.LookRotation(Vector3.right, Vector3.forward) * Quaternion.Euler(-15f, 0, 0);
             fc.currentRotationState = FreeControllerV3.RotationState.On; Vam.Ctrl(fc).rotation = rot;
+        }
+        // moving the hand-height slider during a call: the hand goes up or down at once
+        void PhoneHandAt(Atom body)
+        {
+            Vector3 head, f, r; if (!Frame(body, out head, out f, out r)) return;
+            var fc = Fc(body, "rHandControl"); if (fc == null) return; Hold(fc);
+            fc.currentPositionState = FreeControllerV3.PositionState.On; Vam.Ctrl(fc).position = Eyes(body) + f * 0.38f + r * 0.03f - Vector3.up * (0.24f - handHigh.val);
         }
         void SaveCallPose()
         {
@@ -197,23 +205,19 @@ namespace Brene
             Vector3 head, f, r; if (!Frame(callBody, out head, out f, out r)) return;
             var eyes = Eyes(callBody);
             var face = eyes - Vector3.up * 0.03f + Vector3.up * viewAim.val;
-            // the phone: in the hand nearest the spot in front of her chin, held upright, its screen toward her face
-            var spot = eyes + f * 0.38f - Vector3.up * 0.24f; Transform hand = null; float best = 0.3f;
-            foreach (var h in new[] { handR, handL }) { if (h == null) continue; float d = Vector3.Distance(h.position, spot); if (d < best) { best = d; hand = h; } }
-            Vector3 pos;
-            if (hand != null)
+            // the phone: in whichever hand is nearer the spot in front of her chin, upright, its screen toward her face
+            var spot = eyes + f * 0.38f - Vector3.up * 0.24f; Vector3 handAt = Vector3.zero; float best = 0.7f; bool found = false;
+            var hr = handR != null ? handR.position : P(callBody, "rHandControl"); var hl = handL != null ? handL.position : P(callBody, "lHandControl");
+            foreach (var h in new[] { hr, hl }) { float d = Vector3.Distance(h, spot); if (d < best) { best = d; handAt = h; found = true; } }
+            if (callPhone != null) callPhone.SetActive(found);
+            if (found && callPhone != null)
             {
-                var toFace = face - hand.position; toFace.y = 0; toFace = toFace.sqrMagnitude > 0.0001f ? toFace.normalized : -f;
-                var mid = hand.position + Vector3.up * 0.085f + toFace * 0.03f;   // in her palm, the top of it past her fingers
-                var look = face - mid;
-                if (callPhone != null) { callPhone.SetActive(true); callPhone.transform.position = mid; callPhone.transform.rotation = Quaternion.LookRotation(look, Vector3.up); }
-                pos = mid + Vector3.up * 0.06f + look.normalized * 0.012f;   // the front camera: top of the screen
+                var toFace = face - handAt; toFace.y = 0; toFace = toFace.sqrMagnitude > 0.0001f ? toFace.normalized : -f;
+                var mid = handAt + Vector3.up * 0.085f + toFace * 0.03f;   // in her palm, the top of it past her fingers
+                callPhone.transform.position = mid; callPhone.transform.rotation = Quaternion.LookRotation(face - mid, Vector3.up);
             }
-            else
-            {
-                if (callPhone != null) callPhone.SetActive(false);   // her hand is somewhere else (a saved pose): the camera floats where the phone would be
-                pos = eyes + f * 0.32f - Vector3.up * 0.10f;
-            }
+            // the call picture: in front of her, a little below her eyes, looking up at her face (this framing worked best on Andrew's VaM)
+            var pos = eyes + f * 0.32f - Vector3.up * 0.10f;
             callCam.transform.position = pos; callCam.transform.rotation = Quaternion.LookRotation(face - pos, Vector3.up);
         }
 
