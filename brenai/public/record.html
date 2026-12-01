@@ -48,7 +48,7 @@ const $ = s => document.querySelector(s), el = (t, p = {}, ...k) => { const e = 
 let stream = null, ctx = null, an = null, buf = null, data = { lines: [], takes: {}, picks: {} }, rec = null, recN = '', t0 = 0, tick = null, player = null;
 const say = t => { $('#msg').textContent = t || ''; };
 async function api(path, opt) { const r = await fetch(path, opt); let j = {}; try { j = await r.json(); } catch {} if (r.status === 401) throw new Error('Sign in on this site first (open the main page, sign in, then come back here).'); if (!r.ok) throw new Error(j.error || ('Error ' + r.status)); return j; }
-async function load() { try { data = await api('/api/narration'); draw(); } catch (e) { say(e.message); } }
+async function load() { try { data = await api('/api/narration'); draw(); if (!data.lines.length) say('No lines came from the server (the script file is missing there). Tell Claude.'); } catch (e) { say(e.message); } }
 const fmt = ms => { const s = Math.max(0, ms / 1000); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
 function draw() {
   const list = $('#list'); list.textContent = '';
