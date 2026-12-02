@@ -519,6 +519,26 @@ function makePallet(withLoad = 0, opt = {}) {
   }
   return g;
 }
+/* an open carton (walls, a floor, four flaps standing open) that closeCarton() folds shut and tapes, like a real one */
+function openCarton(c, w, h, d) {
+  const body = c.children[0], tape = c.children[1]; body.visible = false; tape.visible = false; const t = .006, mat = body.material, inner = M(0xa27a4f);
+  box(w, t, d, mat, 0, 0, 0, c); box(w, h, t, mat, 0, 0, d / 2 - t / 2, c); box(w, h, t, mat, 0, 0, -d / 2 + t / 2, c); box(t, h, d, mat, w / 2 - t / 2, 0, 0, c); box(t, h, d, mat, -w / 2 + t / 2, 0, 0, c);
+  box(w - 2 * t, .002, d - 2 * t, inner, 0, t, 0, c);
+  const flap = (px, pz, mw, md, mx, mz, axis, open) => { const pv = new THREE.Group(); pv.position.set(px, h, pz); const m = new THREE.Mesh(GEO, mat); m.scale.set(mw, .004, md); m.position.set(mx, 0, mz); pv.add(m); c.add(pv); pv.userData = { axis, open }; pv.rotation[axis] = open; return pv; };
+  c.userData.flaps = [flap(w / 2, 0, w / 2, d, -w / 4, 0, 'z', -1.95), flap(-w / 2, 0, w / 2, d, w / 4, 0, 'z', 1.95), flap(0, d / 2, w, d / 2, 0, -d / 4, 'x', 1.9), flap(0, -d / 2, w, d / 2, 0, d / 4, 'x', -1.9)];
+  c.userData.tape = tape; c.userData.dims = c.userData.dims || [w, h, d];
+}
+function setCarton(c, closed) { for (const f of c.userData.flaps || []) f.rotation[f.userData.axis] = closed ? 0 : f.userData.open; if (c.userData.tape) { c.userData.tape.visible = closed; c.userData.tape.position.y = closed ? .004 : 0; } c.userData.closing = null; }
+function closeCarton(c) { if (c.userData.flaps) c.userData.closing = { t: 0 }; }   /* the side flaps fold in, then the long ones, then the tape goes on */
+function updateCartons(dt) {
+  for (const n of [2, 3, 4, 6]) { const c = PK['box' + n], k = c && c.userData.closing; if (!k) continue; k.t += dt;
+    c.userData.flaps.forEach((f, i) => { const s0 = i < 2 ? 0 : .35, e = Math.min(1, Math.max(0, (k.t - s0) / .4)); f.rotation[f.userData.axis] = f.userData.open * (1 - e * e * (3 - 2 * e)); });
+    if (k.t > .85) { c.userData.tape.visible = true; c.userData.tape.position.y = .004; c.userData.closing = null; } }
+  for (let i = CONVEY.length - 1; i >= 0; i--) { const v = CONVEY[i]; v.t += dt; v.o.position.addScaledVector(v.dir, Math.min(dt, .05) * .6); if (v.t > 2.6) { v.o.visible = false; CONVEY.splice(i, 1); } }
+}
+/* a finished carton rides the outfeed conveyor away */
+const CONVEY = [];
+function convey(o, along) { const q = along.getWorldQuaternion(new THREE.Quaternion()); CONVEY.push({ o, dir: new THREE.Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize(), t: 0 }); }
 function carton(w, h, d, color = C.cardboard, text) {
   const g = new THREE.Group(); box(w, h, d, M(color), 0, 0, 0, g); box(Math.min(.07, w * .25), .003, d + .004, M(0xd8b47a, { roughness: .35 }), 0, h, 0, g);   /* packing tape down the top seam */
   if (text) { const l = label(text, Math.min(w * .8, .3), Math.min(h * .6, .14), { fs: 60 }); l.position.set(0, h / 2, d / 2 + .002); g.add(l); }
@@ -685,12 +705,15 @@ const PK = {};
   for (const n of [2, 3, 4, 6]) {
     const [w, h, d, dims] = sizes[n]; const c = carton(w, h, d, C.cardboard); c.position.set(bx + 1.6, yy, bz + .02); scene.add(c);
     const l = label('#' + n + '\n' + dims, .22, .12, { fs: 44 }); l.position.set(bx + 1.6, yy + h + .08, bz + .16); scene.add(l);
-    reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4;
+    openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4;
   }
   const tape = new THREE.Group(); box(.08, .14, .2, M(C.red), 0, 0, 0, tape); tape.position.set(bx + .85, top, bz + .25); scene.add(tape); reg(tape, 'pk_tape', 'Tape gun'); movable(tape);
   const dun = new THREE.Group(); box(.4, .25, .3, M(0xe9e2d0), 0, 0, 0, dun); dun.position.set(bx - .9, top, bz + .2); scene.add(dun); reg(dun, 'pk_dunnage', 'Dunnage (paper)');
   const printer = new THREE.Group(); box(.32, .2, .3, M(0x2b2b2b), 0, 0, 0, printer); printer.position.set(bx + .85, top, bz - .2); scene.add(printer); reg(printer, 'pk_printer', 'Label and packing-list printer');
-  const plist = new THREE.Group(); box(.21, .005, .28, M(0xffffff), 0, 0, 0, plist); plist.position.set(bx + .85, top + .21, bz - .2); scene.add(plist); plist.visible = false; reg(plist, 'pk_plist', 'Packing list'); PK.plist = plist; movable(plist);
+  const plist = new THREE.Group(); box(.27, .005, .2, M(0xffffff), 0, 0, 0, plist); plist.position.set(bx + .85, top + .21, bz - .2); scene.add(plist);
+  const slab = new THREE.Group(); { const ct = canvasTex(256, 384, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = 'bold 34px Arial'; g.fillText('UPS GROUND', 18, 50); g.font = '22px Arial'; g.fillText('SHIP TO: ORDER 4400123', 18, 92); g.fillText('1 OF 1   3.8 LB', 18, 124); drawBars(g, '1Z4400123', 18, 160, w - 36, 120); g.font = '20px Arial'; g.fillText('1Z 440 012 3', 60, 320); });
+    const lm = new THREE.Mesh(new THREE.PlaneGeometry(.1, .15), new THREE.MeshBasicMaterial({ map: ct.tex })); lm.rotation.x = -Math.PI / 2; lm.position.y = .002; slab.add(lm); box(.1, .002, .15, M(0xffffff), 0, 0, 0, slab); }
+  slab.position.set(bx + .85, top + .215, bz - .12); scene.add(slab); slab.visible = false; reg(slab, 'pk_label', 'Shipping label'); PK.label = slab; movable(slab); plist.visible = false; reg(plist, 'pk_plist', 'Packing list'); PK.plist = plist; movable(plist);
 }
 const roomKeep = from => { for (const c of scene.children.slice(from)) { const b = new THREE.Box3().setFromObject(c); if (!b.isEmpty() && b.getCenter(new THREE.Vector3()).x > 2.9) c.userData.roomKeep = c.userData.noBake = true; } };   /* PK04 and its conveyor go to the training room too */
 roomKeep(PKR0);
@@ -1768,7 +1791,7 @@ MODS.induct = {
 const PACK_KEYS = ['Move HU', 'Unpack HU', 'Create HU', 'Ship'];
 MODS.pack = {
   id: 'pack', name: 'Pack: parcel', start: { x: 5.3, z: 7.0, yaw: 0 }, target: '35 s per parcel carton (Kaizen 03 pilot, down from 44 s).',
-  setup() { setScale('2.3 kg', '#ffb040'); },
+  setup() { setScale('2.3 kg', '#ffb040'); for (const n of [2, 3, 4, 6]) setCarton(PK['box' + n], false); CONVEY.length = 0; },
   steps: [
     info('Parcel core process', 'Kaizen 03 rev 0.6: 10 steps, worked on the pack station screen with the station scanner. Built on the scale, labels on top, most old stickers gone.', 'One way is the whole point. That is what took the carton from 44 s to 35 s.'),
     getGun('pk_gun', 'station scanner on the bench'),
@@ -1790,13 +1813,14 @@ MODS.pack = {
     choice('6. Mark the carton', 'Where do the box count and weight go?', ['#/# and weight in the upper-right corner of the top', 'On the side', 'On the packing list only', 'Nowhere'], 0, 'The shipping label goes over it later. Hand-writing stays until the label prints it (Rec. 1).'),
     choice('6. Last carton', 'This is the only carton. What now?', ['Leave it open for the packing list', 'Tape it shut', 'Create another HU', 'Put it on the conveyor'], 0, 'The packing list goes inside the last carton.'),
     rf('pack', '7. Ship', 'Click Ship, then Full Ship Screen.', { head: 'PK04 - Pack', keys: ['Ship', 'Full Ship Screen', 'Create HU'], lines: ['Carton HU 1 (#3): 4 EA HBL1221'], pad: false }, { seq: ['Ship', 'Full Ship Screen'] }),
-    rf('pack', '7. Weight and confirm', 'One carton, still on the scale: confirm with F8. (More than one carton: type each box\'s written weight first.)', { head: 'Full Ship Screen', lines: ['Carton 1  #3  3.8 lb  (scale)'] }, { key: 'F8', why: 'This weight prints on the shipping label.', onDone() { PK.plist.visible = true; } }),
+    rf('pack', '7. Weight and confirm', 'One carton, still on the scale: confirm with F8. (More than one carton: type each box\'s written weight first.)', { head: 'Full Ship Screen', lines: ['Carton 1  #3  3.8 lb  (scale)'] }, { key: 'F8', why: 'This weight prints on the shipping label.', onDone() { PK.plist.visible = true; PK.label.visible = true; } }),
     choice('8. Error pops up', 'While printing, EWM pops up "Invalid carrier".', ['Stop. Follow the deviation SW for that error, or tell your lead if there isn\'t one', 'Click OK and keep packing', 'Change the carrier yourself', 'Reprint until it goes away'], 0, 'CRITICAL STOP. Errors have their own sheets.', { enter() { devSet('pack', { head: 'Error', lines: ['Carrier XYZQ is not valid', 'for ship-to 0004410077'], msg: 'Invalid carrier', bad: true, pad: false }); } }),
-    carry('9. Packing list in', 'Take the packing list from the printer and put it inside the carton.', 'pk_plist', 'box3', 'The customer needs it inside.', { dropAt: () => PK.box3.position.clone().add(V3(0, .05, 0)) }),
-    act('9. Tape it shut', 'Tape the carton shut.', 'pk_tape', 'Closed carton, ready for labels.'),
+    carry('9. Packing list in', 'Take the packing list from the printer and put it inside the carton.', 'pk_plist', 'box3', 'The customer needs it inside.', { dropOn: () => [PK.box3, V3(0, .08, 0)] }),
+    act('9. Tape it shut', 'Tape the carton shut.', 'pk_tape', 'Closed carton, ready for labels.', { onHit() { closeCarton(PK.box3); } }),
+    carry('9. Shipping label on', 'Take the shipping label from the printer and stick it on the top, upper-right corner.', 'pk_label', 'box3', 'Upper right, over your hand-written count and weight, so the dock reads it without turning the box.', { dropOn: () => { const [w, h, d] = PK.box3.userData.dims; return [PK.box3, V3(w / 2 - .06, h + .006, -d / 2 + .08)]; } }),
     choice('9. Labels', 'Where do the labels go?', ['Both on top: shipping label upper-right over your writing, "Packing list inside" lower-left', 'Shipping label on the side', 'Anywhere flat', 'Inside the box'], 0, 'With both labels on top, the dock and the customer read them without flipping the box.'),
     choice('9. Stickers', 'Which other stickers still go on?', ['Only pink (FedEx), yellow (international), Heavy (lower-right), mixed-carton', 'All the old colored stickers', 'None at all', 'Whatever the last packer used'], 0, 'Most old colored stickers are gone. These four stay.'),
-    carry('10. Send it', 'Put the carton on the conveyor, label up.', 'box3', 'pk_outfeed', 'The conveyor sorts to the door.', { dropAt: () => OBJ.pk_outfeed.getWorldPosition(V3()).add(V3(0, .025, 0)) }),
+    carry('10. Send it', 'Put the carton on the conveyor, label up.', 'box3', 'pk_outfeed', 'The conveyor sorts to the door.', { dropAt: () => OBJ.pk_outfeed.getWorldPosition(V3()).add(V3(0, .025, 0)), onDrop() { convey(PK.box3, OBJ.pk_outfeed); } }),
     choice('10. Too big', 'Next order: a #6 carton at 42 lb. Where does it go?', ['On a pallet', 'On the conveyor', 'In a tote', 'Split it'], 0, 'Bigger than a #6 or over 35 lb: pallet. Smaller than a #2: tote.')
   ]
 };
@@ -2160,7 +2184,7 @@ BRIEF.arpack = ['Pack a real parcel order at a real station, with the steps and 
 /* the staged version: the same station marks, then the virtual PK04 kit (tote, product, boxes, scanner, screen, packing list,
    labels) is lined up with your real bench and put on the spots you marked, and you work it with your hands */
 MODS.arstaged = {
-  id: 'arstaged', name: 'AR practice: a virtual pack station on your table', ar: true, staged: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target,
+  id: 'arstaged', name: 'AR practice: a virtual pack station on your table', ar: true, staged: true, start: { x: 5.3, z: 7.0, yaw: 0 }, target: MODS.pack.target, setup: MODS.pack.setup,
   steps: [
     MODS.arpack.steps[0],
     artableStep(), archeckStep(true),
@@ -2943,7 +2967,67 @@ const TARGET_POS = {
   recv: () => recvPallet.getWorldPosition(new THREE.Vector3()), aisleStop: () => new THREE.Vector3(-17.7, 0, 2.2),
   slot: () => { const s = SLOTS[SLOT_T]; return new THREE.Vector3(s.x + .6, s.y, s.z); }, charger: () => new THREE.Vector3(28, 0, 5.5)
 };
-function updateGuide(t) { updateFX(t); updateBoardPop(); }
+function updateGuide(t) { updateFX(t); updateBoardPop(); updateGlow(t); updateChecklist(); updateCartons(Math.min(.1, t - (updateGuide.t || t))); updateGuide.t = t; }
+/* ============================================================
+   THE STATION LIKE A PACKING SIM (Andrew, 2026-12-02, "exactly what I want"): a packing sequence board beside the station whose
+   steps tick off green as you go, the thing to use next glowing yellow (with the arrow above it), and a see-through outline
+   of where a carried thing goes. Our steps (Kaizen 03 parcel), our station.
+   ============================================================ */
+const CHECK = { ct: canvasTex(1024, 640), list: [], key: '' };
+CHECK.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .69), new THREE.MeshBasicMaterial({ map: CHECK.ct.tex, transparent: true, depthWrite: false })); CHECK.mesh.visible = false; CHECK.mesh.renderOrder = 5; AR.g.add(CHECK.mesh);
+const CHECK_MODS = ['pack', 'arpack', 'arstaged'];
+function checkSteps(m) { return m.steps.map((st, i) => ({ st, i })).filter(({ st }) => !['choice', 'info', 'armark', 'artable', 'keys'].includes(st.type) || (st.ar && st.btn === 'Done')); }
+function drawChecklist() {
+  const m = S.mod, L = CHECK.list, curI = S.i;
+  CHECK.ct.redraw((g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(8,22,40,.86)'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 26); g.fill(); g.lineWidth = 6; g.strokeStyle = '#3fd0e0'; g.stroke();
+    g.fillStyle = '#FDDB33'; g.font = 'bold 40px Calibri, Arial'; g.fillText('PACKING SEQUENCE', 34, 60); g.fillStyle = '#9fc7d6'; g.font = '26px Calibri, Arial'; g.fillText(m ? m.name.replace(/^AR[^:]*: /, '') : '', 420, 58);
+    const cols = 3, rows = Math.ceil(L.length / cols), cw = (w - 60) / cols, rh = Math.min(80, (h - 100) / Math.max(1, rows));
+    L.forEach(({ st, i }, k) => { const c = Math.floor(k / rows), r = k % rows, x = 34 + c * cw, y = 92 + r * rh, done = i < curI, now_ = i === curI;
+      if (now_) { g.fillStyle = 'rgba(253,219,51,.18)'; g.fillRect(x - 8, y - 4, cw - 10, rh - 6); }
+      g.lineWidth = 4; g.strokeStyle = done ? '#38d430' : now_ ? '#FDDB33' : '#3fd0e0'; g.strokeRect(x + cw - 64, y + 8, 34, 34);
+      if (done) { g.strokeStyle = '#38d430'; g.lineWidth = 7; g.beginPath(); g.moveTo(x + cw - 58, y + 26); g.lineTo(x + cw - 48, y + 37); g.lineTo(x + cw - 34, y + 13); g.stroke(); }
+      g.fillStyle = done ? '#7fe07a' : now_ ? '#FDDB33' : '#e6f4f8'; g.font = `${now_ ? 'bold ' : ''}26px Calibri, Arial`;
+      let t = `${k + 1}. ${st.title.replace(/^\d+\.\s*/, '')}`; while (g.measureText(t).width > cw - 80 && t.length > 6) t = t.slice(0, -2) + '\u2026'; g.fillText(t, x, y + 34); });
+  });
+}
+function updateChecklist() {
+  const m = S.mod, on = S.phase === 'run' && m && CHECK_MODS.includes(m.id) && guidesOn() && !(AR.on && !AR.frame);
+  CHECK.mesh.visible = !!on; if (!on) return;
+  const key = m.id + ':' + S.i; if (key !== CHECK.key) { CHECK.key = key; CHECK.list = checkSteps(m); drawChecklist(); }
+  if (AR.frame) { const f = AR.frame, w = STATION().items; CHECK.mesh.position.copy(arW(framePt(f, { x: -f.w / 2 - .7, z: .25, y: .85 }))); CHECK.mesh.rotation.set(0, frameYaw(f) + .45, 0); }
+  else { CHECK.mesh.position.set(3.0, 1.85, 4.95); CHECK.mesh.rotation.set(0, .35, 0); }   /* beside PK04, over the totes, turned toward you */
+}
+/* the next thing to use glows yellow; while you carry something, a see-through copy shows where it goes */
+const GLOW = { shell: new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: 0xfddb33, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending })),
+  edge: new THREE.LineSegments(new THREE.EdgesGeometry(GEO), new THREE.LineBasicMaterial({ color: 0xffe14d, transparent: true })),
+  ghost: new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: 0x38d430, transparent: true, opacity: .22, depthWrite: false })), gedge: new THREE.LineSegments(new THREE.EdgesGeometry(GEO), new THREE.LineBasicMaterial({ color: 0x7dff6a })) };
+for (const k of ['shell', 'edge', 'ghost', 'gedge']) { GLOW[k].visible = false; GLOW[k].renderOrder = 6; GLOW[k].userData.fx = true; AR.g.add(GLOW[k]); }
+function glowTarget(st) {
+  if (!st || S.phase !== 'run') return null; const one = t => OBJ[[].concat(t)[0]];
+  if (st.type === 'carry') return S.held ? one(st.dest) : one(st.item);
+  if (st.type === 'interact') return one(st.target);
+  if (st.type === 'scan') return OBJ['bc:' + st.code];
+  if (st.type === 'rf') return DEV[st.dev] && DEV[st.dev].mesh;
+  if (st.type === 'order') return OBJ[st.seq[S.k]];
+  return null;
+}
+const _gb = new THREE.Box3(), _gs = new THREE.Vector3(), _gc = new THREE.Vector3();
+function updateGlow(t) {
+  const st = cur(), o = guidesOn() && S.mod && CHECK_MODS.includes(S.mod.id) ? glowTarget(st) : null;
+  GLOW.shell.visible = GLOW.edge.visible = GLOW.ghost.visible = GLOW.gedge.visible = false;
+  if (o && isVisible(o) && !(S.held && S.held === o)) { _gb.setFromObject(o); if (!_gb.isEmpty()) { _gb.getSize(_gs).addScalar(.03); _gb.getCenter(_gc);
+    for (const k of ['shell', 'edge']) { GLOW[k].visible = true; GLOW[k].position.copy(_gc); GLOW[k].scale.copy(_gs).max(new THREE.Vector3(.04, .04, .04)); GLOW[k].quaternion.identity(); }
+    GLOW.shell.material.opacity = .16 + .14 * (.5 + .5 * Math.sin(t * 5)); } }
+  if (S.held && st && st.type === 'carry' && (st.dropAt || st.dropOn)) {   /* where it goes */
+    let p; if (st.dropAt) p = st.dropAt(); else { const [par, loc] = st.dropOn(); p = par.localToWorld(loc.clone()); }
+    const was = S.held.parent, q = S.held.getWorldQuaternion(new THREE.Quaternion()); _gb.setFromObject(S.held); _gb.getSize(_gs);
+    const sz = S.held.userData.s0 && S.held.scale.x !== S.held.userData.s0.x ? _gs.divideScalar(S.held.scale.x / S.held.userData.s0.x) : _gs;
+    const near = S.held.getWorldPosition(new THREE.Vector3()).distanceTo(p) < .3;
+    for (const k of ['ghost', 'gedge']) { GLOW[k].visible = true; GLOW[k].scale.copy(sz); GLOW[k].position.set(p.x, p.y + sz.y / 2, p.z); }
+    GLOW.ghost.material.color.set(near ? 0x38d430 : 0x2a8fd6); GLOW.gedge.material.color.set(near ? 0x7dff6a : 0x7fc4ff); GLOW.ghost.material.opacity = near ? .35 : .2;
+  }
+}
 /* VR panel placement */
 const BOARD = { follow: false, pinned: false, followT: 0, lockT: 0, dist: .55, side: .3, drop: .22, scale: .375, goal: null };   /* Andrew: within arm's reach (0.55 m) so the buttons can be poked, 0.3 m wide, a little left and below where you look. It never backs away when you reach for it */
 function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = keep it within reach and in view, gliding over only when you walk away from it or turn your back on it */
@@ -4052,7 +4136,7 @@ else { const go = () => LS.getItem('arden.trainer.skipCal') === '1' ? pickSettin
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>

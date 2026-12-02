@@ -450,6 +450,13 @@ The pack area is now one east-west line, as on the whiteboard. The floor plan ot
 - **Lead Hub** desks are yellow work tables like the video.
 - **Nothing overlaps, nothing cramped**: `test/overlap.mjs` checks every walk footprint. Stations are 3.15 m apart; the Slow Moving racks, VA, raw boxes (now east of the controls-check area), the pack supply cart, order picker parking (now on the south wall by the outbound dock) and the east storage racks moved in the default map; the induction pallet moved off the ball table; building columns leave themselves out wherever something stands within about 0.55 m (rechecked after every map change). The only gaps under 0.55 m left are stations 16 and 17 backing onto the PK04 conveyor they feed.
 
+## The station like a packing sim (Andrew, 2026-12-02)
+Modelled on the VR packing sim Andrew pointed to (Hard Hat Immersive's "Efficiency Unboxed", seen from his screen recording), with our station and our Kaizen 03 steps, in the pack module and both AR pack modules:
+- **Packing sequence board** beside the station (in AR, beside your table): every hands-on step in order, ticking off green as you finish it, the current one in yellow. Shown when guide arrows are on.
+- **The next thing glows yellow** (the box to take, the scale, the tape gun, the printer's label), under the arrow.
+- **Where it goes**: while you carry something, a see-through outline shows where it goes; it turns green when you are there.
+- **Real cartons**: the boxes are open cartons with flaps; "Tape it shut" folds the flaps in and tapes them; a new step **9. Shipping label on** has you carry the label from the printer to the top, upper-right corner; "Send it" and the carton rides the outfeed conveyor away.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
