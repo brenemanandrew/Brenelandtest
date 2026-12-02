@@ -1,9 +1,9 @@
 ---
 project: breneland
 by: Claude (cloud session)
-date: 2026-12-01
+date: 2026-12-02
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations, face shapes, beards, outlines, character maker mock, game actions, game-ready package, performance and hats
+title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations, face shapes, beards, outlines, character maker mock, game actions, game-ready package, performance and hats, ship package
 ---
 ## Done
 - kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
@@ -98,7 +98,15 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
   - NPC hand props (trowel, lantern, book, notepad, candle, balloon, rod) show in the flat hand; worn look.accessory maps to the flat accessory. shot-props.png.
   - Mixamo clips on ANIM_CODES: wave Waving, cheer Cheering, laugh Laughing, dance Dancing, hiphop Hip Hop Dancing, ballroom Salsa Dancing (hands empty only). point, climb, vault, throw, swim, lie and the rest stay on the driver's pose.
   - INTEGRATE.md (clips folder, preload, mapping table, props, LOD rule) and both READMEs updated; shot-accessories.png refreshed.
+- Round 13 (Andrew: "stick to players and new npcs ... get the thing built into breneland"; built and tested here, NOT merged, NOT deployed):
+  - kit/flatbody/INTEGRATE.md rewritten as the exact merge for the Breneland master: files and destinations, patches/*.diff against the Drive copy (makeBody, avatarLook, npcs.js, kids-roam.js, avatar-tiles.js, creator-v2.js, peak-offer.js, main.js), the anims folder, tests to run, a manual checklist, what to check because the Drive copy may be older, roll back.
+  - Switches: FLAT.on (master), FLAT.players (creator and reset card), FLAT.newNpcs (NPCs added from now on are flat; an NPC table entry's flat: true/false wins), FLAT.townsfolk (off: existing NPCs stay as they are).
+  - Creator: a New look / Toy row on the first screen; on the new look its own build, face shape and mood, hair and facial hair, three starter outfits with colours, hat and glasses; saves fl* keys plus the nearest classic keys for older pages. shot-creator.png.
+  - Reset to the new look: a one-time card for every signed-in account not on the flat look (remembered per browser), then the creator filled in from who they were; flat players edit through the creator.
+  - Clipping fixes so the full clip check passes (outer sleeves' elbow room, scarf loop follows raised arms, wider kid scarf, more room over a kid's thighs, slimmer headphone cups); the beanie pom is a lighter shade of the hat.
+  - The skinned one-mesh-per-person prototype is parked in kit/flatbody/wip-skinned (not wired in): 30 people at 66 draw calls, 1.0M triangles, 5.7 ms with LOD against Peak's 270, 1.09M, 4.8 ms in the scratch harness.
 ## Tested
+- Round 13: flatstyle test.mjs 155 passed, 0 failed. Full clip check (64 looks x 28 anim codes, adult and kid, real driver): worst frame 3, passes. tools/flat-creator-check.mjs on the game's real creator-v2.js, creator-body.js, avatar-tiles.js and peak-offer.js (patched) in scratch: 15 of 15 (new character on the new look start to finish, saved keys, FlatHuman built from the save, classic body for an older page, edit mode, the reset card, switch mode, the Toy look). tools/flat-unit.mjs: 10 of 10. All eight diffs apply cleanly to the Drive copy (patch --dry-run) and the patched files pass node --check.
 - Round 12: kit/flatstyle test.mjs 155 passed, 0 failed (new hat-fit test: 12 hats on 4 heads). Performance on the real driver, 30 walking people: FlatHuman 3200 draw calls, 1.59M triangles, 58 ms a frame; with LOD 1600 calls, 863k triangles, 34.5 ms; PeakHuman 270 calls, 1.09M, 4.8 ms; classic 460, 305k, 106 ms (software GL). Triangle target met; draw calls (about 6x Peak) and frame time (about 7x Peak) missed.
 - Round 12 full clip monitor (64 looks, all 28 anim codes, adult and kid): skin at most 3 rays, backpack 2, satchel 2, bow tie 1, headphones 4; over the limit of 3 in 55 pairs: the Mixamo cheer (top through a jacket's shoulder, 4 to 6) and the scarf on kids (up to 11). The monitor still exits 1.
 - Round 11, against the REAL driver (the game's human.js and its imports from the Drive copy, run headless in a scratch page, not committed): every ANIM_CODE (28) and every HELD_CODE (7) plays on a FlatHuman with no errors; all 40 human NPCs plus Tess and Rudy build as flat bodies; kids measure 1.28 to 1.33 m next to 1.6 to 1.7 m adults; every hat and accessory renders. kit/flatstyle test.mjs: 154 passed, 0 failed.
@@ -148,6 +156,9 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 - Anything inside Breneland-Next (not wired in, game code not seen).
 
 ## Fixed
+- The Mixamo cheer's shirt sleeve through the jacket sleeve and the scarf sinking in on kids (round 12's 55 clip-check failures).
+- The beanie pom reading as an empty ring.
+- The perf page's two 404s (the scratch harness lacked the game's modelled shoe files; it now serves an empty model).
 - Round 11 accessories sinking into the clothes: backpack 37 to 2 rays, satchel 34 to 2, bow tie 6 to 1 (scarf still over on kids).
 - Spotty hats: hair speckling through, hats perched or floating, small brims.
 - Theo's collar floating off his chest.
@@ -159,7 +170,7 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 ## Broken
 
 ## Open
-- Round 12 not done: draw calls and frame time for 30 people (needs one skinned mesh per person on bones and one outline per person; the screen-space outline comparison was not done); the creator-v2.js patch, its tested copy and shot-creator.png; the "reset to the new look" path (described, not built); per-pose fixes like PeakHuman's _fix (seated hands, lap in a skirt, book on a seat, lie, think) and a swim of its own; Peak Threads shop pieces (wHat..wAcc). Clipping still over: Mixamo cheer under a jacket, kid scarf. The beanie pom reads as a ring on the cream sheet background.
+- Round 13 open: not merged into Breneland-Next (the master does that from INTEGRATE.md); the whole game was not run here (world.js and terrain.js were stand-ins in the creator check; main.js was only syntax-checked); the server's look check must accept kind flat and the fl* keys (not seen); the reset card is remembered per browser, not on the server; pose fixes (seated hands, skirt lap, reading on a seat, lie, think) and a swim of its own not done; Peak Threads pieces not drawn on the flat body; the creator's face step shows the flat head partly behind the panel on a phone; crowd performance paused (wip-skinned).
 - Round 10, looks off or unchecked: the climbs' hands are near the rungs and ledge but not pinned to them (the ladder slides a little against the hands within a loop); Freehang Climb and Climbing Up Wall go over the wall top in the clip but the wall is fixed, so the body passes through its top at the end; the swims sit in a disc of water rather than a pool; the tire swing hangs from a branch with no tree; Jump Over travels about 5 m so the person leaves the frame in the viewer (the showcase uses Vault Over Box instead); clips with root motion snap back when they loop; poses from Mixamo's Y Bot (Pushing, Lying Down) were not tuned per character. Not looked at frame by frame: every clip on every person.
 - Round 9: the neck is not a skinned mesh in the game sense; it is rebuilt every frame (14 by 28 points). Seen from the front the chin's outline still crosses the neck, which is the chin's real silhouette. The neck is probed for skin through cloth as info only (not part of the pass rule); at rest it finds 0 points on all 7 people. A connected goatee is wider than the old small goatee.
 - Round 8: Athletic is only a leaner build (there is no muscle shape). Eyes and brows have no separate options; the Expression row stands in for them. Log in does nothing (mock). The new person is not kept after a reload. On a phone the face step frames the head but the sheet still covers half the screen. Not tried on a real phone or with a screen reader.

@@ -1,21 +1,41 @@
 # Flat-style bodies for Breneland-Next (kit/flatbody)
 
 The flat-style people from `kit/flatstyle` as a third body kind in the game, `kind: 'flat'`, built the way PeakHuman is.
-Built and tested here against the game's real driver (human.js and its imports, from the read-only Drive copy). Not merged,
-not deployed. `INTEGRATE.md` is the step-by-step for the Breneland master.
+Built and tested here against the game's real driver and the game's real creator (from the read-only Drive copy, in a scratch
+copy). Not merged, not deployed. **`INTEGRATE.md` is the exact merge, step by step, for the Breneland master.**
+
+**Ship plan (Andrew, 2026-12-01):** players get the flat look (new characters in the creator, existing ones through a one-time
+reset card); NPCs added from now on are flat; the existing townsfolk stay as they are; one master switch turns it all off.
+Performance work for crowds is paused (`wip-skinned/`).
 
 ## Files
 | file | what it is |
 |---|---|
-| `flat-human.js` | `FlatHuman extends Human`: the driver pattern (the code-built person, unseen, posed by the game as always; the flat body takes its pose from the driver's joints every frame), the tag anchor over the flat head, `repose()`, `dispose()`, `setLod()`, `pRemote`. |
-| `flat-look.js` | `flatSpec(look)`: a look (avatarLook's, or an NPC's) to a flatstyle spec, one fixed default for every missing key. The small network keys under `look.fl`. The starter outfits. |
-| `flat-npcs.js` | `FLAT_NPCS`: every human townsperson keyed by id (npc-looks.js, plus Tess and Rudy), and `flatNpcLook(id, look)`. |
-| `flat-switch.js` | `FLAT.players`, `FLAT.npcs`: the two switches (URL `?flat=0`, `?flatnpc=1`). |
+| `flat-human.js` | `FlatHuman extends Human`: the driver pattern (the code-built person, unseen, posed by the game as always; the flat body takes its pose from the driver's joints every frame), the tag anchor over the flat head, `repose()`, `dispose()`, `setLod()`, `pRemote`, NPC hand props, the Mixamo emotes (`MIXAMO_FOR`). |
+| `flat-look.js` | `flatSpec(look)`: a look (avatarLook's, or an NPC's) to a flatstyle spec. The starter outfits. The saved player keys (`FL_KEYS`, `flOf`) and the classic fallback maps. |
+| `flat-npcs.js` | `isFlatNpc(id, entry)`: the NPC rule (new ids flat, `LEGACY_NPCS` classic, a table entry's `flat: true/false` wins). `FLAT_NPCS`: the flat keys for every existing townsperson, used when `FLAT.townsfolk` is on. |
+| `flat-switch.js` | `FLAT.on` (master), `FLAT.players`, `FLAT.newNpcs`, `FLAT.townsfolk`. |
 | `flat-clipcheck.js` | the clipping probes as functions (skin through cloth, cloth through the jacket, an accessory sunk into the body). |
-| `tools/flat-clip-check.html`, `.mjs` | the clipping monitor: every outfit, hat and accessory, both bases, adult and kid, the three builds, through the ANIM_CODES on the real driver. Exit code 1 over the limit. |
-| `../flatstyle/flatstyle.js` | the bodies themselves (copied into the game's js folder as `flatstyle.js`). This round added: `person.drive(pose, talk)`, kids (`spec.age 'kid'`), the game's hats and accessories, `person.setFace()`. |
+| `patches/*.diff` | unified diffs against the Drive copy: makeBody, avatarLook, npcs.js, kids-roam.js, avatar-tiles.js, creator-v2.js, peak-offer.js, main.js. |
+| `tools/flat-clip-check.*` | the clipping monitor: every outfit, hat and accessory, both bases, adult and kid, the three builds, through the ANIM_CODES on the real driver. Exit code 1 over the limit. |
+| `tools/flat-creator-check.*` | the creator check: the game's creator start to finish on the flat look, edit, the reset card, switch mode, the Toy look (15 checks). |
+| `tools/flat-unit.mjs` | the switches, the NPC rule and the saved look, no browser (10 checks). |
+| `wip-skinned/` | the paused one-skinned-mesh-per-person prototype (not wired in; its README says where it stood). |
+| `../flatstyle/flatstyle.js` | the bodies themselves (copied into the game's js folder as `flatstyle.js`). |
 
-## Look keys (profile.look)
+## The creator (`shot-creator.png`)
+creator-v2.js keeps its eight screens and its look; with the flat switch on the first screen adds a "New look / Toy" row (new
+characters start on New look). On the new look: build (Average, Tough, Plus), skin as before, face shape and mood, hair cut and
+colour and facial hair, one of three starter outfits (Casual, Smart, Cozy) with top, jacket, bottoms and shoe colours, hat and
+glasses, then likes and name and birthday as before. Sign-in is untouched. Tested on the real creator files in scratch with
+`tools/flat-creator-check.mjs`: 15 of 15 (world.js and terrain.js were stand-ins there: the sun's direction and flat ground).
+
+## Player look keys (profile.look)
+A flat player saves plain string keys (`kind: 'flat'` and `flBase`, `flBuild`, `flFace`, `flBeard`, `flHair`, `flExpr`, `flOut`,
+`flTop`, `flOuter`, `flBottom`, `flShoes`) plus the colours and the nearest classic `hairStyle`, `facial`, `face`, `outfit`, so
+an older page draws a classic body. avatarLook (patched) turns the fl* keys into `look.fl`; an NPC can carry `look.fl` directly.
+
+## The flat keys (look.fl)
 The look keeps every classic key the game already saves (skin, hair colour and style, shirt, pants, shoes, outfit, hat,
 glasses, acc, facial hair, face shape, build, height, body) and adds `kind: 'flat'` and a small `fl` object:
 
@@ -38,6 +58,9 @@ the same profile (avatarLook drops the unknown kind). Nothing breaks in a mixed 
 
 ## Performance (round 12; headless Chrome, SwiftShader software GL, so absolute times are much slower than a real GPU; the ratios and the draw calls are the useful part)
 `shot-perf.png` has this table.
+The two 404s on the perf page were the harness, not the game: PeakHuman asks for the game's modelled shoes
+(`/models/bodies/outfits/*_shoes.gltf`), which are not in the scratch copy. The harness now answers with an empty model, so
+Peak is measured without its modelled shoes (as it was before), with no errors.
 | bodies | people walking | draw calls | triangles | frame ms | update ms | meshes a person |
 |---|---|---|---|---|---|---|
 | classic Human | 1 / 10 / 30 | 15 / 153 / 460 | 13k / 104k / 305k | 0.3 / 6.1 / 106 | 0.1 / 1.3 / 3.1 | 28 |
@@ -59,15 +82,12 @@ outline per person (a merged inverted hull, or a screen-space edge pass for the 
 body is drawn, not a tweak; not done this round. The screen-space outline comparison was not done either.
 Until then: the player and a handful of remote players flat, `FLAT.npcs` off.
 
-## Clipping (the monitor's full run, round 12, on the real driver)
+## Clipping (the monitor's full run, round 13, on the real driver): passes
 64 looks (every outfit on both bases, adult and kid, the three builds, every hat and accessory) through all 28 anim codes:
-skin through cloth at most 3 rays a frame; backpack at most 2, satchel 2, bow tie 1 (round 11 quick run: 37, 34 and 6);
-headphones up to 4 in one frame. **Still over the limit of 3 (55 look-and-anim pairs, the monitor exits 1):**
-- cheer (the Mixamo Cheering clip, arms high): the top shows through a jacket's shoulder, 4 to 6 rays, on most jacketed looks.
-- the scarf on a kid: up to 11 rays (the kid's shoulders rise into the loop with the arms up, cheer and push the worst); on
-  adults the scarf is at most 4.
-A first full run in this round found 45 rays of "top through jacket" everywhere: that was the probe, not the clothes (merged
-pieces had moved into their parent's frame, so the collar exclusion missed). Merging now keeps the first piece's frame.
+worst frame 3 rays (the limit), exit 0. Skin through cloth at most 3, cloth through a jacket at most 3, backpack 2, satchel 2,
+scarf 2, bow tie 1, headphones 3. Round 12 had 55 pairs over the limit (the Mixamo cheer's shirt sleeve through the jacket
+sleeve, the scarf on kids); fixed by more elbow room in outer sleeves, a scarf loop that rises and opens with the arms, more
+room over a kid's thighs in a long jacket, and slimmer headphone cups (kit/flatstyle README, round 13).
 
 ## Hats (round 12)
 Every hat (the 12 game hats plus mailcap, flatcap and hood) is fitted to the head it sits on: it covers the skull from a hat
@@ -89,13 +109,15 @@ wave, cheer, laugh, dance, hiphop and ballroom play Mixamo clips (Waving, Cheeri
 Dancing) while the hands are empty; everything else, and those with something held, is the driver's pose. The table and the
 reasons are in INTEGRATE.md.
 
-## Known gaps (round 12)
-- Performance targets for 30 people: draw calls and frame time missed (above).
-- The game's own creator (creator-v2.js) is not patched, no tested copy, no shot-creator.png; the "reset to the new look" path
-  is described in INTEGRATE.md, not built.
-- No per-pose fixes like PeakHuman's `_fix` (seated hands, lap in a skirt, the book on a seat, lie, think) and no swim of its own:
-  swimming is the driver's crawl.
-- point, climb, vault, throw, swim and lie stay on the driver's pose (no Mixamo clip that keeps the set pieces and props right).
-- Shop pieces from Peak Threads (wHat, wTop, wBot, wShoe, wAcc) and the Spa's tweaks are not mapped (only the classic hat,
-  acc and glasses keys are).
-- Clipping: cheer and the kid scarf, above.
+## Known gaps (at the ship, round 13)
+- Performance for crowds: about 120 draw calls a near flat body, 55 with LOD (Peak 9). Fine for players and new NPCs; that is
+  why the existing townsfolk stay classic. The paused skinned prototype (`wip-skinned/`) measured 3 a body.
+- Pose fixes like PeakHuman's `_fix` (seated hands, lap in a skirt, reading a book on a seat, lie, think) and a swim of its own:
+  not done (the driver's poses are used; they pass the clip check).
+- point, climb, vault, throw, swim and lie use the driver's poses (no Mixamo clip that keeps set pieces and props right).
+- Peak Threads pieces (`wHat`..`wAcc`) are kept in the look but not drawn on the flat body.
+- The reset card is remembered per browser (no server flag); the server's look check was not seen (INTEGRATE.md section 4).
+- The creator's face step: the flat head sits a little high for its camera on a phone (shot-creator.png, step 4).
+- The NPC Editor's preview still builds classic Humans.
+- The real main.js changes were syntax-checked and the creator, card and switch mode were run on the game's own files, but the
+  whole game was not run here (world.js and terrain.js were stand-ins in the creator check).

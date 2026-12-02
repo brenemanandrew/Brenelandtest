@@ -928,7 +928,7 @@ function buildTop(ctx, top) {
     if (len === 'none') { ctx.ell(a.ru * 1.04 + 0.003, a.ru * 1.04 + 0.003, a.ru * 1.04 + 0.003, topMat, a.sh, 0, -0.004, 0); continue; }   // a soft cap over the shoulder
     // under a jacket a short sleeve lies flat (no flared cuff), so it stays inside the jacket sleeve
     const under = !!ctx.S.outer;
-    sleeve(ctx, a, topMat, 0.008 + (top.loose && !under ? 0.006 : 0), len === 'short' ? a.Lu * 0.5 : a.Lu + a.Lf * 0.96, len === 'short' && !under ? 0.016 + (top.loose ? 0.012 : 0) : 0.004);
+    sleeve(ctx, a, topMat, (under ? 0.005 : 0.008) + (top.loose && !under ? 0.006 : 0), len === 'short' ? a.Lu * 0.5 : a.Lu + a.Lf * 0.96, len === 'short' && !under ? 0.016 + (top.loose ? 0.012 : 0) : 0.004);
   }
 }
 
@@ -936,8 +936,9 @@ function sleeve(ctx, a, mat, o, end, flare) {
   const mx = (t) => { const [w, h] = a.rad(t); return Math.max(w, h); };
   ctx.ell(a.ru + o, a.ru + o, a.ru + o, mat, a.sh, 0, -0.004, 0);
   // a little extra room round the elbow (the inside of a bend) and a cuff that flares enough to keep a bent wrist inside
-  const elbow = (t) => 0.007 * Math.exp(-(((t - a.Lu) / 0.07) ** 2));
-  ctx.cloth(addArmTube(ctx, a, { from: 0, to: end, rings: end < a.Lu ? 10 : 36, rad: (t) => { const r = mx(t) + o + elbow(t) + (flare + (end > a.Lu ? 0.004 : 0)) * smoothstep(end - 0.08, end, t); return [r, r]; } }, mat).mesh, 'arm');
+  // (an outer layer's sleeve has twice the room and more rings, so a hard bend (a cheer) cannot bring the sleeve under it through)
+  const outer = o >= 0.015, elbow = (t) => (outer ? 0.014 : 0.007) * Math.exp(-(((t - a.Lu) / 0.07) ** 2));
+  ctx.cloth(addArmTube(ctx, a, { from: 0, to: end, rings: end < a.Lu ? 10 : outer ? 54 : 36, rad: (t) => { const r = mx(t) + o + elbow(t) + (flare + (end > a.Lu ? 0.004 : 0)) * smoothstep(end - 0.08, end, t); return [r, r]; } }, mat).mesh, 'arm');
 }
 
 function onTorso(ctx, pts, off, mat) {
@@ -1002,7 +1003,8 @@ function buildOuter(ctx, o) {
   const geo = ringShell(THREE, { y0, y1: L.topTop + 0.012, rings: 64, segs: 64, shape, gap, color: colorFn,
     radial: (y, th) => ctx.radial(Math.max(y, 0.86), th) + hug(y, th) + room(y) });
   ctx.cloth(ctx.U(new THREE.Mesh(geo, toonMat(THREE, '#ffffff', { side: THREE.DoubleSide, vertexColors: true }))));
-  addPusher(ctx, ctx.cur.objs.at(-1)[1], 'upper', ctx.S.bottom && ctx.S.bottom.type === 'skirt' ? 0.05 : 0.03, 1.2, { off: Math.max(L.waistOff || 0.006, 0.006) + 0.012, y0: 0.76, y1: 1.12 }, HIP_BLEND);
+  addPusher(ctx, ctx.cur.objs.at(-1)[1], 'upper', (ctx.S.bottom && ctx.S.bottom.type === 'skirt' ? 0.05 : 0.03) + (ctx.kid ? 0.025 : 0), 1.2,   // (a kid's thighs are fuller for their size: more room)
+    { off: Math.max(L.waistOff || 0.006, 0.006) + 0.012, y0: 0.76, y1: 1.12 }, HIP_BLEND);
   // over a skirt the jacket drapes the way the skirt does (straight out), so it stays outside it
   if (ctx.S.bottom && ctx.S.bottom.type === 'skirt') ctx.pushers.at(-1).radialOnly = true;
   const sm = toonMat(THREE, o.color, { side: THREE.DoubleSide });
@@ -1953,7 +1955,8 @@ const HATS2 = {
     const { THREE, HR, head } = ctx, c = W.color || '#3f6fb0';
     hatShell(ctx, W, () => HAT_LINE.beanie, 0.016, c);
     ctx.headPatch(-Math.PI, Math.PI, () => HAT_LINE.beanie, () => HAT_LINE.beanie + 0.15, (yaw, p, v) => BAND + 0.024 + 0.004 * Math.sin(Math.PI * v), toonMat(THREE, darken(THREE, c, 0.85), { side: THREE.DoubleSide }), head, 72, 4);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), toonMat(THREE, W.color2 || '#f4f1e8')); pom.position.set(0, ctx.surf(0, Math.PI / 2 - 0.001, BAND + 0.006).p.y + 0.016, 0); ctx.add(head, pom);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), toonMat(THREE, W.color2 || new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.4).getStyle()));
+    pom.position.set(0, ctx.surf(0, Math.PI / 2 - 0.001, BAND + 0.006).p.y + 0.016, 0); ctx.add(head, pom);   // (a lighter shade of the hat: a cream pom read as an empty ring on light backgrounds)
   },
   sunhat(ctx, W, straw = false) {
     const { THREE, head } = ctx, c = W.color || (straw ? '#e3c27a' : '#f2e2c4'), L = HAT_LINE.sunhat;
@@ -2017,7 +2020,14 @@ function buildAcc(ctx, A) {
   const { THREE, L, S } = ctx, c = A.color || '#c0463c', m = toonMat(THREE, c, { side: THREE.DoubleSide }), out = (S.outer ? 0.03 : 0) + Math.max(L.topOff || 0, 0.006) + 0.004;
   if (A.type === 'scarf') {
     // a loop standing off the collar (and any jacket), and its tail lying on the front
-    const ring = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(ctx.neckR + 0.056 + out * 0.6 + (ctx.kid ? 0.026 : 0), 0.019, 10, 32), m)); ring.position.set(0, 1.462 - 1.0, -0.004); ring.rotation.x = Math.PI / 2 - 0.12; ring.scale.set(1, 0.92, 1.15);
+    const ring = ctx.U(new THREE.Mesh(new THREE.TorusGeometry(ctx.neckR + 0.056 + out * 0.6 + (ctx.kid ? 0.038 : 0), 0.019, 10, 32), m)); ring.position.set(0, 1.462 - 1.0, -0.004); ring.rotation.x = Math.PI / 2 - 0.12; ring.scale.set(1, 0.92, 1.15);
+    // raised arms lift the tops of the sleeves (and a clip's shrug the shoulders) into the loop: it rises and opens with them
+    const y0 = ring.position.y;
+    ctx.cur.update = () => {
+      let k = 0, up = 0; for (const a of Object.values(ctx.arms)) { k = Math.max(k, smoothstep(-0.6, 0.7, a.path.u.y)); up = Math.max(up, a.sh.position.y - a.shRest.y); }
+      ring.position.y = y0 + Math.max(0, up) + k * 0.02; ring.scale.set(1 + k * 0.14, 0.92, 1.15 * (1 + k * 0.1));
+    };
+    ring.userData.dynamic = true;
     const tail = ctx.U(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.014), m)); const p = ctx.torsoPoint(0.045, 1.34, out + 0.02); tail.position.set(p.x, p.y - 1.0, p.z); tail.rotation.z = 0.12;
   } else if (A.type === 'backpack') {
     // on the back, clear of whatever is worn (an outer layer included); straps lie on the front of the shoulders over the clothes
@@ -2043,7 +2053,7 @@ function buildAcc(ctx, A) {
   } else if (A.type === 'headphones') {
     const { HR, hairRoot } = ctx, band = new THREE.Mesh(new THREE.TorusGeometry(HR.x * 1.08, 0.009, 6, 32, Math.PI), toonMat(THREE, '#2b2d33'));
     band.position.y = 0 + 0.01; band.scale.y = HR.y * 1.1 / (HR.x * 1.08); ctx.add(ctx.head, band);
-    for (const s of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 18), toonMat(THREE, c)); cup.rotation.z = Math.PI / 2; cup.position.set(s * HR.x * 1.04, -0.005, 0); ctx.add(ctx.head, cup); }
+    for (const s of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.02, 18), toonMat(THREE, c)); cup.rotation.z = Math.PI / 2; cup.position.set(s * HR.x * 1.025, -0.005, 0); ctx.add(ctx.head, cup); }   // (slim cups: an arm raised past the ear clears them)
   }
 }
 

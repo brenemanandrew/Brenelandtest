@@ -169,6 +169,14 @@ held before it is thrown. Lying clips keep the body on the floor; swims float (n
 - **Accessories** stand clear of every layer: the scarf loop, backpack, satchel and bow tie are placed from the outermost
   layer, with straps lying on the clothes.
 
+## Round 13: clipping fixes for the ship
+- An outer layer's sleeve has twice the elbow room and more rings, and a shirt sleeve under a jacket sits 3 mm closer: a hard
+  bend (the Mixamo cheer) no longer brings the shirt sleeve through the jacket sleeve.
+- The scarf's loop rises and opens as the arms go up (and with a clip's shrug), and a kid's loop is wider.
+- A kid's long jacket or coat keeps more room over the thighs (sitting on the tire swing).
+- Slimmer headphone cups (an arm raised past the ear clears them).
+- The beanie's pom is a lighter shade of the hat (it was cream and read as an empty ring on light backgrounds).
+
 ## Body and slots (the modular part)
 A person is a **body** plus **parts in slots**.
 

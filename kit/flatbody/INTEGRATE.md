@@ -1,135 +1,159 @@
-# Integrating the flat bodies into Breneland-Next
+# Merging the flat bodies into Breneland-Next (step by step)
 
-For the Breneland master session. Read README.md first (what it is, what was tested, the performance table). Do not deploy
-until Andrew says so. All line references are to the Drive copy of the game (folder Breneland-Next source, 2026-11-30).
+For the Breneland master session on Andrew's PC. Andrew's call (2026-12-01): ship the flat look for players and for NPCs added
+from now on; the existing townsfolk stay as they are; performance work comes later. Do not deploy until Andrew says so.
 
-## 1. Copy these files into the game's `js/` folder
-- `kit/flatstyle/flatstyle.js` as `js/flatstyle.js` (no imports; takes THREE as an argument)
-- `kit/flatbody/flat-human.js`, `flat-look.js`, `flat-npcs.js`, `flat-switch.js`, `flat-clipcheck.js` as `js/<same name>`
-- `kit/flatbody/tools/flat-clip-check.html` next to the game's `index.html` (only needed to run the monitor), and
-  `tools/flat-clip-check.mjs` into the game's `tools/`.
+Everything here was built and tested against the Drive copy of the game's js folder (Breneland-Next source, files dated up to
+2026-11-25), in a scratch copy, not in the real repo. Your working tree may be newer: section 8 lists what to check.
 
-Nothing in ANIM_CODES or HELD_CODES changes (nothing appended, nothing reordered).
+Paths below assume the repo layout the game's own comments describe: the browser code in `public/js/`, the page in
+`public/index.html`, models in `public/models/`, CSS in `public/css/`, node tools in `tools/`. If yours differs, change the
+destination folders and the `-p`/`--directory` of the patch commands to match.
 
-## 2. Small patches to existing files
+## 1. Copy these files (from brenemanandrew/Brenelandtest, branch claude/multi-agent-work-router-w9jzlg)
+| from (this repo) | to (the game repo) |
+|---|---|
+| `kit/flatstyle/flatstyle.js` | `public/js/flatstyle.js` |
+| `kit/flatbody/flat-human.js` | `public/js/flat-human.js` |
+| `kit/flatbody/flat-look.js` | `public/js/flat-look.js` |
+| `kit/flatbody/flat-npcs.js` | `public/js/flat-npcs.js` |
+| `kit/flatbody/flat-switch.js` | `public/js/flat-switch.js` |
+| `kit/flatbody/flat-clipcheck.js` | `public/js/flat-clipcheck.js` |
+| `kit/flatstyle/anims/` (the folder: `index.json` and the clip files) | `public/flat-anims/` |
+| `kit/flatbody/tools/flat-clip-check.html`, `flat-creator-check.html` | `public/` (next to `index.html`; test pages only, they send nothing) |
+| `kit/flatbody/tools/flat-clip-check.mjs`, `flat-creator-check.mjs`, `flat-unit.mjs` | `tools/` |
 
-### peak-human.js: makeBody routes 'flat'
-```diff
-+import { FlatHuman, isFlat } from './flat-human.js';
- ...
--export function makeBody(look, build = null) { return isPeak(look) ? new PeakHuman(look, build) : new Human(look, build); }
-+export function makeBody(look, build = null) { return isFlat(look) ? new FlatHuman(look, build) : isPeak(look) ? new PeakHuman(look, build) : new Human(look, build); }
+Nothing in ANIM_CODES or HELD_CODES changes. `flatstyle.js` has no imports (it takes THREE as an argument); the flat-* files import
+`three` and the game's `human.js` only. Do NOT copy `kit/flatbody/wip-skinned/` (a paused performance prototype, not wired in).
+
+The anims folder is about 2.3 MB of JSON. Only the six clips mapped in `MIXAMO_FOR` (flat-human.js) are ever fetched (Waving,
+Cheering, Laughing, Dancing, Hip Hop Dancing, Salsa Dancing), each the first time a flat body does that emote. To ship less,
+copy `index.json` and only those six files. If the folder is missing the emotes fall back to the game's own poses, no error.
+
+## 2. Patch the game's files
+The diffs are in `kit/flatbody/patches/`, made against the Drive copy, paths `a/public/js/<file>`. `creator-v2.js` and `main.js`
+have Windows line endings in the Drive copy, and so do their diffs (the folder's `.gitattributes` keeps them as they are).
+
+From the game repo root:
 ```
-player.js, net.js and creator-body.js already build through makeBody, so the local player, the remote players and the creator's
-preview all follow. `isFlat` is false whenever `FLAT.players` is off: the same look then builds a classic Human.
-
-### human.js avatarLook: let the flat keys through
-```diff
-     kind: look.kind === 'peak' ? 'peak' : undefined, pk: look.kind === 'peak' ? { ... } : undefined,
-+    ...(look.kind === 'flat' ? { kind: 'flat', fl: look.fl && typeof look.fl === 'object' ? look.fl : {} } : {}),
+for f in /path/to/Brenelandtest/kit/flatbody/patches/*.diff; do git apply --check -p1 "$f" || echo "CHECK $f"; done
+for f in /path/to/Brenelandtest/kit/flatbody/patches/*.diff; do git apply -p1 "$f"; done
 ```
-(after the existing `pk:` line, inside the returned object). An older page without this line drops `kind: 'flat'` and draws the
-classic body from the classic keys: the fallback for a mixed deploy.
+If a file has moved on since the Drive copy, `git apply --3way -p1 <file>` or `patch -p1 --fuzz=3 < <file>`, then read the
+rejected hunk and make the same change by hand (each hunk is small and commented `(flat bodies)`).
 
-### npcs.js: the townsfolk (only when FLAT.npcs is on)
-```diff
-+import { FlatHuman } from './flat-human.js';
-+import { flatNpcLook, isFlatNpc } from './flat-npcs.js';
- ...
-   makeBody(def) {
--    const ch = def.kind === 'human' ? new Human({ ...def.look })
-+    const ch = def.kind === 'human' ? (isFlatNpc(def.id) ? new FlatHuman(flatNpcLook(def.id, def.look)) : new Human({ ...def.look }))
- ...
--      build() { this.h = new Human({ ...def.look }); ...
-+      build() { this.h = isFlatNpc(def.id) ? new FlatHuman(flatNpcLook(def.id, def.look)) : new Human({ ...def.look }); ...
-```
-(def.look already carries what the NPC Editor saved, so the editor keeps working: flatNpcLook only adds kind 'flat' and fl.)
+| diff | what it changes |
+|---|---|
+| `peak-human.diff` | `makeBody`: a look with `kind: 'flat'` builds a `FlatHuman` (player.js, net.js and creator-body.js all build through it) |
+| `human.diff` | `avatarLook`: lets `kind: 'flat'` through and turns the saved `fl*` keys into `look.fl` (`flOf`, flat-look.js) |
+| `avatar-tiles.diff` | the creator's picture cards draw a flat character as a `FlatHuman`; the flat head picks are in the picture cache key |
+| `creator-v2.diff` | the creator: a "New look / Toy" row on the first screen; on the new look, its own face, hair, facial hair and outfit steps; saves the flat keys plus the nearest classic ones |
+| `peak-offer.diff` | the one-time card can offer the flat look (`createPeakOffer({ renderer, profile, flat: true })`, `flatSuggestion`) |
+| `main.diff` | "reset to the new look": the card once for every signed-in account not on the flat look; the edit button opens the creator for flat players; `runCreator(mode, here, style)` |
+| `npcs.diff` | NPC bodies through `humanFor(def)`: flat for new NPCs (section 3), classic for the rest |
+| `kids-roam.diff` | Tess and Rudy through the same rule (they are existing NPCs: classic unless switched) |
 
-### kids-roam.js: Tess and Rudy
-```diff
-+import { FlatHuman } from './flat-human.js';
-+import { flatNpcLook, isFlatNpc } from './flat-npcs.js';
- ...
--    const h = new Human({ ...LOOK[id] });
-+    const h = isFlatNpc(id) ? new FlatHuman(flatNpcLook(id, LOOK[id])) : new Human({ ...LOOK[id] });
-```
-mall-staff.js and kevin-crew.js build through `npcs.makeBody(def)`, so they follow npcs.js.
-
-### The outline thickness
-flatstyle's outlines are a fixed number of screen pixels: call once at start and on every resize, where the game sizes its
-renderer:
+The outline thickness (once at start and on every resize, where the game sizes its renderer) is not in a diff because the
+Drive copy has no single obvious place for it; add it next to `renderer.setSize`:
 ```js
-import * as THREE from 'three'; import { setOutlines } from './flatstyle.js';
+import { setOutlines } from './flatstyle.js';
 setOutlines(THREE, { visible: true, px: 1.6, fov: camera.fov, height: window.innerHeight });
 ```
+Optional, for crowds: call `body.setLod?.(0 | 1 | 2)` on flat bodies where the game already knows who is near (0 near, 1 no
+outlines or fingers, 2 also posed every third frame). Not needed for the ship (few flat bodies).
 
-### Level of detail (recommended)
-Where the game already decides who is near (npcs.js update, the town cast), call `body.setLod?.(0 | 1 | 2)` on flat bodies:
-0 near, 1 middle (no outlines, no finger meshes), 2 far (as 1, and the flat body posed every third frame; the driver keeps
-every frame). A simple rule that met the triangle target in the measure: the nearest 6 at 0, the next 6 at 1, the rest at 2.
-
-### The Mixamo clips (round 12)
-Copy `kit/flatstyle/anims/` (index.json and the clip files) to the game's public folder as `flat-anims/`. FlatHuman fetches
-a clip the first time its anim key is asked for (the driver's pose meanwhile); to load them up front, once at start:
-```js
-import { preloadFlatClips, FLAT_ANIMS } from './flat-human.js';
-FLAT_ANIMS.base = './flat-anims/';   // (the default; change it if the folder sits elsewhere)
-preloadFlatClips();
-```
-The mapping is `MIXAMO_FOR` in flat-human.js, by ANIM_CODES key:
-| anim key | plays | why |
+## 3. The switches (public/js/flat-switch.js)
+| switch | ship value | what it does |
 |---|---|---|
-| wave | Waving | in place, hands empty |
-| cheer | Cheering | in place, hands empty |
-| laugh | Laughing | in place, hands empty |
-| dance | Dancing | in place, hands empty |
-| hiphop | Hip Hop Dancing | in place, hands empty |
-| ballroom | Salsa Dancing | in place, hands empty |
-| point | the driver's pose | Mixamo's Pointing crouches; the driver's reads better |
-| climb, vault, throw, swim, lie | the driver's pose | they move the body (ladder, fence, water, bed) or let go of a prop on the driver's timing; the clips would drift off the set piece |
-| everything else | the driver's pose | as before |
-A clip only plays while nothing is in either hand; with a held thing the driver's pose is used, so props and anchors keep
-working. The driver keeps posing underneath in every case, so seats, anchors and the game's logic do not change.
+| `FLAT.on` | `true` | the master switch. `false` (or URL `?flat=0`): every body builds as before this merge, flat players and new NPCs included (they fall back to their classic keys) |
+| `FLAT.players` | `true` | the creator offers the new look and starts new characters on it; existing accounts get the reset card once. Players already flat stay flat whatever this says (only the master turns them off) |
+| `FLAT.newNpcs` | `true` | an NPC whose id is not in `LEGACY_NPCS` (flat-npcs.js) builds flat |
+| `FLAT.townsfolk` | `false` | the NPCs that existed at the merge (`LEGACY_NPCS`: the 49 ids of npc-looks.js NPCS in the Drive copy, plus Tess and Rudy) build flat. URL `?flatnpc=1` to try it |
 
-### NPC hand props (round 12)
-Nothing to patch: a look with `accessory` lantern, book, notepad, candle, balloon, trowel or rod gets the driver's own prop
-(Human.addAccessory), shown in the hand the flat hand follows. A worn `accessory` (backpack, satchel, headphones, scarf) maps to
-the flat accessory when `acc` is empty. `shot-props.png`.
+Per NPC, in the NPC table (`npc-looks.js NPCS`): `flat: true` builds that one flat even if it is an existing one; `flat: false`
+keeps a new one classic. A new entry with neither is flat. Its look is the usual classic look (clothes, colours, hair, hat,
+glasses, accessory, `scale` under 0.9 for a kid); add `fl: { base: 'f', age: 'kid', face: 'round', beard: 'goatee', hair: 'bob' }`
+for what the classic keys cannot say (all optional). Hand props (`accessory: 'lantern'`, book, notepad, candle, balloon, trowel,
+rod) work. An NPC with no table id (a generic area extra) counts as existing.
 
-### Detail and merging (round 12, no patch needed)
-flatSpec sets `detail: 0.5` (half the rings and segments of the viewer's bodies) and every person merges its still pieces per
-parent and material into vertex-coloured meshes (`spec.merge !== false`). Both are inside flatstyle.js and flat-look.js.
+If your NPC table has gained people since 2026-11-25 that should stay classic, add their ids to `LEGACY_NPCS` (or give them
+`flat: false`).
 
-## 3. Switches
-- `flat-switch.js`: `FLAT.players` (default on) and `FLAT.npcs` (default OFF until the performance work in README is done).
-- URL: `?flat=0` turns both off, `?flatnpc=1` turns the townsfolk on to try.
-- Off means: new bodies build as classic Humans from the same looks. Nothing saved has to change.
+## 4. What a player's look saves
+A flat character's `profile.look`: `kind: 'flat'`, `body`, `shape` (non-binary), `flBase`, `flBuild`, `flFace`, `flBeard`,
+`flHair`, `flExpr`, `flOut`, `flTop`, `flOuter`, `flBottom`, `flShoes`, `skinCol`, `hair`, `pants`, `shoes`, the classic
+fallback keys `hairStyle`, `facial`, `face`, `outfit`, and `hatColor`, `glasses`, `acc`, `accCol`, `wHat`..`wAcc` when set. All
+strings, 16 to 26 keys (the creator check measured 16). The server must accept these keys and `kind: 'flat'`: if lib's look check
+allows only known keys, add them there (the same way the pk* keys were added). Not checked here: the server code is not in the
+Drive copy.
 
-## 4. The creator (creator-v2.js): mapping, not patched
-creator-v2's eight screens already are Andrew's flow: gender (then build), skin, face, hair, outfit, likes, name and birthday,
-preview. To offer the flat body there:
-| Andrew's step | creator-v2 screen | what flat needs |
-|---|---|---|
-| How do you identify (M, NB, F) | gender (m, f, nb; nb picks a frame) | nb's frame -> `fl.base` (broader 'm', curvier 'f') |
-| How do you see yourself | build (average, tough, plus) | tough -> `fl.build 'athletic'` |
-| Skin (grey figure, 12 tones, wheel) | skin (3 colour cards and a slider) | reuse as is (look.skin); the grey fill is not in the game |
-| Face and hair | face (head, jaw, eyes, expression), hair | face shape -> `fl.face`, beard -> `fl.beard`, expression -> `fl.expr`, hair -> `fl.hair` and look.hair |
-| 1 of 3 starter outfits with colours | outfit (sweater, hoodie, blouse, recoloured) | `fl.out` casual, smart, cozy and `fl.col` |
-| Name, birthday, PIN | name and birthday | the PIN is not part of the creator in the game (accounts handle sign-in); nothing to add |
-| (likes) | likes | keep |
-The smallest change: a body-kind toggle on the first screen ('flat' or 'peak'); when 'flat', the save writes `kind: 'flat'`
-and `fl` instead of the pk* keys, and the picture cards render through makeBody (they already do). "Reset to the new look"
-for existing players: main.js's peak offer path (`peak-offer.js`, `editPeak`) can be pointed at the flat kind the same way.
+An older page (or `FLAT.on = false`) drops `kind: 'flat'` and draws a classic body from `hairStyle`, `facial`, `face`, `outfit`,
+the colours and `profile.color` (the creator sets it to the outfit's main colour).
 
-## 5. Before deploy, test
-1. `node tools/flat-clip-check.mjs <public folder>` passes (exit 0).
-2. Load the game with `?flat=1` and a test profile whose look has `kind: 'flat'`: walk, run, sit on a bench, fish (cast,
-   reel, catch), the tire swing, push, bocce, the water tower climb, Oyster Cove swim, a fence vault, the dances, lie on a bed,
-   every emote, holding each rod, a treat, a fish and the game box. Watch the name tag and the speech bubbles.
-3. Two browsers, one on the old page and one on the new: the old one should see the flat player as a classic body.
-4. `?flat=0`: everyone is back to how they were.
-5. Frame time on a phone with the player flat and `FLAT.npcs` off; then with `?flatnpc=1` (expect it to be too heavy until the
-   draw-call work in README is done).
+## 5. The reset path for existing players
+- Signed-in account, not on the flat look, not asked before in this browser: the card "A new look is here!" (your character and
+  a flat one made from it). "Make a new one" opens the creator in switch mode on the new look, filled in from who they were;
+  leaving it comes back to the card. "Keep mine" is remembered.
+- Remembered per browser (localStorage `flatOffer:<name>`), not on the server: a player on two devices is asked once on each. A
+  server flag like `peakOfferDone` would be better; that needs the server's accounts code (not in the Drive copy).
+- After this card the toy body's card is marked done (`accounts.keepMine()`), so nobody gets two cards.
+- Any time later: the edit button opens the creator in edit mode for flat players; the old editor's "Make a new character"
+  button opens it in switch mode, which starts on the new look.
 
-## 6. Known gaps
-See README.md (performance, creator, per-pose fixes, own swim, Peak Threads pieces).
+## 6. Tests to run there
+1. `node tools/flat-unit.mjs public/js`: the switches, the NPC rule and the saved look (10 checks).
+2. `node tools/flat-creator-check.mjs public [screenshot folder]`: the real creator, start to finish on the new look, edit mode,
+   the reset card, switch mode, and the Toy look still working (15 checks; the page uses the import map `three` ->
+   `/vendor/three/three.module.js`: change it in `flat-creator-check.html` if the game's differs).
+3. `node tools/flat-clip-check.mjs public` (quick, about 5 minutes) and `--full` (every ANIM_CODE, adult and kid, about 45
+   minutes): exit 0 means no frame over 3 stray rays. Here (scratch, 2026-12-02): the full run passed, worst frame 3.
+4. The game's own tests, whatever its package.json or tools folder runs (not known here: the Drive copy is the js folder only).
+All of 1 to 3 need Playwright with Chromium (`npm i -D playwright` and `npx playwright install chromium` if the repo lacks them).
+
+## 7. Manual checklist in the game before deploy
+- [ ] New account (or guest): the creator starts on "New look"; make a man, a woman and a non-binary character; each step's
+      pictures show the flat body; Start drops you in the yard as that body; reload: still the same.
+- [ ] Pick "Toy" on the first screen: the toy body's steps and save work as before.
+- [ ] Existing account on a classic body: the "A new look is here!" card shows once; Make a new one -> creator filled in from
+      the old character -> save -> flat in the game. Repeat with "Keep mine": no card after a reload.
+- [ ] Existing account on the toy body: the same card, the same two ways.
+- [ ] A flat player edits their character (edit button): every step open, picks filled in, save keeps them.
+- [ ] Two browsers: one on the new page, one on a page without this merge (or `?flat=0`): the flat player shows as a classic
+      body there, the right colours and hair.
+- [ ] Walk, run, jump, sit on a bench, every emote (wave, cheer, laugh, dance, hip hop, ballroom, point, high five), fishing
+      (cast, reel, hook, catch), throw a treat, the tire swing, push, bocce, the water tower climb, Oyster Cove swim, a fence
+      vault, ballet, lie on a bed; holding each rod, a treat, a fish and the game box. Watch the name tag and speech bubbles.
+- [ ] Hats (every one of the 12) and glasses, backpack, satchel, scarf, bow tie, headphones on a flat player.
+- [ ] Add a test NPC to npc-looks.js (a new id, kind 'human', any look, `scale: 0.8` for a kid): it builds flat, kid-sized;
+      give it `accessory: 'balloon'`: the balloon is in its hand. Then `flat: false`: classic again. Remove it after.
+- [ ] Kevin, Mabel, Tess, Rudy and the rest look exactly as before.
+- [ ] `?flat=0`: everyone, the flat player and the test NPC included, as before the merge.
+- [ ] Frame rate on a phone with a few flat players around.
+
+## 8. Check these, because the Drive copy may be older than the working tree
+- `makeBody` in peak-human.js, `avatarLook` in human.js, `NpcSystem.makeBody` and `lazyBody().build` in npcs.js, `kids-roam.js`
+  building Tess and Rudy, `avatar-tiles.js` choosing the body class, and the creator's STEPS, PEAK_KEYS and `finish()`: if any
+  changed, the diffs' context will not match; make the same small changes by hand.
+- `main.js`: `maybeCreator`, `runCreator`, `editPeak`, the `#pk-switch` button and the edit button handler.
+- Any new place that builds a person with `new Human(look)` instead of `makeBody(look)` (a player there would show classic).
+- NPCs added to the table after 2026-11-25 (section 3).
+- The server's look check (section 4).
+- mall-staff.js and kevin-crew.js build through `npcs.makeBody(def)`, so they follow the rule; check they still do.
+
+## 9. Roll back
+- Fastest, no code change: set `FLAT.on = false` in `public/js/flat-switch.js` (or ship with `?flat=0` in a test link). Every body
+  is as before; flat players show their classic fallback; nothing saved needs changing, and turning it back on restores them.
+- Only the creator: `FLAT.players = false` (no new flat characters, no card; existing flat players stay flat).
+- Only new NPCs: `FLAT.newNpcs = false`.
+- Full: `git revert` the merge commit (the copied files and the patches are one commit if you keep them together).
+
+## 10. Known gaps at the ship
+- Performance: a flat body costs about 120 draw calls near and 55 with LOD (Peak: 9). Fine for players and a few new NPCs; not
+  for the whole town (that is why `FLAT.townsfolk` is off). The paused skinned prototype in `wip-skinned/` measured 3 a body.
+- Pose fixes like PeakHuman's `_fix` (seated hands, lap in a skirt, reading on a seat, lie, think) and a swim of its own: not
+  done; the driver's poses are used.
+- Peak Threads shop pieces (`wHat`..`wAcc`) are kept in the look but not drawn on the flat body.
+- The NPC Editor's own preview builds people as classic Humans; a new (flat) NPC shows classic there until it goes through
+  makeBody.
+- The flat face step zooms on a head that sits a little high for the creator's camera: the head is partly behind the panel on a
+  phone (shot-creator.png, step 4). The cards themselves show the head.
