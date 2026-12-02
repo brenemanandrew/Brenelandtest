@@ -28,17 +28,23 @@ export function toonRamp(THREE, steps = [178, 214, 255]) {
   c.ramp = t; return t;
 }
 
+// A hook a host game can set to adapt every material the bodies use, as it is made (the game's ink pass: flat-human.js).
+// fn(material, kind): kind 'toon', 'flat' (face marks), 'merged' or 'outline'. Set it before the first person is built.
+let MAT_HOOK = null;
+export function setMaterialHook(fn) { MAT_HOOK = fn; }
+const hooked = (m, kind) => { if (MAT_HOOK) MAT_HOOK(m, kind); return m; };
+
 // Toon material per colour (shared). opts: { side, vertexColors, opacity }
 export function toonMat(THREE, color, opts = {}) {
   const c = cacheFor(THREE);
   const op = opts.opacity ?? 1;
   const key = color + '|' + (opts.side || 0) + '|' + (opts.vertexColors ? 1 : 0) + '|' + op;
   if (!c.toon.has(key)) {
-    c.toon.set(key, new THREE.MeshToonMaterial({
+    c.toon.set(key, hooked(new THREE.MeshToonMaterial({
       color: opts.vertexColors ? 0xffffff : color, gradientMap: toonRamp(THREE),
       side: opts.side || THREE.FrontSide, vertexColors: !!opts.vertexColors,
       transparent: op < 1, opacity: op, depthWrite: op >= 1,
-    }));
+    }), 'toon'));
   }
   return c.toon.get(key);
 }
@@ -48,10 +54,10 @@ export function flatMat(THREE, color, opacity = 1) {
   const c = cacheFor(THREE);
   const key = color + '|' + opacity;
   if (!c.flat.has(key)) {
-    c.flat.set(key, new THREE.MeshBasicMaterial({
+    c.flat.set(key, hooked(new THREE.MeshBasicMaterial({
       color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide,
-    }));
+    }), 'flat'));
   }
   return c.flat.get(key);
 }
@@ -141,12 +147,12 @@ function ellipsoid(THREE, rx, ry, rz, mat, parent, x, y, z, ws = 24, hs = 16) {
 // see-through glass and the glasses frames are left out.
 const _outline = new WeakMap();
 export function outlineMaterial(THREE) {
-  if (!_outline.has(THREE)) _outline.set(THREE, new THREE.ShaderMaterial({
+  if (!_outline.has(THREE)) _outline.set(THREE, hooked(new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: { uPx: { value: 1.6 }, uScale: { value: 0.002 }, uColor: { value: new THREE.Color('#1c1a2e') } },
     vertexShader: 'uniform float uPx; uniform float uScale; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); mv.xyz += n * uPx * uScale * max(0.05, -mv.z); gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }',
-  }));
+  }), 'outline'));
   return _outline.get(THREE);
 }
 // px: line width in CSS pixels; fov (degrees) and height (CSS pixels) of the view turn pixels into world size per metre of depth
@@ -180,7 +186,7 @@ const _mergeMats = new WeakMap();
 function mergedMat(THREE, m) {
   if (!_mergeMats.has(THREE)) _mergeMats.set(THREE, new Map());
   const c = _mergeMats.get(THREE), basic = !!m.isMeshBasicMaterial, key = (basic ? 'b' : 't') + m.side;
-  if (!c.has(key)) c.set(key, basic ? new THREE.MeshBasicMaterial({ vertexColors: true, side: m.side }) : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: m.gradientMap, side: m.side }));
+  if (!c.has(key)) c.set(key, hooked(basic ? new THREE.MeshBasicMaterial({ vertexColors: true, side: m.side }) : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: m.gradientMap, side: m.side }), basic ? 'flat' : 'merged'));
   return c.get(key);
 }
 function mergeStatic(THREE, part) {

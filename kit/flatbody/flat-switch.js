@@ -8,5 +8,7 @@
 //   townsfolk  the NPCs that existed before (LEGACY_NPCS) build flat too. Off for the ship (URL ?flatnpc=1 to try it).
 // A single entry in the NPC table can always choose for itself: flat: true or flat: false.
 const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
-export const FLAT = { on: q.get('flat') !== '0', players: true, newNpcs: true, townsfolk: q.get('flatnpc') === '1' };
+// ink: the flat bodies draw their own normals in the game's ink pass, marked as a person (inked round the silhouette only);
+// ?flatink=0 leaves them to the ink pass's default material (the round 13 look, with crease ink inside the body)
+export const FLAT = { on: q.get('flat') !== '0', players: true, newNpcs: true, townsfolk: q.get('flatnpc') === '1', ink: q.get('flatink') !== '0' };
 if (typeof window !== 'undefined') window.__flatSwitch = FLAT;

@@ -17,7 +17,8 @@
 // are, in the driver's hand, which sits where the flat hand is.
 import * as THREE from 'three';
 import { Human } from './human.js';
-import { makePerson, makePose, setOutlines, decodeClip } from './flatstyle.js';
+import { makePerson, makePose, setOutlines, decodeClip, setMaterialHook } from './flatstyle.js';
+import { CHAR_BLOOM_GLSL } from './toon.js';   // (the game's ink pass: a character's normal-pass alpha)
 import { flatSpec } from './flat-look.js';
 import { FLAT } from './flat-switch.js';
 
@@ -66,6 +67,35 @@ function clipFor(name) {
 const _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3();
 const _qr = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qt = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0), FWD = new THREE.Vector3(0, 0, 1);
+const _o = new THREE.Vector3(), _qh2 = new THREE.Quaternion();
+const SWING_OUT = 1.0;   // (a swinging arm's extra lean out per unit of swing: clears the hips, checked on every build, adult and kid)
+
+// The game's ink pass (toon.js InkPass) draws the scene's normals a second time with an override material, and inks creases and
+// normal changes inside anything whose normal alpha says "world". Under that override the flat body's thin layers (face marks
+// a millimetre over the skin, hair and beard patches, the rings of the arm and leg tubes) read as creases: dark blotches on the
+// face and specks on the forearms. So, like the game's merged people (rigid-merge.js), every flat material draws its own normal
+// there (allowOverride off) with the person mask in the alpha (inked round the silhouette only), and the outline hull draws nothing.
+const INK_NP = { value: 0 };   // 1 while the ink pass renders its normals
+const inkFlag = (r, scene) => { INK_NP.value = scene.overrideMaterial ? 1 : 0; };
+function flatInk(mat, kind) {
+  if (!FLAT.ink || mat.userData.flatInk) return;
+  mat.userData.flatInk = true; mat.allowOverride = false; mat.onBeforeRender = inkFlag;
+  if (kind === 'outline') {
+    mat.uniforms.uFlatNP = INK_NP;
+    mat.fragmentShader = 'uniform float uFlatNP;\n' + mat.fragmentShader.replace('void main() {', 'void main() { if (uFlatNP > 0.5) discard;');
+    return;
+  }
+  const lit = kind !== 'flat';
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlatNP = INK_NP;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFlatZ;').replace('#include <project_vertex>', '#include <project_vertex>\n  vFlatZ = -mvPosition.z;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlatNP;\nvarying float vFlatZ;' + CHAR_BLOOM_GLSL)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (uFlatNP > 0.5) gl_FragColor = vec4(' + (lit ? 'normalize(normal) * 0.5 + 0.5' : 'vec3(0.5, 0.5, 1.0)') + ', charBloomA(vFlatZ, 1.0));');
+  };
+  mat.customProgramCacheKey = () => 'flat-ink-' + (lit ? 1 : 0);
+}
+setMaterialHook(flatInk);
+const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export const HAND_PROPS = new Set(['lantern', 'book', 'notepad', 'candle', 'balloon', 'trowel', 'rod']);
 
@@ -84,6 +114,9 @@ export class FlatHuman extends Human {
     // the name tag over the flat head (and any hat)
     const c = person.debug.ctx, tag = new THREE.Object3D(); tag.position.y = c.HR.y * 1.25 + (spec.headwear ? c.HR.y * 0.45 : 0); c.head.add(tag);
     this.tagAnchor = tag; this.root.userData.tagAnchor = tag;
+    // the flat body's own hanging arm (its rest pose, made for its build and age): how far out the upper arm and forearm lean
+    const pc = person.debug.ctx;
+    this.hang = Object.fromEntries(['left', 'right'].map((k) => { const a = pc.arms[k], P = a.path; return [k, { up: P.u.x, fo: P.f.x }]; }));
     this.P = makePose(THREE); this.rest = { sh: [this.armR.shoulder, this.armL.shoulder].map((n) => n.position.clone()) };
     this.fExpr = null; this.lod = 0; this.lodSkip = 0; this.clock = 0;
     this.drive(0, 0, true);
@@ -117,6 +150,19 @@ export class FlatHuman extends Human {
       rq(A.wrist, _qt); pa.F.copy(DOWN).applyQuaternion(_qt).applyQuaternion(_qi); pa.th.copy(FWD).applyQuaternion(_qt).applyQuaternion(_qi);
       pa.sh.set(0, 0, 0);
       const holds = A.anchor.children.length > 0, shape = A.hand && A.hand.shape;
+      // a hanging arm (idle, walk, standing about) with nothing in the hand: the driver's arm stands out in an A (its idle is made
+      // for the classic body's wider hips), so it takes the flat body's own lean out to the side, keeping the driver's swing
+      // forward and back; the hand turns with the forearm. Arms that hold, reach or rise stay the driver's.
+      const k = holds ? 0 : smooth01(-0.55, -0.85, pa.up.y) * smooth01(-0.25, -0.6, pa.fo.y);
+      if (k > 0) {
+        const H = this.hang[side];
+        _o.copy(pa.fo);
+        // a swinging arm (walking, running) passes the hips a little wider, the further it swings
+        const sw = SWING_OUT * Math.abs(pa.up.z), sg = Math.sign(H.up) || 1;
+        pa.up.x += (H.up + sg * sw - pa.up.x) * k; pa.up.normalize();
+        pa.fo.x += (H.fo + sg * sw - pa.fo.x) * k; pa.fo.normalize();
+        _qh2.setFromUnitVectors(_o, pa.fo); pa.F.applyQuaternion(_qh2); pa.th.applyQuaternion(_qh2);
+      }
       pa.curl = holds || shape === 'grip' ? 1.15 : shape === 'fist' ? 1.35 : 0.42;
     }
     _qi.copy(_qh).invert();

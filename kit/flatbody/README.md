@@ -109,6 +109,19 @@ wave, cheer, laugh, dance, hiphop and ballroom play Mixamo clips (Waving, Cheeri
 Dancing) while the hands are empty; everything else, and those with something held, is the driver's pose. The table and the
 reasons are in INTEGRATE.md.
 
+## Round 14: arms and skin (`shot-arms.png`)
+- **Arms.** The driver's idle and walk hold the arms out in an A (made for the classic body's wider hips): hands about 34 to 40
+  cm from the centre line. A hanging arm with nothing in the hand now takes the flat body's own lean out to the side (its rest
+  pose, per build and age) and keeps the driver's swing: hands 24 to 30 cm out, by the outer thigh, elbows soft. A swinging arm
+  leans out a little more the further it swings, so it passes the hips. Holding, reaching and raised arms are the driver's.
+  Hands into hips or thighs (a ray probe from the hand surface, every build, man and woman, adult and kid, four outfits, idle
+  and walk): at most 3 rays a frame.
+- **Skin.** The game's ink pass draws the scene's normals again with an override material and inks creases inside anything
+  that is not marked as a person. The flat body was not marked, so its thin layers (face marks over the skin, hair and beard
+  patches, the arm tube's rings) were inked: dark blotches on the face and specks along the forearms. Every flat material now
+  draws its own normal there with the person mask (as the game's merged people do, rigid-merge.js); the outline hull draws
+  nothing there. Checked through the game's own toon.js InkPass on three r179 (scratch), before and after in `shot-arms.png`.
+
 ## Known gaps (at the ship, round 13)
 - Performance for crowds: about 120 draw calls a near flat body, 55 with LOD (Peak 9). Fine for players and new NPCs; that is
   why the existing townsfolk stay classic. The paused skinned prototype (`wip-skinned/`) measured 3 a body.

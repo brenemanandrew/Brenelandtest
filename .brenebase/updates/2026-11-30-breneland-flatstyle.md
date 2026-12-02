@@ -3,7 +3,7 @@ project: breneland
 by: Claude (cloud session)
 date: 2026-12-02
 branch: claude/multi-agent-work-router-w9jzlg
-title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations, face shapes, beards, outlines, character maker mock, game actions, game-ready package, performance and hats, ship package
+title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland concept, Mixamo animations, face shapes, beards, outlines, character maker mock, game actions, game-ready package, performance and hats, ship package, arms and skin
 ---
 ## Done
 - kit/flatstyle/flatstyle.js: makePerson(THREE, spec) builds stylised 3D people from smooth shapes in the soft flat vector look of Andrew's reference pictures.
@@ -105,7 +105,9 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
   - Reset to the new look: a one-time card for every signed-in account not on the flat look (remembered per browser), then the creator filled in from who they were; flat players edit through the creator.
   - Clipping fixes so the full clip check passes (outer sleeves' elbow room, scarf loop follows raised arms, wider kid scarf, more room over a kid's thighs, slimmer headphone cups); the beanie pom is a lighter shade of the hat.
   - The skinned one-mesh-per-person prototype is parked in kit/flatbody/wip-skinned (not wired in): 30 people at 66 draw calls, 1.0M triangles, 5.7 ms with LOD against Peak's 270, 1.09M, 4.8 ms in the scratch harness.
+- Round 14 (Andrew's screenshot of the flat body in the game's creator): hanging arms now hang by the thighs (the flat body's own lean out to the side per build and age, the driver's swing kept, a little wider as it swings); the skin's dark blotches and specks fixed (the flat materials draw their own normals in the game's ink pass, marked as a person, as rigid-merge.js does; FLAT.ink, ?flatink=0 to turn off). Files: kit/flatstyle/flatstyle.js, kit/flatbody/flat-human.js, kit/flatbody/flat-switch.js; no new game patch. shot-arms.png (creator, idle and walk, skin through the game's ink pass, before and after).
 ## Tested
+- Round 14: flatstyle test.mjs 155 passed; full clip check (64 looks x 28 anim codes) worst frame 3, passes; flat-creator-check 15 of 15; flat-unit 10 of 10; hands into hips or thighs (every build, man and woman, adult and kid, four outfits, idle and walk) at most 3 rays a frame. The skin fix was checked through the game's own toon.js InkPass on three r179 in scratch, not in the running game.
 - Round 13: flatstyle test.mjs 155 passed, 0 failed. Full clip check (64 looks x 28 anim codes, adult and kid, real driver): worst frame 3, passes. tools/flat-creator-check.mjs on the game's real creator-v2.js, creator-body.js, avatar-tiles.js and peak-offer.js (patched) in scratch: 15 of 15 (new character on the new look start to finish, saved keys, FlatHuman built from the save, classic body for an older page, edit mode, the reset card, switch mode, the Toy look). tools/flat-unit.mjs: 10 of 10. All eight diffs apply cleanly to the Drive copy (patch --dry-run) and the patched files pass node --check.
 - Round 12: kit/flatstyle test.mjs 155 passed, 0 failed (new hat-fit test: 12 hats on 4 heads). Performance on the real driver, 30 walking people: FlatHuman 3200 draw calls, 1.59M triangles, 58 ms a frame; with LOD 1600 calls, 863k triangles, 34.5 ms; PeakHuman 270 calls, 1.09M, 4.8 ms; classic 460, 305k, 106 ms (software GL). Triangle target met; draw calls (about 6x Peak) and frame time (about 7x Peak) missed.
 - Round 12 full clip monitor (64 looks, all 28 anim codes, adult and kid): skin at most 3 rays, backpack 2, satchel 2, bow tie 1, headphones 4; over the limit of 3 in 55 pairs: the Mixamo cheer (top through a jacket's shoulder, 4 to 6) and the scarf on kids (up to 11). The monitor still exits 1.
@@ -156,6 +158,8 @@ title: Flat style 3D people prototype (kit/flatstyle): modular people, Breneland
 - Anything inside Breneland-Next (not wired in, game code not seen).
 
 ## Fixed
+- Flat bodies' arms standing out in an A at idle and walk (hands about 35 to 40 cm out; now 24 to 30).
+- Dark blotches on the flat face and specks on the forearms in the game (the ink pass inked creases inside the flat body).
 - The Mixamo cheer's shirt sleeve through the jacket sleeve and the scarf sinking in on kids (round 12's 55 clip-check failures).
 - The beanie pom reading as an empty ring.
 - The perf page's two 404s (the scratch harness lacked the game's modelled shoe files; it now serves an empty model).

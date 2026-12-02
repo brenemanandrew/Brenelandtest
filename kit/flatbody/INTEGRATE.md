@@ -69,6 +69,7 @@ outlines or fingers, 2 also posed every third frame). Not needed for the ship (f
 | `FLAT.players` | `true` | the creator offers the new look and starts new characters on it; existing accounts get the reset card once. Players already flat stay flat whatever this says (only the master turns them off) |
 | `FLAT.newNpcs` | `true` | an NPC whose id is not in `LEGACY_NPCS` (flat-npcs.js) builds flat |
 | `FLAT.townsfolk` | `false` | the NPCs that existed at the merge (`LEGACY_NPCS`: the 49 ids of npc-looks.js NPCS in the Drive copy, plus Tess and Rudy) build flat. URL `?flatnpc=1` to try it |
+| `FLAT.ink` | `true` | the flat bodies draw their own normals in the ink pass (toon.js InkPass), marked as a person: inked round the silhouette only, as the game's merged people are (rigid-merge.js). URL `?flatink=0` turns it off (round 13 look: crease ink inside the body, the blotches and specks) |
 
 Per NPC, in the NPC table (`npc-looks.js NPCS`): `flat: true` builds that one flat even if it is an existing one; `flat: false`
 keeps a new one classic. A new entry with neither is flat. Its look is the usual classic look (clothes, colours, hair, hat,
@@ -140,11 +141,28 @@ All of 1 to 3 need Playwright with Chromium (`npm i -D playwright` and `npx play
 - The server's look check (section 4).
 - mall-staff.js and kevin-crew.js build through `npcs.makeBody(def)`, so they follow the rule; check they still do.
 
+## 8b. Follow-up (round 14): arms and skin
+If the round 13 files are already merged, copy these three again over the merged ones; no game file needs a new patch:
+| from | to |
+|---|---|
+| `kit/flatstyle/flatstyle.js` | `public/js/flatstyle.js` (a material hook, `setMaterialHook`, plus the round 13 clip fixes if not yet copied) |
+| `kit/flatbody/flat-human.js` | `public/js/flat-human.js` (hanging arms; the ink pass) |
+| `kit/flatbody/flat-switch.js` | `public/js/flat-switch.js` (`FLAT.ink`) |
+- Arms: a hanging arm with nothing in the hand takes the flat body's own lean out to the side (its rest pose, made for its build
+  and age) instead of the driver's A shape, keeping the driver's swing forward and back; a swinging arm passes the hips a little
+  wider. Arms that hold, reach or rise are the driver's as before.
+- Skin: flat-human.js now imports `CHAR_BLOOM_GLSL` from the game's `toon.js` and sets `material.allowOverride = false` on the
+  flat materials, exactly as rigid-merge.js does. Check: toon.js still exports `CHAR_BLOOM_GLSL` (charBloomA), and the game's
+  three still has `Material.allowOverride` (rigid-merge.js relies on it too).
+- In the game: look at a flat player close up in daylight (no dark blotches on the face, no specks on the forearms) and from a
+  distance (inked round the silhouette); the creator's preview and an idle and a walking flat player: hands by the thighs.
+
 ## 9. Roll back
 - Fastest, no code change: set `FLAT.on = false` in `public/js/flat-switch.js` (or ship with `?flat=0` in a test link). Every body
   is as before; flat players show their classic fallback; nothing saved needs changing, and turning it back on restores them.
 - Only the creator: `FLAT.players = false` (no new flat characters, no card; existing flat players stay flat).
 - Only new NPCs: `FLAT.newNpcs = false`.
+- Only the ink-pass change: `FLAT.ink = false`.
 - Full: `git revert` the merge commit (the copied files and the patches are one commit if you keep them together).
 
 ## 10. Known gaps at the ship
