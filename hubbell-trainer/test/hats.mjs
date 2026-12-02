@@ -1,0 +1,50 @@
+// HATS start flow on the page: intro animation, PIN set-up and sign-in, welcome, configure?, home, Train > Pick > Virtual/Live > Assist/Train,
+// greyed-out areas, the safety card first, Assist hides the step text, settings and report; and in the headset: the passthrough session.
+import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+const { chromium } = require('playwright'); const fs = require('fs');
+const SP = process.argv[2] || '.';
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const out = {}, errs = [];
+const ctx = await b.newContext({ viewport: { width: 1200, height: 760 } }); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+await p.goto('http://localhost:8099/index.html?test&intro'); await p.waitForFunction(() => window.TR, null, { timeout: 30000 });
+const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), panel = () => ev(() => { const P = window.TR.panelState(); return { title: P.title, sub: P.sub, text: P.text, btns: P.btns.map(b => (b.off ? '(off) ' : '') + b.label), glass: !!P.glass }; });
+const press = label => ev(l => { const P = window.TR.panelState(), b = P.btns.find(b => b.label === l || b.label.startsWith(l)); if (!b) throw new Error('no button ' + l + ' in ' + P.btns.map(b => b.label)); b.fn(); }, label);
+await w(1200); await p.screenshot({ path: SP + '/h-1.png' });
+await w(2600); await p.screenshot({ path: SP + '/h-2.png' });
+await p.click('#hsw'); await w(200);
+await p.fill('#hn', 'Riley Carter'); await p.fill('#hp', '4321'); await p.fill('#hp2', '4321'); await p.click('#hgo'); await w(800);
+out.signedIn = await p.textContent('#pinCard'); await p.screenshot({ path: SP + '/h-3.png' });
+await p.click('#hx'); await w(300); out.welcome = await panel(); await p.screenshot({ path: SP + '/h-4.png' });
+await press('Continue'); await w(300); out.configure = await panel();
+await press('No'); await w(300); out.home = await panel(); await p.screenshot({ path: SP + '/h-5.png' });
+await press('Train'); await w(300); out.train = await panel(); await p.screenshot({ path: SP + '/h-6.png' });
+await press('Pick'); await w(300); out.pick = await panel();
+await press('Pallet Land'); await w(300); out.where = await panel();
+await press('Virtual'); await w(300); out.how = await panel(); await p.screenshot({ path: SP + '/h-7.png' });
+await press('Assist'); await w(500); out.assistFirst = await panel();
+await press('I am ready'); await w(400); out.assistNext = await panel();
+await ev(() => window.TR.menu()); await w(300);
+await press('Train'); await press('Pack'); await w(200); out.packWhere = await panel();
+await ev(() => window.TR.hatsHome()); await press('Settings'); await w(200); out.settings = await panel();
+await ev(() => window.TR.hatsHome()); await press('Report'); await w(200); out.report = await panel();
+/* a known user next time: PIN only; a wrong PIN is refused */
+await p.close(); const p2 = await ctx.newPage(); p2.on('pageerror', e => errs.push(e.message)); await p2.goto('http://localhost:8099/index.html?test&intro', { timeout: 90000 }); await p2.waitForFunction(() => window.TR, null, { timeout: 30000 }); await p2.waitForTimeout(3800);
+out.known = await p2.textContent('#pinCard'); await p2.fill('#hp', '9999'); await p2.click('#hgo'); await p2.waitForTimeout(600); out.wrongPin = await p2.textContent('#he');
+await p2.fill('#hp', '4321'); await p2.click('#hgo'); await p2.waitForTimeout(600); out.rightPin = await p2.textContent('#pinCard');
+/* the headset: one passthrough session */
+await p2.close();
+const x = await b.newContext({ viewport: { width: 1000, height: 700 } }); const q = await x.newPage(); q.on('pageerror', e => errs.push('xr ' + e.message));
+await q.addInitScript({ content: fs.readFileSync('iwer.min.js', 'utf8') + ';window.__dev=new IWER.XRDevice(IWER.metaQuest3);window.__dev.installRuntime({forceInstall:true});try{localStorage.setItem("arden.trainer.name","Riley Carter");localStorage.setItem("arden.hats.user","Riley Carter")}catch(e){}' });
+await q.goto('http://localhost:8099/index.html?test&intro', { timeout: 90000 }); await q.waitForFunction(() => window.TR && window.TR.PHYS.ready, null, { timeout: 30000 }); await q.waitForTimeout(3800);
+await q.fill('#hp', '4321'); await q.click('#hgo'); await q.waitForTimeout(800); out.xrStartBtn = await q.textContent('#hx').catch(() => null);
+await q.evaluate(() => document.querySelector('#hx').click()); await q.waitForTimeout(2500);
+const qe = (f, a) => q.evaluate(f, a);
+out.xr = await qe(() => { const T = window.TR; return { presenting: T.renderer.xr.isPresenting, arOn: T.AR.on, sessionAR: T.HATS.sessionAR, title: T.panelState().title, panelVis: T.panel.visible }; });
+await q.screenshot({ path: SP + '/h-xr1.png' });
+await qe(() => { const T = window.TR; T.hatsHome(); T.hatsTrain(); }); await q.waitForTimeout(800); await q.screenshot({ path: SP + '/h-xr2.png' });
+await qe(() => window.TR.hatsWhere('pack', 'Pack')); await q.waitForTimeout(200); out.xrPack = await qe(() => window.TR.panelState().btns.map(b => (b.off ? '(off) ' : '') + b.label));
+await qe(() => window.TR.hatsHow('pack')); await qe(() => window.TR.startModule('pack', 'practice')); await q.waitForTimeout(800);
+out.xrVirtual = await qe(() => ({ arOn: window.TR.AR.on, title: window.TR.panelState().title, warehouseVisible: window.TR.isVisible(window.TR.OBJ.pk_scale) }));
+await q.screenshot({ path: SP + '/h-xr3.png' });
+await qe(() => window.TR.menu()); await q.waitForTimeout(400); out.xrBackToLive = await qe(() => ({ arOn: window.TR.AR.on, title: window.TR.panelState().title }));
+console.log(JSON.stringify(out, null, 1)); console.log('ERRORS', JSON.stringify(errs)); await b.close();

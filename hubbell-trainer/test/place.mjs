@@ -10,7 +10,7 @@ if (process.env.SKIPPC) {} else
   const p = await b.newPage({ viewport: { width: 1280, height: 760 } }); p.on('pageerror', e => errs.push('pc ' + e.message));
   await p.addInitScript(init); await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction(() => window.TR && window.TR.PHYS.ready, null, { timeout: 30000 });
   const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms);
-  await ev(() => { window.TR.startModule('palletbuild'); window.TR.next(); }); await w(500);
+  await ev(() => { window.TR.startModule('palletbuild'); while (window.TR.cur().type === 'info') window.TR.next(); }); await w(500);
   out.pcWorld = await ev(() => !!window.TR.PHYS.world && window.TR.PHYS.items.length);
   const look = (x, y, z) => ev(([x, y, z]) => { const T = window.TR, c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(x - c.x), -(z - c.z)), Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z))); }, [x, y, z]);
   await p.mouse.click(640, 380); await w(200);   // grab the pointer

@@ -13,7 +13,7 @@ const aim = async (x, y, z) => ev(([x, y, z]) => { const T = window.TR, c = T.ca
 await aim(13.6, 2.1, 8.6); await w(700); out.afterLook = await title();
 await aim(16.2, 1.6, 10.6); await p.keyboard.down('KeyW'); for (let i = 0; i < 40 && /Move/.test(await title()); i++) await w(150); await p.keyboard.up('KeyW'); out.afterMove = await title();
 await aim(12.6, 1.5, 10.6); await w(600); out.afterTurn = await title();
-await p.mouse.click(640, 380); await w(300); for (let k = 0; k < 4 && /Touch the target/.test(await title()); k++) { await aim(12.6, 1.5, 10.6); await w(400); await p.mouse.click(640, 380); await w(500); } out.afterPoint = await title();   // retries: headless frames can lag the aim   // first click grabs the mouse, second selects
+await p.mouse.click(640, 380); await w(300); out.locked = await ev(() => document.pointerLockElement ? 'locked' : 'not locked'); for (let k = 0; k < 4 && /Touch the target/.test(await title()); k++) { await aim(12.6, 1.5, 10.6); await w(400); await p.mouse.click(640, 380); await w(500); } out.afterPoint = await title();   // retries: headless frames can lag the aim   // first click grabs the mouse, second selects
 await ev(() => { const T = window.TR, b = T.CAL.button.getWorldPosition(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(b.x - c.x), -(b.z - c.z)), Math.atan2(b.y - c.y, Math.hypot(b.x - c.x, b.z - c.z))); }); await w(300);
 await p.keyboard.press('KeyE'); await w(400);
 for (let k = 0; k < 4 && /Touch a button/.test(await title()); k++) { await ev(() => { const T = window.TR, b = T.CAL.button.getWorldPosition(new T.THREE.Vector3()), c = T.camera.getWorldPosition(new T.THREE.Vector3()); T.setLook(Math.atan2(-(b.x - c.x), -(b.z - c.z)), Math.atan2(b.y - c.y, Math.hypot(b.x - c.x, b.z - c.z))); }); await w(500); await p.keyboard.press('KeyE'); await w(500); }
@@ -25,7 +25,7 @@ await use('cal_gun'); out.afterGun = await title(); await use('bc:CAL-001'); out
 for (const k of ['Digit1', 'Digit2', 'Digit3', 'F8']) { await p.keyboard.press(k); await w(150); } await w(300); out.afterKeys = await title();
 out.wristSkippedOnPC = !/wrist/i.test(out.afterKeys);
 await p.keyboard.press('Digit1'); await w(300); out.end = await title(); out.calibSaved = await ev(() => localStorage.getItem('arden.trainer.calibDone'));
-await ev(() => window.TR.menu()); out.menuAfter = await ev(() => window.TR.panelState().btns.find(b => /Controls check/.test(b.label)).label);
+await ev(() => window.TR.classicMenu()); out.menuAfter = await ev(() => window.TR.panelState().btns.find(b => /Controls check/.test(b.label)).label);
 /* briefing card, practice vs check-off */
 await ev(() => window.TR.panelState().btns.find(b => /Pack/.test(b.label)).fn()); await w(300);
 out.brief = await ev(() => { const P = window.TR.panelState(); return { title: P.title, sub: P.sub, btns: P.btns.map(b => b.label), text: P.text.slice(0, 90) }; });

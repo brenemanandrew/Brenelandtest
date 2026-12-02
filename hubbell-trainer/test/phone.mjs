@@ -4,11 +4,13 @@ const b = await chromium.launch({ args: ['--use-gl=swiftshader','--enable-webgl'
 const ctx = await b.newContext({ viewport: { width: 412, height: 880 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto('http://localhost:8099/index.html'); await p.waitForFunction(() => window.TR); await p.waitForTimeout(1000);
-// name dialog: fill and save
-await p.fill('#nm', 'Test Trainee'); await p.tap('#nmOk'); await p.waitForTimeout(300);
+// HATS intro on a phone: set up a PIN, start on this screen
+await fetch('http://localhost:8099/api/users/reset', { method: 'POST', headers: { 'x-trainer-pin': '2468', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Test Trainee' }) });
+await p.waitForTimeout(3600); await p.tap('#hsw'); await p.fill('#hn', 'Test Trainee'); await p.fill('#hp', '2580'); await p.fill('#hp2', '2580'); await p.tap('#hgo'); await p.waitForTimeout(800);
+await p.screenshot({ path: 'ph-intro.png' }); await p.tap('#hx'); await p.waitForTimeout(1800);
 await p.screenshot({ path: 'ph0-tour.png' });
 console.log('after the name, login opens:', await p.textContent('#hTitle'));   /* the controls check comes first */
-await p.evaluate(() => window.TR.menu()); await p.waitForTimeout(200); await p.screenshot({ path: 'ph1-menu.png' });
+await p.evaluate(() => window.TR.classicMenu()); await p.waitForTimeout(200); await p.screenshot({ path: 'ph1-menu.png' });
 await p.tap('#hBtns button:has-text("Pack: parcel")'); await p.waitForTimeout(300);   // Pack
 await p.tap('#hBtns button >> nth=0'); await p.waitForTimeout(300);   // Continue
 // tap the scanner in the 3D view: project its position to the screen

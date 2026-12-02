@@ -467,6 +467,18 @@ Modelled on the VR packing sim Andrew pointed to (Hard Hat Immersive's "Efficien
 ## Walk by pointing two fingers (Andrew, 2026-12-02)
 With tracked hands, point your index and middle fingers (ring and pinky curled) with either hand: after a quarter second you walk the way they point, at an easy walking pace. Curl them to stop. It does not walk while you are carrying something. The older gesture (right finger gun with the thumb down, left fist) still works.
 
+## HATS: Hubbell Arden Training Systems, the start flow (Andrew's storyboard, 2026-12-02)
+1. Black, the HATS logo fades in, "Welcome to Hubbell Arden Training Systems (HATS)" wipes in left to right, then sign in with your name and PIN (4 to 6 digits). New people set up their PIN there; next time the device remembers the name and asks for the PIN only. PINs are kept salted and hashed on the server (`/data/users.json`); 10 wrong PINs lock that address out for 5 minutes; a trainer can reset a PIN in Trainer tools.
+2. "Start in the headset" opens one passthrough session: black fading to your real room, "Welcome, <name>" for about 8 seconds (or Continue).
+3. "Would you like to configure before proceeding?" Yes runs the controls check and setup; No goes on.
+4. What would you like to do? Train / Settings / Report. Settings has the place (warehouse or training room), guide arrows, voice, busy floor, the controls check, the Gemba waste hunt, the full module list, trainer tools and sign out. Report shows your runs, points, level and best scores.
+5. Hubbell Training: Inbound (forklift), Safety (greyed out: no stand-alone lesson yet), Pick (THOR, flow rack, induction), Lift (build a pallet), Pack (parcel, truck pack), Go back. In the training room only what is there can be picked.
+6. The training, then Virtual (3D room) or Live (AR view). Live exists for Pack (a real station, or virtual items on any table); for the rest it is greyed out. In the headset it is one session: Live is your room, Virtual covers it with the 3D one, and the menus come back in your room.
+7. Assist (the next thing glows; you work freely, no reading, no quiz, no score) or Train (step by step, scored), plus the graded Check-off.
+- Every training starts with a safety card for that job.
+- The HATS logo floats in the bottom right corner, on the page and in the headset. The menus are see-through with pill buttons.
+- On a Quest the old "first tap starts VR" shortcut no longer fires on the intro (it used to open a plain VR session before the passthrough one).
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
