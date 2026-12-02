@@ -494,6 +494,23 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - In the headset, every HATS menu comes up straight ahead at eye height (a few cm below), at arm's reach, re-centred on each new screen.
 - All through: when what you should look at (the next target in a lesson, or the board) is out of view, an arrow at the edge of your view points to it, and every few seconds a soft ping comes from that direction. The board still glides back in front if you turn your back on it.
 
+## Live feedback round (Andrew, 2026-12-02, in the headset)
+- The scanner: close your hand around its handle to pick it up (a fist with tracked hands, the grip on controllers); no pinch needed. It sits in your palm, handle down, barrel pointing where your hand points (it used to float beside the hand, turned sideways). Open your hand to put it down (controllers: squeeze the grip again and let go); it rests on whatever is under it, and a fist on it picks it up again. So "use the keys" steps can be done with the scanner put down.
+- Pulling the trigger lights the scanner's window and puts a small square of red light where the beam lands.
+- Boxes: a dropped box does not count. Let go more than about 5 in above where it would land and it goes back to where it started (a mistake on the report); set it down on its spot to finish the step. The controls-check box and the pallet-build cases: dropped or thrown, they go back to the start too, and the step waits.
+- No one-handed side grabs: a case lifts with two hands (palms on the sides) or one hand under it. Pinching does not lift boxes.
+- The wrist card sits on the back of the wrist (4.5 cm up, like a watch) on tracked hands, and higher on controllers; the floating buttons above it moved up to clear it.
+
+## Floating glass, solid things (Andrew, 2026-12-02)
+- The lesson board and the wrist card are floating dark glass now (see-through, white text, a yellow title, pill buttons), not a white card with a black top: easier to read from a distance.
+- The wrist menu closes by itself when you look away from it and lower that hand.
+- Solid things: your drawn hand stops at the surface of solid things (a printer, a bench, a box) instead of going through, while your real fingertip still touches what it reaches. Walking your body into a rack, a bench or a wall in room-scale holds you at its edge (your body is taken as about 20 cm behind your head, so leaning over a bench is fine). The board does not settle inside a rack or a wall. In the passthrough (Live) view none of this applies (you see the real room). The controllers are hidden when the real hands show.
+- The HATS logo sits further into the lower right corner (page and headset).
+
+## Arranging the AR practice station in the headset (Andrew, 2026-12-02)
+- On "Your virtual station" (and any time after, from Trainer tools > Arrange the practice station), pinch or grab anything on the station with one hand and drag it; let go and it rests on what is under it, and the stands, box shelf and conveyor are built again around the new spots.
+- "Save this layout for everyone (trainer PIN)" is always on that screen; in the headset it asks for the PIN on the keypad. The saved layout is the shared station layout (also in layout.html, Station tab, where More > Copy gives it as text).
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

@@ -81,7 +81,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 #hud{left:6px;top:52px;bottom:auto;width:calc(100vw - 12px);max-height:44vh;padding:8px 10px}#hText{font-size:15px}#hTitle{font-size:16px}#toast{top:auto;bottom:150px}
 #fk{right:auto;left:10px;grid-template-columns:repeat(2,70px)}}
 /* HATS (Andrew, 2026-12-02): the floating logo, the intro, and see-through menus */
-#hatsLogo{position:fixed;right:12px;bottom:10px;height:72px;z-index:7;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));opacity:.95}
+#hatsLogo{position:fixed;right:5px;bottom:3px;height:72px;z-index:7;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));opacity:.95}
 #intro{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;transition:opacity 1.4s;padding:20px;text-align:center}
 #intro.out{opacity:0;pointer-events:none}
 #intro .lg{width:min(200px,40vw);opacity:0;animation:lgIn 1.4s .4s forwards}
@@ -466,11 +466,11 @@ function mirrorDev() {
 }
 /* tools in your hand: the scanner gun, or the handheld (which is a device) */
 const TOOL = {};
-{ const gun = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, -.04, gun); box(.04, .1, .05, M(0x333333), 0, -.1, .02, gun); box(.046, .03, .02, M(0xc00000), 0, .01, -.125, gun); const trg = new THREE.Group(); trg.position.set(0, -.035, -.01); box(.014, .045, .018, M(0x1a1a1a), 0, -.045, 0, trg); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
+{ const gun = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, -.04, gun); box(.04, .1, .05, M(0x333333), 0, -.1, .02, gun); TOOL.winMat = new THREE.MeshBasicMaterial({ color: 0x5a0000 }); box(.046, .03, .02, TOOL.winMat, 0, .01, -.125, gun); const trg = new THREE.Group(); trg.position.set(0, -.035, -.01); box(.014, .045, .018, M(0x1a1a1a), 0, -.045, 0, trg); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
 function gunProp(x, y, z, id, name, parent = scene) {
   const g = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, 0, g); box(.04, .1, .05, M(0x333333), 0, -.1, .05, g); box(.046, .03, .02, M(0xc00000), 0, .01, -.085, g);
   box(.22, .24, .3, HIDDEN, 0, -.13, 0, g);   /* the scanner is small: a bigger, invisible area to point at */
-  g.position.set(x, y, z); parent.add(g); reg(g, id, name); movable(g); return g;
+  g.position.set(x, y, z); parent.add(g); reg(g, id, name); g.userData.gunProp = true; movable(g); return g;
 }
 const laserLine = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: .85, depthWrite: false }));   /* a thin 3D beam */
 laserLine.geometry.setFromPoints = function (pts) { const [a, b] = pts; laserLine.position.copy(a); laserLine.lookAt(b); laserLine.scale.set(1, 1, Math.max(1e-3, a.distanceTo(b))); return this; };
@@ -486,16 +486,16 @@ function scannerPull(src) {
   const aim = h && h.point ? h.point : null; if (aim) laser(tool, aim); else { const p = tool.localToWorld(new THREE.Vector3(0, .01, -2)); laser(tool, p); }
   beep(420, .02, 'sine', .025); buzz(.15, 15);
 }
-function updateTrigger() { if (TOOL.trig) TOOL.trig.rotation.x = now() < (TOOL.trigT || 0) ? -.45 : 0; }
-function laser(from, to) { const a = from.getWorldPosition(new THREE.Vector3()); laserLine.geometry.setFromPoints([a, to.clone()]); laserLine.visible = true; laserFlash = performance.now() + 160; }
+function updateTrigger() { const on = now() < (TOOL.trigT || 0); if (TOOL.trig) TOOL.trig.rotation.x = on ? -.45 : 0; if (TOOL.winMat) TOOL.winMat.color.set(on ? 0xff3030 : 0x5a0000); }
+function laser(from, to) { const a = from.getWorldPosition(new THREE.Vector3()); laserLine.geometry.setFromPoints([a, to.clone()]); laserLine.visible = true; laserFlash = performance.now() + 350; laserDot.position.copy(to); laserDot.lookAt(camera.getWorldPosition(new THREE.Vector3())); laserDot.visible = true; }
 let laserFlash = 0;
-const laserDot = new THREE.Mesh(new THREE.SphereGeometry(.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2020, depthTest: false })); laserDot.renderOrder = 11; laserDot.visible = false; scene.add(laserDot);
+const laserDot = new THREE.Mesh(new THREE.PlaneGeometry(.018, .018), new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false, transparent: true, opacity: .95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); laserDot.renderOrder = 11;   /* the little square of red light where the beam lands */ laserDot.visible = false; scene.add(laserDot);
 /* the only laser in the app: a scanner in your hand shows a red aiming beam and dot, from the scanner to what it is pointed at */
 function aimLaser(aim) {
-  if (!S.tool || !aim) { if (performance.now() > laserFlash) laserLine.visible = false; laserDot.visible = false; return; }
+  if (!S.tool || !aim) { if (performance.now() > laserFlash) laserLine.visible = laserDot.visible = false; return; }
   const tool = S.tool === 'mc' ? DEV.mc.group : TOOL.gun, a = tool.localToWorld(S.tool === 'mc' ? new THREE.Vector3(0, .01, 0) : new THREE.Vector3(0, .01, -.13));
   const b = aim.h && !aim.h.panel ? aim.h.point.clone() : aim.o.clone().addScaledVector(aim.d, 6);
-  laserLine.geometry.setFromPoints([a, b]); laserLine.visible = true; laserDot.visible = !!(aim.h && !aim.h.panel); laserDot.position.copy(b);
+  laserLine.geometry.setFromPoints([a, b]); laserLine.visible = true; const fl = performance.now() < laserFlash; laserDot.visible = !!(aim.h && !aim.h.panel); if (laserDot.visible) { laserDot.position.copy(b); laserDot.lookAt(camera.getWorldPosition(new THREE.Vector3())); laserDot.scale.setScalar(fl ? 1.6 : 1); }
 }
 
 /* ============================================================
@@ -960,15 +960,14 @@ function drawPanel() {
   if (P.glass) return drawGlass();
   panelCT.redraw((g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#000'; g.fillRect(0, 0, w, 96);
-    const pr = progress(); g.fillStyle = pr ? '#5a5a5a' : '#FDDB33'; g.fillRect(0, 96, w, 10); if (pr) { g.fillStyle = '#FDDB33'; g.fillRect(0, 96, w * pr, 10); }
+    g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 34); g.fillStyle = 'rgba(8,16,28,.74)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke();   /* floating glass (Andrew: easier to read from a distance than white with a black top) */
+    const pr = progress(); g.fillStyle = pr ? 'rgba(255,255,255,.18)' : 'rgba(253,219,51,.6)'; g.fillRect(30, 98, w - 60, 7); if (pr) { g.fillStyle = '#FDDB33'; g.fillRect(30, 98, (w - 60) * pr, 7); }
     panelRects = [];
     const inMod = S.phase === 'run' || S.phase === 'hunt';
     g.fillStyle = '#FDDB33'; g.font = 'bold 50px Calibri, Arial'; g.fillText(P.title.slice(0, inMod ? 27 : 36), 24, 66);
-    if (inMod) { const arm = now() < leaveArm; g.fillStyle = arm ? '#C00000' : hoverBtn === -2 ? '#FDDB33' : '#333'; g.fillRect(w - 190, 16, 170, 64); g.strokeStyle = '#FDDB33'; g.lineWidth = 3; g.strokeRect(w - 190, 16, 170, 64); g.fillStyle = arm ? '#fff' : hoverBtn === -2 ? '#000' : '#FDDB33'; g.font = 'bold 32px Calibri, Arial'; g.textAlign = 'center'; g.fillText(arm ? 'LEAVE?' : 'MENU', w - 105, 60); g.textAlign = 'left'; panelRects.push({ x: w - 190, y: 16, w: 170, h: 64, i: -2 }); }
+    if (inMod) { const arm = now() < leaveArm; g.beginPath(); g.roundRect(w - 190, 18, 170, 62, 31); g.fillStyle = arm ? '#C00000' : hoverBtn === -2 ? '#FDDB33' : 'rgba(0,0,0,.35)'; g.fill(); g.strokeStyle = '#FDDB33'; g.lineWidth = 3; g.stroke(); g.fillStyle = arm ? '#fff' : hoverBtn === -2 ? '#000' : '#FDDB33'; g.font = 'bold 32px Calibri, Arial'; g.textAlign = 'center'; g.fillText(arm ? 'LEAVE?' : 'MENU', w - 105, 60); g.textAlign = 'left'; panelRects.push({ x: w - 190, y: 16, w: 170, h: 64, i: -2 }); }
     /* The board is 0.3 m wide at arm's reach (0.55 m), so the text is big: 48 px (about 1.4 cm) and it only shrinks when a step has a lot to say. */
-    let y = 154; g.fillStyle = '#595959'; g.font = '34px Calibri, Arial'; if (P.sub) { g.fillText(P.sub.slice(0, 56), 24, y); y += 50; }
+    let y = 154; g.fillStyle = '#b9c7d3'; g.font = '34px Calibri, Arial'; if (P.sub) { g.fillText(P.sub.slice(0, 56), 24, y); y += 50; }
     const n = P.btns.length, cols = n > 3 ? 2 : 1, bw = cols === 2 ? (w - 72) / 2 : w - 48, bh = 92, rows = Math.ceil(n / cols), btnTop = h - 70 - rows * (bh + 12);
     const rfH = P.rf ? 36 + P.rf.length * 40 : 0;
     let fs = 48, wfs = 40, lines = [], wl = [];
@@ -977,23 +976,23 @@ function drawPanel() {
       g.font = wfs + 'px Calibri, Arial'; wl = P.why ? wrapText(g, 'WHY: ' + P.why, w - 72) : [];
       if (y + lines.length * fs * 1.17 + rfH + (wl.length ? 34 + wl.length * wfs * 1.15 : 0) <= btnTop - 8) break;
     }
-    g.fillStyle = '#111'; g.font = fs + 'px Calibri, Arial';
+    g.fillStyle = '#fff'; g.font = fs + 'px Calibri, Arial';
     for (const l of lines) { g.fillText(l, 24, y); y += fs * 1.17; }
-    if (P.rf) { const hh = 20 + P.rf.length * 40; g.fillStyle = '#10233a'; g.fillRect(24, y, w - 48, hh); g.fillStyle = '#9fe39f'; g.font = '34px Consolas, monospace'; P.rf.forEach((l, i) => g.fillText(l, 40, y + 44 + i * 40)); y += hh + 16; }
-    if (wl.length) { const lh = wfs * 1.15; g.font = wfs + 'px Calibri, Arial'; g.fillStyle = '#FEF6CC'; g.fillRect(24, y, w - 48, 18 + wl.length * lh); g.fillStyle = '#FDDB33'; g.fillRect(24, y, 8, 18 + wl.length * lh); g.fillStyle = '#333'; wl.forEach((l, i) => g.fillText(l, 44, y + wfs + 4 + i * lh)); y += 34 + wl.length * lh; }
+    if (P.rf) { const hh = 20 + P.rf.length * 40; g.fillStyle = 'rgba(0,20,40,.85)'; g.beginPath(); g.roundRect(24, y, w - 48, hh, 14); g.fill(); g.fillStyle = '#9fe39f'; g.font = '34px Consolas, monospace'; P.rf.forEach((l, i) => g.fillText(l, 40, y + 44 + i * 40)); y += hh + 16; }
+    if (wl.length) { const lh = wfs * 1.15; g.font = wfs + 'px Calibri, Arial'; g.fillStyle = 'rgba(253,219,51,.14)'; g.fillRect(24, y, w - 48, 18 + wl.length * lh); g.fillStyle = '#FDDB33'; g.fillRect(24, y, 8, 18 + wl.length * lh); g.fillStyle = '#fde9a0'; wl.forEach((l, i) => g.fillText(l, 44, y + wfs + 4 + i * lh)); y += 34 + wl.length * lh; }
     /* buttons, 2 columns, bottom up */
     const by = Math.max(y + 6, btnTop);
     g.font = 'bold 38px Calibri, Arial';
     P.btns.forEach((b, i) => {
       const cx = 24 + (i % cols) * (bw + 24), cy = by + Math.floor(i / cols) * (bh + 12);
-      g.fillStyle = i === hoverBtn ? '#ffe96b' : b.hot ? '#FDDB33' : '#fff'; g.fillRect(cx, cy, bw, bh); g.strokeStyle = '#000'; g.lineWidth = i === hoverBtn ? 8 : 4; g.strokeRect(cx, cy, bw, bh);
-      const io = b.icon ? 64 : 0; if (b.icon) drawIcon(g, b.icon, cx + 12, cy + 20, 52);
-      g.fillStyle = '#000'; const bl = wrapText(g, b.label, bw - 30 - io).slice(0, 2);
-      bl.forEach((l, k) => g.fillText(l, cx + 16 + io, cy + (bl.length === 1 ? 59 : 40 + k * 38)));
+      const lit = i === hoverBtn || b.hot; g.beginPath(); g.roundRect(cx, cy, bw, bh, bh / 2); g.fillStyle = i === hoverBtn ? '#ffe96b' : b.hot ? '#FDDB33' : 'rgba(255,255,255,.08)'; g.fill(); g.strokeStyle = lit ? '#FDDB33' : 'rgba(255,255,255,.85)'; g.lineWidth = i === hoverBtn ? 7 : 4; g.stroke();
+      const io = b.icon ? 74 : 0; if (b.icon) drawIcon(g, b.icon, cx + 26, cy + 20, 52, lit ? '#000' : '#fff');
+      g.fillStyle = lit ? '#000' : '#fff'; const bl = wrapText(g, b.label, bw - 30 - io).slice(0, 2);
+      bl.forEach((l, k) => g.fillText(l, cx + 30 + io, cy + (bl.length === 1 ? 59 : 40 + k * 38)));
       panelRects.push({ x: cx, y: cy, w: bw, h: bh, i });
     });
-    if (toastMsg) { g.fillStyle = toastMsg.kind === 'bad' ? '#C00000' : toastMsg.kind === 'good' ? '#2E7D32' : '#000'; g.fillRect(0, h - 68, w, 68); g.fillStyle = '#fff'; g.font = 'bold 34px Calibri, Arial'; g.fillText(toastMsg.text.slice(0, 56), 20, h - 22); }
-    else if (P.foot) { g.fillStyle = '#595959'; g.font = '30px Calibri, Arial'; g.fillText(P.foot.slice(0, 66), 24, h - 22); }
+    if (toastMsg) { g.fillStyle = toastMsg.kind === 'bad' ? '#C00000' : toastMsg.kind === 'good' ? '#2E7D32' : 'rgba(0,0,0,.8)'; g.beginPath(); g.roundRect(14, h - 74, w - 28, 62, 30); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px Calibri, Arial'; g.fillText(toastMsg.text.slice(0, 56), 20, h - 22); }
+    else if (P.foot) { g.fillStyle = '#9fb0bf'; g.font = '30px Calibri, Arial'; g.fillText(P.foot.slice(0, 66), 24, h - 22); }
   });
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -1102,7 +1101,7 @@ function showStep() {
   if (st.type === 'artable' && AR.on && !AR.corner) btns = [{ icon: 'box', label: 'Use the table I am looking at', hot: true, fn: arUseTable }];
   if (st.type === 'artable' && AR.corner) btns = [{ icon: 'again', label: 'Start over', fn: () => { AR.corner = null; AR.cornerMark.visible = false; showStep(); } }];
   if (st.archeck) { btns.push({ icon: 'again', label: 'Find the table again', fn: () => { S.i = S.mod.steps.findIndex(x => x.type === 'artable'); enterStep(); } });
-    if (TRAINER.pin) btns.push({ icon: 'ok', label: 'Trainer: save this layout for everyone', fn: saveStation }); }
+    btns.push({ icon: 'ok', label: 'Save this layout for everyone (trainer PIN)', fn: saveStation }); }
   if (m && m.id === 'calib' && S.i <= 1 && !btns.length) btns = [{ icon: 'vr', label: 'AR at my real station (Quest)', fn: () => arStart('arpack') }];   /* AR is one tap from the first screen */
   else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
@@ -1523,8 +1522,10 @@ function onRelease(it, vel) {
   const t = now(); if (PHYS.flagged[key] && t - PHYS.flagged[key] < 3) return;
   PHYS.lastRel = { sp: +sp.toFixed(2), gap: +gap.toFixed(2) };
   if (sp > 1.6) { PHYS.flagged[key] = t; mistake(`You threw the ${it.o.userData.name}. Set cases down; thrown cases break product inside.`); }
-  else if (gap > .2) { PHYS.flagged[key] = t; mistake(`You dropped the ${it.o.userData.name} from ${Math.round(gap * 39.37)} in. Lower it all the way, then let go.`); }
+  else if (gap > .15) { PHYS.flagged[key] = t; mistake(`You dropped the ${it.o.userData.name} from ${Math.round(gap * 39.37)} in. Lower it all the way, then let go.`); }
+  if (sp > 1.6 || gap > .15) { PHYS.dropT = now() + 1.1; setTimeout(() => { if (PHYS.items.includes(it) && !it.held) { physPutBack(it); toast('Start over: lift it and set it down gently.', 'info', 2.6); } }, 800); }   /* Andrew: a drop does not count; start over */
 }
+function physPutBack(it) { const { p, q } = it.start, c = p.clone().add(v3(0, it.h / 2, 0).applyQuaternion(q)); it.body.setTranslation({ x: c.x, y: c.y, z: c.z }, true); it.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); syncItem(it); }
 /* ---------- headset: grab with your hands ---------- */
 const handMat = e => new THREE.Matrix4().compose(e.at.clone(), e.q ? e.q.clone() : new THREE.Quaternion(), v3(1, 1, 1));
 const boxMat = it => { const { p, q } = bodyPose(it); return new THREE.Matrix4().compose(p, q, v3(1, 1, 1)); };
@@ -1588,8 +1589,9 @@ function handVel(G) {   /* average hand velocity over the last 0.15 s; .peak = t
 /* work out who holds a case after a grip or a release, and re-anchor it so it does not jump */
 function physRegrip(it, relVel) {
   const hs = [0, 1].filter(i => PHYS.hands[i].it === it);
-  const heavy = it.o.userData.lb > HEAVY_LB;
-  if (!hs.length || (heavy && hs.length < 2)) {
+  const heavy = it.o.userData.lb > HEAVY_LB, under = i => { const P = palmOf(i); return P && !P.ctl && P.n.y > .5 && P.c.y < bodyPose(it).p.y; }, oneOK = hs.length === 1 && !heavy && under(hs[0]);
+  if (!hs.length || (hs.length < 2 && !oneOK)) {
+    if (hs.length === 1 && !heavy && !it.hint1) { it.hint1 = 1; toast('Two hands: palms on the sides, or one hand under it.', 'info', 2.6); }
     if (it.held) { it.held = null; setKinematic(it, false); const v = relVel || Object.assign(v3(), { peak: 0 }); it.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true); liftCheck(it, 'set'); onRelease(it, v); }
     if (heavy && hs.length === 1 && !it.hint) { it.hint = 1; toast(`${it.o.userData.lb} lb: grip it with both hands to lift (the team lift).`, 'info', 2.6); }
     return;
@@ -1660,7 +1662,7 @@ function updatePhys(dt) {
     e.visible = !!(it.held || (PHYS.pc && PHYS.pc.it === it) || PHYS.near.includes(it) || it.bad);
     e.material.color.set(it.bad ? 0xff3030 : it.held || (PHYS.pc && PHYS.pc.it === it) ? 0x38d430 : 0xfddb33);
   }
-  if (st.auto && !anyHeld()) { const r = placeResult(st, true); PHYS.settleT = r.ok && r.settled ? PHYS.settleT + dt : 0; if (PHYS.settleT > .3) { good(); next(); } }
+  if (st.auto && !anyHeld() && !(PHYS.dropT && now() < PHYS.dropT)) { const r = placeResult(st, true); PHYS.settleT = r.ok && r.settled ? PHYS.settleT + dt : 0; if (PHYS.settleT > .3) { good(); next(); } }
 }
 const anyHeld = () => !!PHYS.pc || PHYS.items.some(it => it.held);
 function placeLayout(st, lay) {   /* put cases straight into a layout (pallet frame: x, height above the deck, z, turn) */
@@ -1770,7 +1772,7 @@ MODS.pit = {
 /* ---------- device steps ---------- */
 const rf = (dev, title, text, scr, o = {}) => ({ type: 'rf', dev, title, text, scr, ...o });
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const getGun = (id, name) => act('Take the scanner', `Take the ${name}.`, id, 'Every scan goes straight to the screen you are working on.', { grab: true, onHit() { OBJ[id].visible = false; equip('gun'); } });
+const getGun = (id, name) => act('Take the scanner', `Take the ${name}.`, id, 'Every scan goes straight to the screen you are working on.', { grab: true, onHit() { OBJ[id].visible = false; TOOL.from = id; equip('gun'); } });
 const T415 = { head: 'SAP EWM RF', lines: ['Transaction'], fields: [{ label: 'Tran', via: 'type', expect: '415', err: 'Picking is transaction 415.' }] };
 
 /* ---------- 2. Pick: Pallet Land with the THOR ---------- */
@@ -2302,9 +2304,9 @@ function updateAR() {
 }
 /* checking the layout: pinch a mark (real station) or grab a virtual item (staged) and move it; it settles where you let go */
 function arCheckGrab() {
-  const st = cur(), G = AR.grab; if (!st || !st.archeck || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
+  const st = cur(), G = AR.grab; if (!st || !(st.archeck || AR.arranging) || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
   HANDS.forEach((H, i) => {
-    const e = H.live ? H.info : null, str = e && !e.gun ? Math.max(e.pinch || 0, e.squeeze || 0, e.fist ? 1 : 0) : 0;
+    const e = H.live ? H.info : null, str = e ? Math.max(e.pinch || 0, e.squeeze || 0, e.fist ? 1 : 0) : 0;
     if (str > .65 && !AR.grab && e) {
       if (!AR.staged) { let best = null; for (const k in AR.marks) { const m = AR.marks[k]; if (!m.visible) continue; const d = m.position.distanceTo(e.at); if (d < .1 && (!best || d < best.d)) best = { d, k }; }
         if (best) { AR.grab = { i, k: best.k, off: AR.marks[best.k].position.clone().sub(e.at) }; buzz(.4, 30); } }
@@ -2315,7 +2317,9 @@ function arCheckGrab() {
       if (AR.grab.k) { const p = e.at.clone().add(AR.grab.off); AR.spots[AR.grab.k] = AR.on ? rig.worldToLocal(p) : p; }
     } });
 }
-function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.o) settle(G.o); }
+function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.o) { settle(G.o); setTimeout(arRebuildStands, 300); } }
+/* after you move things: the stands, the box shelf and the conveyor are built again around where things are now */
+function arRebuildStands() { if (!AR.frame || !AR.staged) return; const v = stationFromAR(); if (v) arExtras(AR.frame, { items: { ...STATION().items, ...v.items } }); }
 const ARKEEP = () => new Set([rig, panel, AR.g, RING.g, reticle, laserLine, laserDot, halo, halo2, beam, arrow, ...chevs]);
 function arEnforce() {   /* in AR nothing of the virtual building shows, even if a step turns it back on; the staged version keeps its kit */
   if (!AR.on) return; const keep = AR.keepSet || (AR.keepSet = ARKEEP());
@@ -2452,7 +2456,7 @@ function arHideWorld(hide) {
     AR.hidden.forEach(c => c.visible = true); AR.hidden = []; AR.keepSet = null; scene.background = AR.bg || new THREE.Color(0xd9dee2); renderer.setClearColor(0x000000, 1);
     AR.ghost.userData.placed = false; AR.ghostGrab = null; if (QR.on) qrStop();
     if (AR.saved && AR.saved.kit) { for (const [o, par, pos, q] of AR.saved.kit) { par.add(o); o.position.copy(pos); o.quaternion.copy(q); } AR.saved.kit = null; } AR.kit = null; AR.staged = false;
-    if (AR.extras) { AR.g.remove(AR.extras); AR.extras = null; } AR.frame = null; AR.surfaces = []; AR.corner = null; AR.cornerMark.visible = false; AR.grab = null;
+    if (AR.extras) { AR.g.remove(AR.extras); AR.extras = null; } AR.frame = null; AR.surfaces = []; AR.corner = null; AR.cornerMark.visible = false; AR.grab = null; AR.arranging = false;
     if (AR.busy) setBusy(true);
   }
 }
@@ -2645,7 +2649,18 @@ function equip(kind) { unequip(); S.tool = kind; if (kind === 'gun') TOOL.gun.vi
 function unequip() { S.tool = null; TOOL.gun.visible = false; if (TOOL.gun.parent) TOOL.gun.parent.remove(TOOL.gun); }
 function attachTool() {
   const o = S.tool === 'mc' ? DEV.mc.group : S.tool === 'gun' ? TOOL.gun : null; if (!o) return;
-  const xr = renderer.xr.isPresenting, h = xr ? rightCtrl() : camera;
+  const xr = renderer.xr.isPresenting;
+  if (xr && S.tool === 'gun') {   /* Andrew: it sat beside the hand, turned sideways. Now the handle is in your palm and the barrel points where your hand points */
+    const i = toolHandIdx(), e = HANDS[i] && HANDS[i].live ? HANDS[i].info : null;
+    if (e && e.kind === 'hand' && e.wrist && e.q) {
+      if (o.parent !== scene) scene.add(o); const X = v3(1, 0, 0).applyQuaternion(e.q), Y = v3(0, 1, 0).applyQuaternion(e.q), Z = v3(0, 0, 1).applyQuaternion(e.q);
+      const gz = Z.clone(), gx = (ctrls[i].userData.hand === 'left' ? X.clone() : X.clone().negate()).cross(gz).normalize(), gy = gz.clone().cross(gx);
+      o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gx, gy, gz)); o.scale.setScalar(1);
+      const palm = e.wrist.clone().addScaledVector(Z, -.075).addScaledVector(Y, -.035); o.position.copy(palm).sub(v3(0, -.05, .02).applyQuaternion(o.quaternion)); return;
+    }
+    const grip = renderer.xr.getControllerGrip(i); if (o.parent !== grip) grip.add(o); o.position.set(0, .05, -.02); o.rotation.set(0, 0, 0); o.scale.setScalar(1); return;
+  }
+  const h = xr ? rightCtrl() : camera;
   if (o.parent !== h) h.add(o);
   if (S.tool === 'mc') { if (xr) { o.position.set(0, .06, .09); o.rotation.set(-.9, 0, 0); o.scale.setScalar(1.5); } else { o.position.set(.19, -.15, -.34); o.rotation.set(-.1, -.3, 0); o.scale.setScalar(1); } }   /* 1.5x in VR so the keys are pokeable */
   else { if (xr) { o.position.set(0, -.02, -.03); o.rotation.set(0, 0, 0); o.scale.setScalar(1); } else { o.position.set(.24, -.22, -.5); o.rotation.set(.1, .35, 0); o.scale.setScalar(.6); } }
@@ -2706,6 +2721,53 @@ function readXR() {
 const dz = v => Math.abs(v) < .15 ? 0 : v;
 const stick = (gp) => gp ? [dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)] : [0, 0];
 let snapReady = true, xBtnPrev = false, aBtnPrev = false;
+/* ============================================================
+   SOLID THINGS (Andrew, 2026-12-02): your hands stop at the surface of solid things (a printer, a bench) instead of going
+   through (your real fingertip still touches what it reaches); you cannot walk your head into a rack, a bench or a wall (the
+   world holds you at the edge); the board finds a clear spot instead of sitting inside a rack.
+   ============================================================ */
+const SOLID3 = { list: null, at: 0 };
+function solidBoxes() {   /* static boxes near the training stations, measured once; moving things are measured live */
+  if (SOLID3.list && now() - SOLID3.at < 20) return SOLID3.list;
+  const movers = new Set(MOV.map(m => m.o)), out = [], b = new THREE.Box3();
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => { if (!o.isMesh || o.geometry !== GEO || o.material === HIDDEN || (o.material && o.material.transparent)) return; for (let a = o; a; a = a.parent) if (movers.has(a) || a === rig || a.userData.gunProp) return;
+    if (!isVisible(o)) return; b.setFromObject(o); const sz = b.getSize(new THREE.Vector3()); if (Math.max(sz.x, sz.y, sz.z) > 3 || Math.min(sz.x, sz.y, sz.z) < .015) return; out.push(b.clone()); });
+  SOLID3.list = out; SOLID3.at = now(); return out;
+}
+function pushOut(p, boxes, pad = .006) {   /* the shortest way out of any box the point is in */
+  let best = null;
+  for (const b of boxes) { if (p.x < b.min.x - pad || p.x > b.max.x + pad || p.y < b.min.y - pad || p.y > b.max.y + pad || p.z < b.min.z - pad || p.z > b.max.z + pad) continue;
+    const c = [[b.min.x - pad - p.x, 'x'], [b.max.x + pad - p.x, 'x'], [b.min.y - pad - p.y, 'y'], [b.max.y + pad - p.y, 'y'], [b.min.z - pad - p.z, 'z'], [b.max.z + pad - p.z, 'z']].sort((u, v) => Math.abs(u[0]) - Math.abs(v[0]))[0];
+    const v = new THREE.Vector3(); v[c[1]] = c[0]; if (!best || v.length() > best.length()) best = v; }
+  return best;
+}
+function handStops() {
+  if (!renderer.xr.isPresenting || AR.on) return; const static_ = solidBoxes(), held = new Set([S.held, HEFT.hold && HEFT.hold.o, TOOL.gun].filter(Boolean));
+  HANDS.forEach((H, i) => {
+    const e = H.live ? H.info : null, side = ctrls[i].userData.hand, sk = xrhands.SKIN.L[side];
+    const grip = renderer.xr.getControllerGrip(i); if (grip.userData.model) grip.userData.model.visible = !(sk && sk.root.visible);   /* real hands, not controllers */
+    if (!e || !sk || !sk.root.visible) return;
+    const near = static_.filter(b => b.distanceToPoint(e.at) < .3);
+    for (const m of MOV) { const o = m.o; if (held.has(o) || !isVisible(o)) continue; const b = new THREE.Box3().setFromObject(o); if (b.distanceToPoint(e.at) < .3) near.push(b); }
+    if (!near.length) return;
+    const pts = [e.at, e.tip, e.wrist && e.kind === 'hand' ? e.wrist.clone().lerp(e.at, .5) : null].filter(Boolean); let push = null;
+    for (const p of pts) { const v = pushOut(p, near); if (v && (!push || v.length() > push.length())) push = v; }
+    if (push && push.length() < .25) sk.root.matrix.premultiply(new THREE.Matrix4().makeTranslation(push.x, push.y, push.z));
+  });
+}
+function headStop() {   /* walking into a rack, a bench or a wall in the room: the world holds you at its edge */
+  if (!renderer.xr.isPresenting || AR.on || F.onboard) return;
+  const fw = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), h = camera.getWorldPosition(new THREE.Vector3()).addScaledVector(fw, -.2), r = .12;   /* your body, about 20 cm behind your head: leaning over a bench is fine, stepping into it is not */
+  for (const s2 of SOLIDS) {
+    if (s2.off || (s2.who !== 'all' && s2.who !== 'walk') || (s2.when && !s2.when())) continue;
+    const cx = Math.max(s2.minX, Math.min(h.x, s2.maxX)), cz = Math.max(s2.minZ, Math.min(h.z, s2.maxZ)), dx = h.x - cx, dz = h.z - cz, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    if (d > 1e-4) { rig.position.x += dx / d * (r - d); rig.position.z += dz / d * (r - d); }
+    else { const o = [[h.x - s2.minX + r, -1, 'x'], [s2.maxX - h.x + r, 1, 'x'], [h.z - s2.minZ + r, -1, 'z'], [s2.maxZ - h.z + r, 1, 'z']].sort((a, b) => a[0] - b[0])[0]; rig.position[o[2]] += o[1] * o[0]; }
+    if (now() > (SOLID3.warnT || 0)) { SOLID3.warnT = now() + 4; buzz(.3, 40); }
+  }
+}
 function walk(dt) {
   if (uiBlocked() || AR.on) return;
   let fx = 0, fz = 0, sp = keyDown.ShiftLeft ? 4 : 2.2;
@@ -2850,7 +2912,7 @@ const ctrls = [0, 1].map(i => {
   c.addEventListener('squeeze', () => { if (!(HANDS[i] && HANDS[i].pulling)) selectFrom(i); });   /* the grip button grabs too */
   c.addEventListener('select', () => { sndStart(); const e = HANDS[i] && HANDS[i].info; if (e && (e.gun || e.fist)) return; selectFrom(i); });   /* a finger gun or a fist is not a pinch */
   c.addEventListener('connected', e => { c.userData.hand = e.data && e.data.handedness; });
-  const grip = renderer.xr.getControllerGrip(i); grip.add(new XRControllerModelFactory().createControllerModel(grip)); rig.add(grip);
+  const grip = renderer.xr.getControllerGrip(i); const cm = new XRControllerModelFactory().createControllerModel(grip); grip.add(cm); grip.userData.model = cm; rig.add(grip);
   return c;
 });
 /* Hands: the shared headset hand design (same as Brenai): a smooth see-through hand with a glowing edge, no bones or joint dots.
@@ -2961,7 +3023,7 @@ function xrHands(THREE, scene) {
         let skinned = false;
         if (opt.skin) { const poses = {}; for (const n of JOINTS) { const j = src.hand.get(n), jp = j && xf.getJointPose(j, ref); if (jp) { const t = jp.transform; poses[n] = [V().set(t.position.x, t.position.y, t.position.z), new THREE.Quaternion(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)]; } } skinned = skinPose(side, rigM, poses); if (skinned) used.add(side); }
         if (skinned) g.visible = false; else lay(g, chains, 0.0055, pinch > 0.5, 2);
-        out.push({ src, side, kind: 'hand', at, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point, two, point2 });
+        out.push({ src, side, kind: 'hand', at, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point, two, point2, open: cI === 0 && cM === 0 && cR === 0 && cP === 0 });
       } else if (src.gripSpace) {   /* a controller: the hand drawn on it */
         const pose = xf.getPose(src.gripSpace, ref); if (!pose) { g.visible = false; continue; } M.fromArray(pose.transform.matrix).premultiply(rigM);
         const trig = buttons[0] || 0, grip = buttons[1] || 0, chains = controllerHand(side, trig, grip).map(pts => pts.map(p => p.applyMatrix4(M)));
@@ -3054,7 +3116,7 @@ function updateHover() {
   for (const s of srcs) {
     const h = castFrom(s); HITS[s] = h;
     if (xr && !TOOL_HAND(s)) continue;   /* bare hands do not point: no ring, no hover */
-    if (S.tool && (s === 'desk' || ctrls[s] === rightCtrl())) aim = { h, o: ray.ray.origin.clone(), d: ray.ray.direction.clone() };
+    if (S.tool && (s === 'desk' || TOOL_HAND(s))) aim = { h, o: ray.ray.origin.clone(), d: ray.ray.direction.clone() };
     if (s !== 'desk') ctrls[s].userData.line.scale.z = h ? h.dist : 3;
     if (h && !shown) {
       shown = true; reticle.visible = true; reticle.position.copy(h.point); reticle.lookAt(camera.getWorldPosition(_w));
@@ -3161,6 +3223,7 @@ function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = k
   const off = !reaching && (d > BOARD.dist + .9 || to.dot(dir) < -.1);   /* walked away, or it is behind you. Being close never moves it */
   if (reaching) BOARD.goal = null;
   if (mode === true || off) { if (!P.glass) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side); BOARD.goal = head.clone().add(dir.multiplyScalar(P.glass ? BOARD.dist + .1 : BOARD.dist)); BOARD.goal.y = head.y - (P.glass ? .06 : BOARD.drop); }   /* HATS menus: centred on your line of sight */
+  if (BOARD.goal && BOARD.goal.y < 3) { for (let k = 0; k < 8 && hitsSolid(BOARD.goal.x, BOARD.goal.z, .12, 'walk'); k++) BOARD.goal.lerp(head.clone().setY(BOARD.goal.y), .18); }   /* the board does not sit inside a rack or a wall */
   if (BOARD.goal) {
     const k = mode === true || cur.distanceTo(BOARD.goal) > 4 ? 1 : .12;   /* glide, or jump when asked for or far away */
     cur.lerp(BOARD.goal, k); panel.position.copy(par.worldToLocal(cur.clone())); panel.lookAt(head);
@@ -3169,17 +3232,17 @@ function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = k
 }
 /* wrist dock on the left controller: shows when you look at it */
 const wristCT = canvasTex(512, 320);
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(.176, .11), new THREE.MeshBasicMaterial({ map: wristCT.tex }));
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(.176, .11), new THREE.MeshBasicMaterial({ map: wristCT.tex, transparent: true }));
 wrist.position.set(0, .07, .06); wrist.rotation.x = -1.0; wrist.visible = false; reg(wrist, 'wrist', 'Wrist buttons');
 let wristRects = [];
 function drawWrist() {
   wristCT.redraw((g, w, h) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#FDDB33'; g.font = 'bold 30px Calibri, Arial';
+    g.clearRect(0, 0, w, h); g.beginPath(); g.roundRect(3, 3, w - 6, h - 6, 26); g.fillStyle = 'rgba(8,16,28,.72)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke(); g.fillStyle = '#FDDB33'; g.font = 'bold 30px Calibri, Arial';   /* floating glass, like the board */
     const st = cur(); g.fillText((S.phase === 'run' && st ? `${S.i + 1}/${S.mod.steps.length}  ${st.title}` : P.title).slice(0, 30), 14, 40);
-    g.fillStyle = '#5a5a5a'; g.fillRect(0, 56, w, 8); g.fillStyle = '#FDDB33'; g.fillRect(0, 56, w * progress(), 8);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(14, 56, w - 28, 6); g.fillStyle = '#FDDB33'; g.fillRect(14, 56, (w - 28) * progress(), 6);
     g.fillStyle = '#cfcfcf'; g.font = '26px Calibri, Arial'; const why = S.phase === 'run' && st ? wrapText(g, stxt(st).split('\n')[0], w - 28).slice(0, 2) : []; why.forEach((l, i) => g.fillText(l, 14, 100 + i * 30));
     const x = 12, y = 172, bw = w - 24, bh = 136;   /* one big button: 16 x 4.7 cm */
-    g.fillStyle = '#FDDB33'; g.fillRect(x, y, bw, bh); drawIcon(g, 'menu', x + 70, y + 30, 76); g.fillStyle = '#000'; g.font = 'bold 44px Calibri, Arial'; g.fillText(RING.open ? 'Close menu' : 'Menu', x + 180, y + 84);
+    g.beginPath(); g.roundRect(x, y, bw, bh, bh / 2); g.fillStyle = '#FDDB33'; g.fill(); drawIcon(g, 'menu', x + 70, y + 30, 76); g.fillStyle = '#000'; g.font = 'bold 44px Calibri, Arial'; g.fillText(RING.open ? 'Close menu' : 'Menu', x + 180, y + 84);
     wristRects = [{ x, y, w: bw, h: bh }];
   });
 }
@@ -3314,12 +3377,12 @@ function drawRing() {
 function ringOpen() {
   const c = ctrls.find(q => q.userData.hand === 'left') || ctrls[0], head = camera.getWorldPosition(new THREE.Vector3()), p = wrist.getWorldPosition(new THREE.Vector3());
   if (!c.visible || p.distanceTo(head) > 1.2) { const d = camera.getWorldDirection(new THREE.Vector3()); p.copy(head).addScaledVector(d, .45); p.y = head.y - .35; }   /* no left hand in view: open it in front of you */
-  RING.g.position.set(p.x, p.y + .2, p.z); RING.g.lookAt(head); RING.open = true; RING.g.visible = true; drawRing(); drawWrist();
+  RING.g.position.set(p.x, p.y + .24, p.z); RING.g.lookAt(head);   /* clear of the wrist card */ RING.open = true; RING.g.visible = true; drawRing(); drawWrist();
 }
 function ringFollow(c) {   /* the ring rides on the wristband: 20 cm above the left wrist, turned to face you */
   const L = HANDS[ctrls.indexOf(c)]; if (L && !L.live) return;   /* hand out of tracking: leave it where it was */
   const head = camera.getWorldPosition(new THREE.Vector3()), p = wrist.getWorldPosition(new THREE.Vector3());
-  RING.g.position.set(p.x, p.y + .2, p.z); RING.g.lookAt(head);
+  RING.g.position.set(p.x, p.y + .24, p.z); RING.g.lookAt(head);   /* clear of the wrist card */
 }
 function ringClose() { RING.open = false; RING.g.visible = false; drawWrist(); }
 function ringToggle() { RING.open ? ringClose() : ringOpen(); }
@@ -3337,13 +3400,17 @@ function palmState() {   /* the left hand's palm: which way it faces, open or cl
   return { n, ctl, up: ctl ? Math.abs(n.y) > .55 : n.y > .55, down: !ctl && n.y < -.55, open: !fist && (e.pinch || 0) < .5, fist, center, busy: !!(PHYS.hands[li] && PHYS.hands[li].it) || S.heldHand === li };
 }
 function updateWrist() {
-  const c = ctrls.find(q => q.userData.hand === 'left') || ctrls[0];
-  if (wrist.parent !== c) c.add(wrist);
+  const c = ctrls.find(q => q.userData.hand === 'left') || ctrls[0], Hl = HANDS[ctrls.indexOf(c)], e = Hl && Hl.live ? Hl.info : null;
+  if (e && e.kind === 'hand' && e.wrist && e.q) {   /* Andrew: it sat below the top of the wrist. On the back of the wrist, 4.5 cm up, read like a watch */
+    if (wrist.parent !== scene) scene.add(wrist); const X = v3(1, 0, 0).applyQuaternion(e.q), Y = v3(0, 1, 0).applyQuaternion(e.q), Z = v3(0, 0, 1).applyQuaternion(e.q);
+    wrist.position.copy(e.wrist).addScaledVector(Y, .045).addScaledVector(Z, .035); wrist.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(Z.clone().negate(), X.clone().negate(), Y));
+  } else { if (wrist.parent !== c) c.add(wrist); wrist.position.set(0, .095, .06); wrist.rotation.set(-1.0, 0, 0); }
   if (RING.open) ringFollow(c);
   const head = camera.getWorldPosition(new THREE.Vector3()), wp = wrist.getWorldPosition(new THREE.Vector3()), to = wp.clone().sub(head), d = to.length();
   const n = new THREE.Vector3(0, 0, 1).transformDirection(wrist.matrixWorld);
   const L = palmState();   /* the wristband shows when the back of your hand is up and you look at it */
   wrist.visible = renderer.xr.isPresenting && d < .75 && to.normalize().dot(camera.getWorldDirection(new THREE.Vector3())) > .5 && (L && !L.ctl ? L.down : n.dot(to) < -.15 && !(L && L.up));
+  if (RING.open) { const low = wp.y < head.y - .45; RING.awayT = !wrist.visible && low ? (RING.awayT || now()) : 0; if (RING.awayT && now() - RING.awayT > .6) { RING.awayT = 0; ringClose(); } }   /* Andrew: look away and drop your hand, and the menu closes */
 }
 
 /* ============================================================
@@ -3351,7 +3418,8 @@ function updateWrist() {
    hands). Only a hand holding a scanner or the handheld points, and its trigger scans. Carried things stay in your hand
    until you let go at the place they go.
    ============================================================ */
-const TOOL_HAND = i => !!S.tool && ctrls[i] === rightCtrl();
+const toolHandIdx = () => S.toolHand != null && ctrls[S.toolHand] ? S.toolHand : ctrls.indexOf(rightCtrl());
+const TOOL_HAND = i => !!S.tool && i === toolHandIdx();
 const HAND_SKIP = id => !id || id === 'wrist' || id.startsWith('ring:') || id.startsWith('bc:') || id === 'panel';
 const _bb = new THREE.Box3();
 function nearObj(p, r, only) {   /* the interactable within r metres of a point (the nearest; the step's own targets win ties) */
@@ -3411,7 +3479,30 @@ function handCarry() {
   else { const o = S.held; S.held = null; if (o.userData.s0) o.scale.copy(o.userData.s0); settle(o); toast('It goes on the ' + (OBJ[dests[0]] ? OBJ[dests[0]].userData.name.toLowerCase() : 'spot') + ' (yellow arrow). Pick it up again.', 'info', 2.4); showStep(); }
 }
 function putBack() { const o = S.held, f = o && o.userData.from; S.held = null; if (!f) return; f.parent.add(o); o.position.copy(f.p); o.quaternion.copy(f.q); if (o.userData.s0) o.scale.copy(o.userData.s0); }
-function updateHandsOn() { handTouch(); if (!HEFT.hold) handCarry(); updateHeft(); }
+function updateHandsOn() { handTouch(); if (!HEFT.hold) handCarry(); updateHeft(); updateToolGrip(); }
+/* the scanner (Andrew): close your hand around its handle to pick it up (a fist with tracked hands, the grip on controllers); open
+   your hand (or let go of the grip) to put it down; it rests on whatever is under it. Close your hand on it again any time. */
+function nearGun(p) { let best = null, bd = .1; for (const id in OBJ) { const o = OBJ[id]; if (!o.userData || !o.userData.gunProp || !isVisible(o)) continue; const d = new THREE.Box3().setFromObject(o).distanceToPoint(p); if (d < bd) { bd = d; best = id; } } return best; }
+function pickGun(id, i) {
+  S.toolHand = i; const st = cur();
+  if (st && S.phase === 'run' && wants(st, id)) return onInteract(id, ctrls[i], { point: OBJ[id].getWorldPosition(v3()), dist: 0 });
+  OBJ[id].visible = false; TOOL.from = id; equip('gun'); buzz(.4, 30); good('Scanner in hand. Open your hand to put it down.');
+}
+function dropGun(i) {
+  const id = TOOL.from, o = id && OBJ[id], g = TOOL.gun, w0 = g.getWorldPosition(v3()), q0 = g.getWorldQuaternion(new THREE.Quaternion());
+  unequip(); if (!o) return; scene.attach(o); o.position.copy(w0); o.quaternion.copy(q0); o.visible = true; settle(o); toast('Scanner put down. Close your hand on it to pick it up.', 'info', 2.4);
+}
+function updateToolGrip() {
+  if (S.phase !== 'run') return;
+  HANDS.forEach((H, i) => {
+    const e = H.live ? H.info : null; if (!e) return;
+    const closed = e.kind === 'hand' ? !!(e.fist || e.gun) : (e.squeeze || 0) > .6, was = !!H.toolClosed; H.toolClosed = closed;
+    if (closed && !was && !S.tool && !S.held && !HEFT.hold) { const p = e.kind === 'hand' && e.wrist ? e.wrist.clone().lerp(e.at, .5) : e.at; const id = nearGun(p); if (id) { pickGun(id, i); H.pickedNow = true; return; } }
+    if (S.tool !== 'gun' || toolHandIdx() !== i) { H.openT = 0; return; }
+    if (e.kind === 'hand') { if (e.open) { H.openT = H.openT || now(); if (now() - H.openT > .35) { H.openT = 0; dropGun(i); } } else H.openT = 0; }
+    else { if (closed && !was) H.dropArm = !H.pickedNow; if (!closed && was) { if (H.dropArm) dropGun(i); H.dropArm = false; H.pickedNow = false; } }   /* controllers: squeeze the grip again and let go to put it down */
+  });
+}
 /* ============================================================
    LIFTING BY HAND (Andrew, 2026-12-02): boxes and totes are lifted the real way, not pinched. Open hands, palms flat on two
    opposite sides (or one hand under it and the other on a side or the top); no button. On controllers, both grips with the
@@ -3477,8 +3568,13 @@ function updateHeft() {
   carryCheck({ o, id: o.userData.iid, body: null }, dt);
 }
 function heftRelease() {
-  const H = HEFT.hold; HEFT.hold = null; if (!H) return; const o = H.o, st = cur();
-  const dests = st && st.type === 'carry' ? [].concat(st.dest) : [], at = dests.length && nearObj(o.getWorldPosition(v3()), .3, dests);
+  const H = HEFT.hold; HEFT.hold = null; if (!H) return; const o = H.o, st = cur(), pos = o.getWorldPosition(v3());
+  const dests = st && st.type === 'carry' ? [].concat(st.dest) : [], fall = -restHeight(o, pos);
+  if (fall > .12) {   /* Andrew: dropping it does not count. It goes back where it was; start over */
+    mistake(`You dropped the ${o.userData.name.toLowerCase()} from ${Math.round(fall * 39.37)} in. Lower it all the way onto its spot, then let go.`);
+    const f = o.userData.from; S.held = null; if (f) { f.parent.add(o); o.position.copy(f.p); o.quaternion.copy(f.q); } toast('Start over: lift it and set it down gently.', 'info', 2.6); showStep(); return;
+  }
+  const c = new THREE.Box3().setFromObject(o).getCenter(v3()), at = dests.find(d => { const D = OBJ[d]; if (!D) return false; const b = new THREE.Box3().setFromObject(D).expandByScalar(.06); return c.x > b.min.x && c.x < b.max.x && c.z > b.min.z && c.z < b.max.z; });
   liftCheck({ o, id: o.userData.iid }, 'set', new THREE.Box3().setFromObject(o).min.y);
   if (at) { drop(st); good(); next(); }
   else { S.held = null; settle(o); if (dests.length) toast('It goes on the ' + (OBJ[dests[0]] ? OBJ[dests[0]].userData.name.toLowerCase() : 'spot') + ' (yellow outline). Lift it again.', 'info', 2.4); showStep(); }
@@ -3721,6 +3817,7 @@ function trainerMenu() {
     setPanel({ title: 'Trainer tools', sub: 'Shared with everyone on this site', text: `Training room layout: ${f(L)}.\nWarehouse map: ${f(W)}.\nStation layout: ${f(A)}.`, btns: [
       { icon: 'box', label: 'Lay out the training room', fn: roomEditStart },
       { icon: 'box', label: 'Warehouse map editor (opens a page)', fn: () => editor('') },
+      ...(AR.staged && AR.frame ? [{ icon: 'box', label: AR.arranging ? 'Done arranging the practice station' : 'Arrange the practice station (drag things)', fn: () => { AR.arranging = !AR.arranging; toast(AR.arranging ? 'Pinch or grab anything on the station and drag it. Save from Trainer tools when it looks right.' : 'Arranging off.', 'info', 3.5); trainerMenu(); } }] : []),
       { icon: 'vr', label: AR.frame ? 'Save this station layout for everyone' : 'Station layout editor (opens a page)', fn: () => AR.frame ? saveStation() : editor('#station') },
       { icon: 'person', label: 'Everyone\'s records', fn: allRecords },
       { icon: 'person', label: 'Reset a trainee\'s PIN', fn: () => { if (renderer.xr.isPresenting) return toast('Reset PINs on the page (outside the headset).', 'info', 3); modal('<h2>Reset a PIN</h2><p>Their full name. They set a new PIN at their next sign-in.</p><input id="rpn" placeholder="First and last name"><div id="rpe"></div><button id="rpo">Reset</button><button id="rpx">Cancel</button>'); $('#rpx').onclick = closeModal;
@@ -3814,11 +3911,11 @@ function tick(dt) {
   if (renderer.xr.isPresenting) { const x = !!(XRIN.left && XRIN.left.buttons[4] && XRIN.left.buttons[4].pressed); if (x && !xBtnPrev) placePanelVR(true); xBtnPrev = x; placePanelVR(false); }
   if (S.tool) attachTool();
   if (renderer.xr.isPresenting) {
-    updateHands(); updateWrist(); updatePoke(); if (!AR.on || AR.staged) updateHandsOn();
+    updateHands(); handStops(); updateWrist(); updatePoke(); if (!AR.on || AR.staged) updateHandsOn();
     const yb = !!((XRIN.left && XRIN.left.buttons[5] && XRIN.left.buttons[5].pressed) || (XRIN.right && XRIN.right.buttons[5] && XRIN.right.buttons[5].pressed)); if (yb && !ybPrev) ringToggle(); ybPrev = yb;
   }
   document.body.classList.toggle('driving', F.onboard);
-  if (F.onboard) { driveTruck(dt); seatRig(); } else walk(dt);
+  if (F.onboard) { driveTruck(dt); seatRig(); } else { walk(dt); headStop(); }
   updatePhys(dt);
   if (!renderer.xr.isPresenting && !F.onboard && !S.riding) camera.position.y += ((LIFT.crouch ? .95 : EYE) - camera.position.y) * Math.min(1, dt * 10);
   if (AMB.on) updateAmbience(dt);
@@ -4390,7 +4487,7 @@ function hatsToVirtual() {   /* the 3D room covers the passthrough (same session
   if (!AR.on) return; AR.on = false; arHideWorld(false); if (AR.saved) { rig.position.copy(AR.saved.p); rig.rotation.y = yaw = AR.saved.r; }
 }
 const HATS_FADE = (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.6, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); m.renderOrder = 1000; m.visible = false; camera.add(m); return m; })();
-const HATS_LOGO3D = (() => { const t = new THREE.TextureLoader().load('hats-logo.png'); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(.06, .083), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, opacity: .92 })); m.position.set(.27, -.22, -.5);   /* about 30 degrees right and 25 down: the lower right of your view */ m.renderOrder = 1001; m.visible = false; camera.add(m); return m; })();
+const HATS_LOGO3D = (() => { const t = new THREE.TextureLoader().load('hats-logo.png'); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(.06, .083), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, opacity: .92 })); m.position.set(.33, -.27, -.5);   /* about 33 degrees right and 28 down: further into the lower right corner (Andrew) */ m.renderOrder = 1001; m.visible = false; camera.add(m); return m; })();
 function hatsWelcome() {
   const intro = $('#intro'); if (intro) { intro.classList.add('out'); setTimeout(() => intro.remove(), 1600); }
   $('#hatsLogo').style.display = '';
@@ -4481,7 +4578,7 @@ else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on t
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>
