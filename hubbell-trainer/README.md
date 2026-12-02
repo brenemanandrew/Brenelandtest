@@ -479,6 +479,16 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - The HATS logo floats in the bottom right corner, on the page and in the headset. The menus are see-through with pill buttons.
 - On a Quest the old "first tap starts VR" shortcut no longer fires on the intro (it used to open a plain VR session before the passthrough one).
 
+## The scanner trigger (Andrew, 2026-12-02)
+- Every pull of the trigger fires the red beam and the trigger on the scanner moves. A barcode in the beam gets the scanner's good-read beep and a buzz, then the system answers (the field fills, or you are told it is the wrong code). Nothing in the beam: a quiet click, no read.
+- Controllers: the trigger. Tracked hands: hold the scanner with your index finger out, then curl it.
+- Fixed: on tracked hands the trigger could not be pulled at all (a hand around the scanner is a fist, and fists were ignored). The second tote at PK04 sat right behind the first, hiding its label; the lead now sets it on top of the first one (also in the AR practice station).
+
+## Real hands and better touch (Andrew, 2026-12-02)
+- Hands: the W3C Immersive Web generic hand model (`hands/left.glb`, `hands/right.glb`, from the open-source webxr-input-profiles project, MIT licence, hosted with the app) in a skin material. Tracked hands move its 25 bones straight from your joints; on controllers it follows the trigger and grip curls. Settings > Hands picks the skin tone (light, medium light, medium, tan, dark). In the passthrough (Live) view you see your own hands, so only the faint outline hands show there.
+- Touching the board: the button under your fingertip lights up (with a small tick) when your finger is within about 5 cm in front of it, before you press. A press counts when your fingertip comes through the face, even a quick jab that goes right through, with a little give at the edges.
+- Touching things: the fingertip zone is 3 cm (was 1.5 cm), with a light tick as you get near the right thing, and a click when it counts.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
