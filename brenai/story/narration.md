@@ -1,6 +1,6 @@
-# The drive: narration for Andrew to record
+# The drive: narration
 
-His thoughts on the drive into town. Each line plays with its floating text over the road. Draft: change any wording to how you would say it.
+Narrator: Kokoro voice am_onyx (Apache 2.0), speed 0.9, mastered with tools/narration-master.sh; files in public/narration/01.mp3 to 12.mp3 (2 Dec: Andrew chose a narrator over his own voice; the recorder at /record.html stays for retakes). His thoughts on the drive into town. Each line plays with its floating text over the road. Draft: change any wording to how you would say it.
 
 ## Lines
 | # | When | Line |
