@@ -457,6 +457,16 @@ Modelled on the VR packing sim Andrew pointed to (Hard Hat Immersive's "Efficien
 - **Where it goes**: while you carry something, a see-through outline shows where it goes; it turns green when you are there.
 - **Real cartons**: the boxes are open cartons with flaps; "Tape it shut" folds the flaps in and tapes them; a new step **9. Shipping label on** has you carry the label from the printer to the top, upper-right corner; "Send it" and the carton rides the outfeed conveyor away.
 
+## Lifting by hand, with weight (Andrew, 2026-12-02)
+- Boxes and totes are not pinched any more. With tracked hands: open hands, palms flat on two opposite sides, or one hand under it and the other on a side or the top. No button. With controllers: both grips, controllers against the box. Product, packing lists and labels still go in one hand.
+- While you hold it, keep your hands about as far apart as when you took it; spread them to let go. At the right place it glides in; anywhere else it rests on whatever is under it (bench, product, floor).
+- Each thing has a weight (empty #3 carton 0.9 lb, packed 3.8 lb, totes 6 to 7 lb...). Heavier things trail your hands more and move slower, and controllers rumble harder.
+- Picking up or setting down low (below about knee height) runs the knee check from the pallet build: bend your knees, back straight. Held out at arm's length when it is heavy is flagged too.
+- Fixed on the way: things let go of could float, because the "what is under it" check counted outline lines as surfaces.
+
+## Walk by pointing two fingers (Andrew, 2026-12-02)
+With tracked hands, point your index and middle fingers (ring and pinky curled) with either hand: after a quarter second you walk the way they point, at an easy walking pace. Curl them to stop. It does not walk while you are carrying something. The older gesture (right finger gun with the thumb down, left fist) still works.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

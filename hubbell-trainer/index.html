@@ -605,7 +605,7 @@ pickFace('P106-A', 'HBL2621', 4);
     const t = new THREE.Group(); box(.55, .3, .38, M(0x6b4a2b), 0, 0, 0, t);
     for (const [k, col] of [[0, C.green], [1, C.orange], [2, C.blue]]) { const cone = new THREE.Mesh(new THREE.ConeGeometry(.04, .12, 10), M(col)); cone.position.set(-.15 + k * .15, .36, 0); t.add(cone); }
     t.position.set(ix - .9 + i * .6, .85, iz + .1); scene.add(t);
-    if (i === 0) reg(t, 'ind_tote0', 'Tote T-10230');
+    if (i === 0) { reg(t, 'ind_tote0', 'Tote T-10230'); t.userData.lb = 7; t.userData.lift = true; }
     const bc = barcode('T-1023' + i, .2, .1, 'T-1023' + i); bc.position.set(0, .16, .195); t.add(bc);
     totes.push(t); movable(t);
   }
@@ -692,7 +692,7 @@ const PK = {};
   /* infeed tote rollers */
   box(.9, .85, .6, M(0x555555), bx - 1.75, 0, bz); solid(bx - 2.2, bx - 1.3, bz - .3, bz + .3); for (let k = 0; k < 6; k++) box(.05, .03, .55, M(0x999999), bx - 2.1 + k * .14, .85, bz);
   const tote = new THREE.Group(); box(.55, .3, .38, M(C.blue), 0, 0, 0, tote); tote.position.set(bx - 1.75, .88, bz); scene.add(tote);
-  const tbc = barcode('HU8000451', .2, .1, 'HU 8000451'); tbc.position.set(0, .16, .195); tote.add(tbc); PK.tote = tote; movable(tote);
+  const tbc = barcode('HU8000451', .2, .1, 'HU 8000451'); tbc.position.set(0, .16, .195); tote.add(tbc); PK.tote = tote; movable(tote); tote.userData.lb = 6; tote.userData.lift = true;
   const tote2 = new THREE.Group(); box(.55, .3, .38, M(C.blue), 0, 0, 0, tote2); tote2.position.set(bx - 1.75, .88, bz - .1); scene.add(tote2);
   const tbc2 = barcode('HU8000452', .2, .1, 'HU 8000452'); tbc2.position.set(0, .16, .195); tote2.add(tbc2); tote2.visible = false; PK.tote2 = tote2; movable(tote2);
   /* product pieces (appear on the bench after Unpack HU) */
@@ -705,7 +705,7 @@ const PK = {};
   for (const n of [2, 3, 4, 6]) {
     const [w, h, d, dims] = sizes[n]; const c = carton(w, h, d, C.cardboard); c.position.set(bx + 1.6, yy, bz + .02); scene.add(c);
     const l = label('#' + n + '\n' + dims, .22, .12, { fs: 44 }); l.position.set(bx + 1.6, yy + h + .08, bz + .16); scene.add(l);
-    openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4;
+    openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4; c.userData.lb = { 2: .5, 3: .9, 4: 1.3, 6: 2.1 }[n]; c.userData.lift = true;
   }
   const tape = new THREE.Group(); box(.08, .14, .2, M(C.red), 0, 0, 0, tape); tape.position.set(bx + .85, top, bz + .25); scene.add(tape); reg(tape, 'pk_tape', 'Tape gun'); movable(tape);
   const dun = new THREE.Group(); box(.4, .25, .3, M(0xe9e2d0), 0, 0, 0, dun); dun.position.set(bx - .9, top, bz + .2); scene.add(dun); reg(dun, 'pk_dunnage', 'Dunnage (paper)');
@@ -1079,6 +1079,7 @@ function onInteract(iid, hand, hit) {
     if (o.userData.code === st.code) { beep(1900, .07, 'sine', .1); st.onHit && st.onHit(); next(); }
     else mistake(`Scanned ${o.userData.code}. The RF wants ${st.codeShow || st.code}.`);
   } else if (st.type === 'carry') {
+    if (!S.held && want(st.item) && renderer.xr.isPresenting && hand && hand !== camera && OBJ[[].concat(st.item)[0]].userData.lift) return toast('Lift it with both hands: palms flat on two sides, or one hand under it. No pinching boxes.', 'info', 3);
     if (!S.held && want(st.item)) { const it = OBJ[Array.isArray(st.item) ? st.item[0] : st.item]; hold(it, hand); good(); showStep(); }
     else if (S.held && want(st.dest)) { drop(st); good(); next(); }
     else if (S.held) toast('That is not where it goes.', 'info', 1.4);
@@ -1112,7 +1113,7 @@ function hold(o, hand) {
 }
 function drop(st) {
   const o = S.held; S.held = null; if (o.userData.s0) o.scale.copy(o.userData.s0);
-  const w0 = o.getWorldPosition(V3()), q0 = o.getWorldQuaternion(new THREE.Quaternion()), from = o.userData.from, inHand = renderer.xr.isPresenting && o.parent && o.parent !== camera;
+  const w0 = o.getWorldPosition(V3()), q0 = o.getWorldQuaternion(new THREE.Quaternion()), from = o.userData.from, inHand = renderer.xr.isPresenting && o.parent && o.parent !== camera && (o.parent !== scene || !!o.userData.lift);
   const keepYaw = () => { if (inHand) { const y = new THREE.Euler().setFromQuaternion(q0, 'YXZ').y; o.rotation.set(0, y, 0); } else if (from) o.quaternion.copy(from.q); else o.rotation.set(0, 0, 0); };   /* it lands upright, turned the way you set it down */
   if (st.dropOn) { const [par, pos] = st.dropOn(); par.add(o); o.position.copy(pos); o.rotation.set(0, 0, 0); }
   else if (st.dropAt) { scene.attach(o); const p = st.dropAt(); o.position.copy(p); keepYaw(); }
@@ -1140,7 +1141,7 @@ function restHeight(o, p) {
     for (const k of AR.kit || []) { if (k === o || !k.visible || k === DEV.pack.mesh) continue; const b2 = new THREE.Box3().setFromObject(k); if (p.x > b2.min.x && p.x < b2.max.x && p.z > b2.min.z && p.z < b2.max.z && b2.max.y <= bottom + .08 && b2.max.y > y) y = b2.max.y; }
   } else {
     const rc = new THREE.Raycaster(new THREE.Vector3(p.x, bottom + .05, p.z), new THREE.Vector3(0, -1, 0), 0, 4);
-    const hit = rc.intersectObjects(scene.children, true).find(h => h.object.visible && isVisible(h.object) && !(h.object.material && h.object.material.transparent) && h.object.material !== HIDDEN && !h.object.isInstancedMesh && !isPartOf(h.object, o) && !isPartOf(h.object, rig));
+    const hit = rc.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && isVisible(h.object) && !(h.object.material && h.object.material.transparent) && h.object.material !== HIDDEN && !h.object.isInstancedMesh && !isPartOf(h.object, o) && !isPartOf(h.object, rig));
     if (hit) y = hit.point.y;
   }
   return y - bottom;
@@ -1439,7 +1440,7 @@ function liftCheck(it, kind, bottom = caseBottom(it)) {
 }
 function carryCheck(it, dt) {   /* heavy cases held out at arm's length */
   if (!renderer.xr.isPresenting || it.o.userData.lb <= 20 || COMFORT.seatY > 0) return;
-  const h = camera.getWorldPosition(v3()), c = bodyPose(it).p;
+  const h = camera.getWorldPosition(v3()), c = it.body ? bodyPose(it).p : it.o.getWorldPosition(v3());
   LIFT.farT = Math.hypot(c.x - h.x, c.z - h.z) > .65 ? LIFT.farT + dt : 0;
   if (LIFT.farT > 1.2) liftMistake('far' + it.id, `Keep the ${it.o.userData.name} close to your body. Held out, it weighs on your back many times over.`);
 }
@@ -1791,7 +1792,7 @@ MODS.induct = {
 const PACK_KEYS = ['Move HU', 'Unpack HU', 'Create HU', 'Ship'];
 MODS.pack = {
   id: 'pack', name: 'Pack: parcel', start: { x: 5.3, z: 7.0, yaw: 0 }, target: '35 s per parcel carton (Kaizen 03 pilot, down from 44 s).',
-  setup() { setScale('2.3 kg', '#ffb040'); for (const n of [2, 3, 4, 6]) setCarton(PK['box' + n], false); CONVEY.length = 0; },
+  setup() { setScale('2.3 kg', '#ffb040'); for (const n of [2, 3, 4, 6]) setCarton(PK['box' + n], false); PK.box3.userData.lb = .9; CONVEY.length = 0; HEFT.hold = null; },
   steps: [
     info('Parcel core process', 'Kaizen 03 rev 0.6: 10 steps, worked on the pack station screen with the station scanner. Built on the scale, labels on top, most old stickers gone.', 'One way is the whole point. That is what took the carton from 44 s to 35 s.'),
     getGun('pk_gun', 'station scanner on the bench'),
@@ -1808,7 +1809,7 @@ MODS.pack = {
     act('4. Tape the bottom', 'Tape the bottom of the box.', 'pk_tape', 'Taped first, so nothing drops through.'),
     carry('4. Box on the scale', 'Set the box on the scale. Build it there.', 'box3', 'pk_scale', 'Building on the scale means you don\'t move the product twice.', { dropAt: () => PK.scale.getWorldPosition(V3()).add(V3(0, .06, 0)), onDrop() { setScale('0.9 lb'); } }),
     rf('pack', '5. Move the items in the system', 'Drag the item line into the carton HU: select it and click Move to HU.', { head: 'PK04 - Pack', keys: ['Move to HU', 'Create HU', 'Ship'], lines: ['>Station: 4 EA HBL1221', 'Carton HU 1 (#3): empty'], pad: false }, { key: 'Move to HU', why: 'The carton HU is what the packing list says is in the box.' }),
-    carry('5. Product in the box', 'Now put the product in the box.', 'pk_items', 'box3', 'Move each item in the system as it goes in.', { dropAt: () => PK.box3.position.clone().add(V3(0, .02, 0)), after() { setScale('3.8 lb'); } }),
+    carry('5. Product in the box', 'Now put the product in the box.', 'pk_items', 'box3', 'Move each item in the system as it goes in.', { dropOn: () => [PK.box3, V3(0, .012, 0)], onDrop() { PK.box3.userData.lb = 3.8; }, after() { setScale('3.8 lb'); } }),
     act('6. Dunnage', 'Pack dunnage so the product cannot shift.', 'pk_dunnage', 'Product that shifts arrives damaged.'),
     choice('6. Mark the carton', 'Where do the box count and weight go?', ['#/# and weight in the upper-right corner of the top', 'On the side', 'On the packing list only', 'Nowhere'], 0, 'The shipping label goes over it later. Hand-writing stays until the label prints it (Rec. 1).'),
     choice('6. Last carton', 'This is the only carton. What now?', ['Leave it open for the packing list', 'Tape it shut', 'Create another HU', 'Put it on the conveyor'], 0, 'The packing list goes inside the last carton.'),
@@ -2643,7 +2644,7 @@ function walk(dt) {
     if (Math.abs(rx) > .7 && snapReady) { const [hx, hz] = rotXZ(camera.position.x, camera.position.z, yaw), wx = rig.position.x + hx, wz = rig.position.z + hz; yaw -= Math.sign(rx) * Math.PI / 6; headTo(wx, wz, yaw); snapReady = false; } if (Math.abs(rx) < .3) snapReady = true;   /* turn around the head, not the room centre */
     const hq = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const a = yaw + hq.y;
     fx = (-Math.sin(a) * -ly + Math.cos(a) * lx); fz = (-Math.cos(a) * -ly - Math.sin(a) * lx);
-    if (GEST.go) { fx = GEST.go[0] * .75 / sp; fz = GEST.go[1] * .75 / sp; }
+    if (GEST.go) { const gs = GEST.two ? 1.1 : .75; fx = GEST.go[0] * gs / sp; fz = GEST.go[1] * gs / sp; }   /* two fingers: an easy walking pace */
   } else {
     const f = (keyDown.KeyW ? 1 : 0) - (keyDown.KeyS ? 1 : 0) - TOUCH.y, r = (keyDown.KeyD ? 1 : 0) - (keyDown.KeyA ? 1 : 0) + TOUCH.x;
     fx = -Math.sin(yaw) * f + Math.cos(yaw) * r; fz = -Math.cos(yaw) * f - Math.sin(yaw) * r;
@@ -2857,10 +2858,10 @@ function xrHands(THREE, scene) {
         const at = tips.thumb && tips['index-finger'] ? tips.thumb.clone().add(tips['index-finger']).multiplyScalar(0.5) : W.clone();
         // gestures: which fingers are curled, a finger gun (index out, the other three curled), the thumb dropped onto the index, a fist
         const curl = c => { const pts = chains[c]; if (pts.length < 6) return 0.5; let len = 0; for (let i = 3; i < 6; i++) len += pts[i].distanceTo(pts[i - 1]); const straight = pts[5].distanceTo(pts[2]) / Math.max(1e-4, len); return straight < 0.8 || pts[5].distanceTo(W) < pts[2].distanceTo(W) * 1.2 ? 1 : straight > 0.9 ? 0 : 0.5; };
-        const cI = curl(1), cM = curl(2), cR = curl(3), cP = curl(4), ix = chains[1], gun = cI === 0 && cM === 1 && cR === 1 && cP === 1, fist = cI === 1 && cM === 1 && cR === 1 && cP === 1;
+        const cI = curl(1), cM = curl(2), cR = curl(3), cP = curl(4), ix = chains[1], gun = cI === 0 && cM === 1 && cR === 1 && cP === 1, fist = cI === 1 && cM === 1 && cR === 1 && cP === 1, two = cI === 0 && cM === 0 && cR === 1 && cP === 1, mid = chains[2];
         const thumbOn = tips.thumb && ix.length >= 6 ? Math.min(tips.thumb.distanceTo(ix[2]), tips.thumb.distanceTo(ix[3]), tips.thumb.distanceTo(tmp.copy(ix[2]).add(ix[3]).multiplyScalar(0.5))) < 0.032 : false;
-        const point = ix.length >= 6 ? ix[5].clone().sub(ix[2]).normalize() : null;
-        lay(g, chains, 0.0055, pinch > 0.5, 2); out.push({ src, side, kind: 'hand', at, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point });
+        const point = ix.length >= 6 ? ix[5].clone().sub(ix[2]).normalize() : null, point2 = two && ix.length >= 6 && mid.length >= 6 ? ix[5].clone().sub(ix[2]).add(mid[5].clone().sub(mid[2])).normalize() : null;
+        lay(g, chains, 0.0055, pinch > 0.5, 2); out.push({ src, side, kind: 'hand', at, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point, two, point2 });
       } else if (src.gripSpace) {   /* a controller: the hand drawn on it */
         const pose = xf.getPose(src.gripSpace, ref); if (!pose) { g.visible = false; continue; } M.fromArray(pose.transform.matrix).premultiply(rigM);
         const trig = buttons[0] || 0, grip = buttons[1] || 0, chains = controllerHand(side, trig, grip).map(pts => pts.map(p => p.applyMatrix4(M)));
@@ -2885,7 +2886,10 @@ function updateHands() {
   });
   /* hidden walk gesture (tracked hands): right hand a finger gun with the thumb dropped on the index, left hand a fist; hold 0.25 s to walk where the finger points */
   const R = list.find(q => q.side === 'right' && q.kind === 'hand'), Lh = list.find(q => q.side === 'left' && q.kind === 'hand'), tNow = now();
-  if (R && Lh && R.gun && R.thumbOn && Lh.fist && R.point) { if (!GEST.since) GEST.since = tNow; const d = Math.hypot(R.point.x, R.point.z); GEST.go = tNow - GEST.since >= .25 && d > .2 ? [R.point.x / d, R.point.z / d] : null; }
+  /* Andrew, 2026-12-02: point two fingers (index and middle out, ring and pinky curled), either hand, and you walk where they point */
+  const two = !S.held && !HEFT.hold && list.find(q => q.kind === 'hand' && q.two && q.point2), dir = two ? two.point2 : R && Lh && R.gun && R.thumbOn && Lh.fist && R.point ? R.point : null;
+  GEST.two = !!two;
+  if (dir) { if (!GEST.since) GEST.since = tNow; const d = Math.hypot(dir.x, dir.z); GEST.go = tNow - GEST.since >= .25 && d > .2 ? [dir.x / d, dir.z / d] : null; }
   else { GEST.since = 0; GEST.go = null; }
   /* pull-to-move: squeeze (or pinch) in empty air and pull the floor past you */
   PULL.d = null;
@@ -3303,7 +3307,78 @@ function handCarry() {
   else { const o = S.held; S.held = null; if (o.userData.s0) o.scale.copy(o.userData.s0); settle(o); toast('It goes on the ' + (OBJ[dests[0]] ? OBJ[dests[0]].userData.name.toLowerCase() : 'spot') + ' (yellow arrow). Pick it up again.', 'info', 2.4); showStep(); }
 }
 function putBack() { const o = S.held, f = o && o.userData.from; S.held = null; if (!f) return; f.parent.add(o); o.position.copy(f.p); o.quaternion.copy(f.q); if (o.userData.s0) o.scale.copy(o.userData.s0); }
-function updateHandsOn() { handTouch(); handCarry(); }
+function updateHandsOn() { handTouch(); if (!HEFT.hold) handCarry(); updateHeft(); }
+/* ============================================================
+   LIFTING BY HAND (Andrew, 2026-12-02): boxes and totes are lifted the real way, not pinched. Open hands, palms flat on two
+   opposite sides (or one hand under it and the other on a side or the top); no button. On controllers, both grips with the
+   controllers against the box. Each thing has its weight: heavier ones lag your hands and move slower, and controllers rumble
+   harder. Lifting from low or setting down low checks your knees (same check as the pallet build). Spread your hands to let go:
+   at the right place it glides in; anywhere else it rests where it is.
+   ============================================================ */
+const HEFT = { hold: null, lost: 0, buzzT: 0 };
+function localBox(o) {   /* the thing's own size, in its own axes (measured once, standing still) */
+  if (o.userData.lbox) return o.userData.lbox;
+  const par = o.parent, p = o.position.clone(), q = o.quaternion.clone(), sc = o.scale.clone(); scene.add(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o); par.add(o); o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); o.updateMatrixWorld(true); return o.userData.lbox = b;
+}
+function palmOf(i) {
+  const H = HANDS[i], e = H && H.live ? H.info : null; if (!e || !e.q) return null; const side = ctrls[i].userData.hand;   /* the scanner hand can help lift too */
+  const n = (e.kind === 'hand' ? v3(0, -1, 0) : v3(side === 'left' ? 1 : -1, 0, 0)).applyQuaternion(e.q).normalize();   /* tracked hands: -Y of the wrist leaves the palm */
+  return { i, n, c: e.kind === 'hand' && e.wrist ? e.wrist.clone().lerp(e.at, .55) : e.at.clone(), ctl: e.kind === 'controller', grip: (e.squeeze || 0) > .6, closed: !!e.fist || (e.pinch || 0) > .8 };
+}
+function palmFace(P, o) {   /* which face of o this palm is flat on, or null */
+  const b = localBox(o), l = o.worldToLocal(P.c.clone()), qi = o.getWorldQuaternion(new THREE.Quaternion()).invert(), n = P.n.clone().applyQuaternion(qi);
+  const c = b.getCenter(v3()), hs = b.getSize(v3()).multiplyScalar(.5), d = l.clone().sub(c);
+  let best = null;
+  for (const [ax, sg, key] of [['x', 1, '+x'], ['x', -1, '-x'], ['z', 1, '+z'], ['z', -1, '-z'], ['y', -1, '-y'], ['y', 1, '+y']]) {
+    const gap = sg * d[ax] - hs[ax], other = ['x', 'y', 'z'].filter(a => a !== ax).every(a => Math.abs(d[a]) <= hs[a] + .05);
+    const facing = P.ctl ? 1 : -sg * n[ax];   /* controllers have no palm shape: being on the face is enough */
+    if (gap > -.05 && gap < (P.ctl ? .09 : .07) && other && facing > .45 && (!best || gap < best.gap)) best = { key, gap };
+  }
+  return best && best.key;
+}
+function holdOK(o, A, B) {   /* two palms holding it: opposite sides, or one under and one on it; controllers need both grips */
+  if (!A || !B) return false; if ((A.ctl || B.ctl) && !(A.grip && B.grip)) return false;
+  const fa = palmFace(A, o), fb = palmFace(B, o); if (!fa || !fb || fa === fb) return false;
+  const opp = fa[1] === fb[1]; return opp || fa === '-y' || fb === '-y';
+}
+function stillHolding(H, A, B) {   /* while you hold it: hands about as far apart as when you took it, palms still toward each other (or one still under it) */
+  if (!A || !B) return false; if ((A.ctl || B.ctl) && !(A.grip && B.grip)) return false;
+  const span = A.c.distanceTo(B.c); if (span > H.span + .06 || span < H.span - .12) return false;
+  if (A.ctl || B.ctl) return true;
+  const ab = B.c.clone().sub(A.c).normalize(), fa = A.n.dot(ab), fb = -B.n.dot(ab), under = Math.max(A.n.y, B.n.y);
+  return (fa > .3 && fb > .3) || under > .6;
+}
+function updateHeft() {
+  const st = cur(), tNow = now(), dt = Math.min(.1, tNow - (HEFT.t0 || tNow)) || .016; HEFT.t0 = tNow;
+  const A = palmOf(0), B = palmOf(1), H = HEFT.hold;
+  if (!H) {
+    if (!st || st.type !== 'carry' || S.held || S.phase !== 'run') return;
+    const o = OBJ[[].concat(st.item)[0]]; if (!o || !o.userData.lift || !isVisible(o)) return;
+    if (!holdOK(o, A, B)) return;
+    o.userData.from = { parent: o.parent, p: o.position.clone(), q: o.quaternion.clone() }; scene.attach(o);
+    const F = twoHandFrame(A.c, B.c); HEFT.hold = { o, rel: F.clone().invert().multiply(o.matrixWorld.clone()), lb: o.userData.lb || 2, span: A.c.distanceTo(B.c) }; HEFT.lost = 0;
+    S.held = o; S.heldHand = null; buzz(.5, 40); good(); showStep();
+    liftCheck({ o, id: o.userData.iid }, 'lift', new THREE.Box3().setFromObject(o).min.y);
+    return;
+  }
+  const o = H.o; if (S.held !== o) { HEFT.hold = null; return; }
+  if (stillHolding(H, A, B)) HEFT.lost = 0; else HEFT.lost += dt;
+  if (HEFT.lost > .15 || !A || !B) return heftRelease();
+  /* weight: it follows the frame between your hands, slower the heavier it is */
+  const T = twoHandFrame(A.c, B.c).multiply(H.rel), p = v3(), q = new THREE.Quaternion(); T.decompose(p, q, v3());
+  const tau = Math.min(.45, .03 + H.lb * .012), k = 1 - Math.exp(-dt / tau), step = p.clone().sub(o.position).multiplyScalar(k), vmax = vMax(H.lb) * dt;
+  if (step.length() > vmax) step.setLength(vmax); o.position.add(step); o.quaternion.slerp(q, k);
+  if (tNow > HEFT.buzzT) { HEFT.buzzT = tNow + .25; buzz(Math.min(.8, .08 + H.lb * .025), 18); }
+  carryCheck({ o, id: o.userData.iid, body: null }, dt);
+}
+function heftRelease() {
+  const H = HEFT.hold; HEFT.hold = null; if (!H) return; const o = H.o, st = cur();
+  const dests = st && st.type === 'carry' ? [].concat(st.dest) : [], at = dests.length && nearObj(o.getWorldPosition(v3()), .3, dests);
+  liftCheck({ o, id: o.userData.iid }, 'set', new THREE.Box3().setFromObject(o).min.y);
+  if (at) { drop(st); good(); next(); }
+  else { S.held = null; settle(o); if (dests.length) toast('It goes on the ' + (OBJ[dests[0]] ? OBJ[dests[0]].userData.name.toLowerCase() : 'spot') + ' (yellow outline). Lift it again.', 'info', 2.4); showStep(); }
+}
 
 /* fingertip poke: touch a button on the board, the wrist or a device with the glowing tip of a controller */
 const POKE = { tip: .05, st: new Map() };
@@ -4136,7 +4211,7 @@ else { const go = () => LS.getItem('arden.trainer.skipCal') === '1' ? pickSettin
 
 /* test hook for the headless checks */
 window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>

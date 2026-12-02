@@ -37,15 +37,20 @@ await ev(() => window.TR.FAKE_HANDS.list = []);
 for (let i = 0; i < 60; i++) { const t = await title(); if (t === '4. Box on the scale') break; await ev(() => { const T = window.TR, st = T.cur(); if (st.type === 'info') T.next(); else if (st.type === 'choice') T.answer(Array.isArray(st.correct) ? st.correct[0] : st.correct); else if (st.type === 'interact') T.onInteract([].concat(st.target)[0], T.camera);
   else if (st.type === 'rf') { const d = T.DEV[st.dev]; for (const f of d.scr.fields || []) { if (f.ok) continue; const val = Array.isArray(f.expect) ? f.expect[0] : f.expect; if (f.via === 'scan') T.devScan(val); else { for (const ch of val) T.devKey(st.dev, ch); T.devKey(st.dev, 'ENT'); } if (T.cur() !== st) break; } if (T.cur() === st) { if (st.seq) st.seq.forEach(k => T.devKey(st.dev, k)); else if (st.key) T.devKey(st.dev, st.key); } } }); await w(80); }
 out.atBoxStep = await title();
-const bx = await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray());
-await hand([bx[0], bx[1] + .08, bx[2]], 1); await w(250); await ev(R => window.TR.selectFrom(R), R); await w(200);
-out.held = await ev(() => !!window.TR.S.held);
-await hand([.75, 1.1, -.95], 1); await w(300); await hand([.75, 1.1, -.95], 0); await w(500);   // let go on the table, away from the scale
+const palms = (l, r) => ev(([l, r]) => { const T = window.TR, V = a => new T.THREE.Vector3(...a), Q = a => new T.THREE.Quaternion().setFromAxisAngle(new T.THREE.Vector3(0, 0, 1), a);
+  T.FAKE_HANDS.list = [{ side: 'left', kind: 'hand', at: V(l), wrist: V(l), q: Q(Math.PI / 2), pinch: 0, squeeze: 0, tip: V(l) }, { side: 'right', kind: 'hand', at: V(r), wrist: V(r), q: Q(-Math.PI / 2), pinch: 0, squeeze: 0, tip: V(r) }]; }, [l, r]);
+const bb = () => ev(() => { const T = window.TR, b = new T.THREE.Box3().setFromObject(T.PK.box3); return [...b.getCenter(new T.THREE.Vector3()).toArray(), b.max.x - b.min.x]; });
+let [bx0, by0, bz0, bw] = await bb();
+await palms([bx0 - bw / 2 - .01, by0, bz0], [bx0 + bw / 2 + .01, by0, bz0]); await w(400);
+out.held = await ev(() => !!window.TR.HEFT.hold);
+for (let k = 1; k <= 5; k++) { const px = bx0 + (.75 - bx0) * k / 5, pz = bz0 + (-.95 - bz0) * k / 5, py = by0 + (.95 - by0) * k / 5; await palms([px - bw / 2 - .01, py, pz], [px + bw / 2 + .01, py, pz]); await w(200); }
+await w(400); await palms([.75 - .7, .95, -.95], [.75 + .7, .95, -.95]); await w(800);   // let go at the table's right edge, away from the scale
 out.missed = { title: await title(), held: await ev(() => !!window.TR.S.held), box: await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray().map(n => +n.toFixed(2))) };
-const bx2 = await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray());
-await hand([bx2[0], bx2[1] + .08, bx2[2]], 1); await w(250); await ev(R => window.TR.selectFrom(R), R); await w(200);
+[bx0, by0, bz0, bw] = await bb();
+await palms([bx0 - bw / 2 - .01, by0, bz0], [bx0 + bw / 2 + .01, by0, bz0]); await w(400);
 const sc = await ev(() => window.TR.PK.scale.getWorldPosition(new window.TR.THREE.Vector3()).toArray());
-await hand([sc[0] + .05, sc[1] + .2, sc[2]], 1); await w(300); await hand([sc[0] + .05, sc[1] + .2, sc[2]], 0); await w(600);
+for (let k = 1; k <= 5; k++) { const px = bx0 + (sc[0] - bx0) * k / 5, pz = bz0 + (sc[2] - bz0) * k / 5, py = by0 + (sc[1] + .13 - by0) * k / 5; await palms([px - bw / 2 - .01, py, pz], [px + bw / 2 + .01, py, pz]); await w(200); }
+await w(500); await palms([sc[0] - .7, sc[1] + .13, sc[2]], [sc[0] + .7, sc[1] + .13, sc[2]]); await w(900);
 out.onScale = { title: await title(), box: await ev(() => window.TR.PK.box3.getWorldPosition(new window.TR.THREE.Vector3()).toArray().map(n => +n.toFixed(2))), scale: sc.map(n => +n.toFixed(2)) };
 await ev(() => window.TR.FAKE_HANDS.list = []);
 await ev(() => window.TR.renderer.xr.getSession().end()); await w(800);
