@@ -489,6 +489,11 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - Touching the board: the button under your fingertip lights up (with a small tick) when your finger is within about 5 cm in front of it, before you press. A press counts when your fingertip comes through the face, even a quick jab that goes right through, with a little give at the edges.
 - Touching things: the fingertip zone is 3 cm (was 1.5 cm), with a light tick as you get near the right thing, and a click when it counts.
 
+## Full screen, menus in your line of sight, a nudge to look the right way (Andrew, 2026-12-02)
+- The intro goes full screen on your first tap or key (browsers do not allow it without one).
+- In the headset, every HATS menu comes up straight ahead at eye height (a few cm below), at arm's reach, re-centred on each new screen.
+- All through: when what you should look at (the next target in a lesson, or the board) is out of view, an arrow at the edge of your view points to it, and every few seconds a soft ping comes from that direction. The board still glides back in front if you turn your back on it.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

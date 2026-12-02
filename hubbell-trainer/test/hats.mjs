@@ -15,7 +15,7 @@ await p.click('#hsw'); await w(200);
 await p.fill('#hn', 'Riley Carter'); await p.fill('#hp', '4321'); await p.fill('#hp2', '4321'); await p.click('#hgo'); await w(800);
 out.signedIn = await p.textContent('#pinCard'); await p.screenshot({ path: SP + '/h-3.png' });
 await p.click('#hx'); await w(300); out.welcome = await panel(); await p.screenshot({ path: SP + '/h-4.png' });
-await press('Continue'); await w(300); out.configure = await panel();
+if ((await panel()).title.startsWith('Welcome,')) await press('Continue'); await w(300); out.configure = await panel();
 await press('No'); await w(300); out.home = await panel(); await p.screenshot({ path: SP + '/h-5.png' });
 await press('Train'); await w(300); out.train = await panel(); await p.screenshot({ path: SP + '/h-6.png' });
 await press('Pick'); await w(300); out.pick = await panel();

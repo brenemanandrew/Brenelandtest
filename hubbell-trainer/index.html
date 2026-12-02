@@ -2023,12 +2023,18 @@ function fxBurst(p) {   /* green ring that grows and fades where a step was fini
   if (!p) return; const m = new THREE.Mesh(new THREE.TorusGeometry(.24, .03, 10, 40), fx3(0x38d430)); m.position.copy(p); m.lookAt(camera.getWorldPosition(new THREE.Vector3())); m.userData.fx = true; scene.add(m); FX.burst.push({ m, t0: now() });
 }
 const guidesOn = () => (S.guide || S.mode === 'assist') && S.mode !== 'checkoff' && S.phase === 'run' && !S.sub;
+function lookNudge(t, p) {   /* Andrew: nudge you to look the right way, all through: an arrow at the edge of your view, and now and then a soft ping from there */
+  const want = p || (renderer.xr.isPresenting && panel.visible && !S.boardOff && !F.onboard ? panel.getWorldPosition(new THREE.Vector3()) : null); if (!want) return;
+  const v = camera.worldToLocal(want.clone()), off = Math.acos(Math.max(-1, Math.min(1, -v.z / Math.max(1e-3, v.length()))));
+  if (off > .62) { const a = Math.atan2(v.y, v.x); edgeArrow.visible = true; edgeArrow.position.set(Math.cos(a) * .14, Math.sin(a) * .1 - .08, -.6); edgeArrow.rotation.set(0, 0, a - Math.PI / 2);
+    if (now() > (FX.nudgeAt || 0)) { FX.nudgeAt = now() + 5; pingAt(want); } }
+}
 function updateFX(t) {
   const st = cur(), p = guidesOn() ? fxTargetPos(st) : null; FX.tgt = p;
   arrow.visible = halo.visible = halo2.visible = beam.visible = edgeArrow.visible = false; chevs.forEach(c => c.visible = false);
   for (const b of FX.burst) { const k = (now() - b.t0) / .6; b.m.scale.setScalar(1 + k * 2.2); b.m.material.opacity = Math.max(0, 1 - k); if (k >= 1) { scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); } else b.m.rotation.z += .08; }
   FX.burst = FX.burst.filter(b => now() - b.t0 < .6);
-  if (!p) return;
+  if (!p) return lookNudge(t, null);
   const head = camera.getWorldPosition(new THREE.Vector3()), dx = p.x - head.x, dz = p.z - head.z, dist = Math.hypot(dx, dz);
   arrow.visible = true; arrow.position.set(p.x, p.y + .3 + Math.sin(t * 4) * .08, p.z); arrow.rotation.y = t * 1.6;
   const fy = p.base != null ? Math.max(.02, p.base + .02) : .02;   /* halo at the foot of the target, two rings pulsing out */
@@ -2039,10 +2045,7 @@ function updateFX(t) {
     const ux = dx / dist, uz = dz / dist, ang = Math.atan2(ux, uz);
     chevs.forEach((c, i) => { const d = .9 + i * .45 + ((t * .9) % 1) * .45; if (d > dist - .8) return; c.visible = true; c.position.set(head.x + ux * d, .06 + Math.sin(t * 5 + i) * .015, head.z + uz * d); c.rotation.set(-Math.PI / 2, 0, ang + Math.PI); c.material.opacity = .95 * Math.min(1, (d - .9) / .4 + .3) * (1 - i * .15); });
   }
-  const v = camera.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)), off = Math.acos(Math.max(-1, Math.min(1, -v.z / Math.max(1e-3, v.length()))));
-  if (off > .62) {   /* off-screen: an arrow near the bottom of the view points to it */
-    const a = Math.atan2(v.y, v.x); edgeArrow.visible = true; edgeArrow.position.set(Math.cos(a) * .14, Math.sin(a) * .1 - .08, -.6); edgeArrow.rotation.set(0, 0, a - Math.PI / 2);
-  }
+  lookNudge(t, new THREE.Vector3(p.x, p.y, p.z));   /* off-screen: an arrow near the edge of the view points to it */
   if (dist > 3 && now() > FX.pingAt) { FX.pingAt = now() + 4.5; pingAt(p); }
 }
 /* a new step: the panel animates in, a chime plays, a banner shows the step (PC and phone), and the VR board pops and glows */
@@ -3157,7 +3160,7 @@ function placePanelVR(mode) {   /* true = bring it here now; 'soft' or false = k
   const reaching = HANDS.some(H => H.live && H.tipW.distanceTo(cur) < .35);   /* a hand is at the board: hold it still */
   const off = !reaching && (d > BOARD.dist + .9 || to.dot(dir) < -.1);   /* walked away, or it is behind you. Being close never moves it */
   if (reaching) BOARD.goal = null;
-  if (mode === true || off) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side); BOARD.goal = head.clone().add(dir.multiplyScalar(BOARD.dist)); BOARD.goal.y = head.y - BOARD.drop; }
+  if (mode === true || off) { if (!P.glass) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), BOARD.side); BOARD.goal = head.clone().add(dir.multiplyScalar(P.glass ? BOARD.dist + .1 : BOARD.dist)); BOARD.goal.y = head.y - (P.glass ? .06 : BOARD.drop); }   /* HATS menus: centred on your line of sight */
   if (BOARD.goal) {
     const k = mode === true || cur.distanceTo(BOARD.goal) > 4 ? 1 : .12;   /* glide, or jump when asked for or far away */
     cur.lerp(BOARD.goal, k); panel.position.copy(par.worldToLocal(cur.clone())); panel.lookAt(head);
@@ -4331,12 +4334,15 @@ const SKIN_TONES = [['Light', 0xe6bc9a], ['Medium light', 0xd19f78], ['Medium', 
 const skinTone = () => { const i = +(LS.getItem('arden.hats.skin') || 1); return SKIN_TONES[i] ? i : 1; };
 xrhands.SKIN.setTone(SKIN_TONES[skinTone()][1]);
 const roomOK = id => SETTING.cur !== 'room' || ROOM_MODS.includes(id) || id === 'palletbuild';
-const glass = p => { setPanel({ glass: true, why: '', foot: '', ...p }); placePanelVR('soft'); };
+const glass = p => { setPanel({ glass: true, why: '', foot: '', ...p }); BOARD.pinned = false; placePanelVR(true); };   /* each menu comes up straight in front of you */
 /* 1. the intro, on the page */
 function hatsIntro() {
   const d = document.createElement('div'); d.id = 'intro';
   d.innerHTML = `<img class="lg" src="hats-logo-512.png" alt=""><div class="wel">Welcome to<b>Hubbell Arden Training Systems</b>(HATS)</div><div class="card" id="pinCard"></div>`;
   document.body.appendChild(d); $('#hatsLogo').style.display = 'none'; hatsPinCard();
+  /* full screen (Andrew): browsers only allow it from a tap or a key, so the first one on the intro does it */
+  const full = () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); };
+  full(); d.addEventListener('pointerdown', full, { once: true }); d.addEventListener('keydown', full, { once: true });
 }
 function hatsPinCard(mode) {
   const known = LS.getItem(LS_HATS_USER), c = $('#pinCard'); mode = mode || (known ? 'known' : 'signin');
