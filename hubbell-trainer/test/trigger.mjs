@@ -29,9 +29,12 @@ out.step2 = await ev(() => window.TR.panelState().title);
 const bc2 = await ev(() => window.TR.OBJ['bc:HU8000452'].getWorldPosition(new window.TR.THREE.Vector3()).toArray());
 await aim(bc2); await w(400);
 const hand = (gun, fist) => ev(([gun, fist]) => { const T = window.TR, V = (a, b, c) => new T.THREE.Vector3(a, b, c), c = T.ctrls.find(c => c.userData.hand === 'right'), at = c.getWorldPosition(new T.THREE.Vector3());
-  T.FAKE_HANDS.list = [{ side: 'right', kind: 'hand', at, wrist: at, q: new T.THREE.Quaternion(), pinch: 0, squeeze: 0, tip: at, gun, fist }]; }, [gun, fist]);
+  T.FAKE_HANDS.list = [{ side: 'right', kind: 'hand', at, wrist: at, q: c.getWorldQuaternion(new T.THREE.Quaternion()), pinch: 0, squeeze: 0, tip: at, gun, fist }]; }, [gun, fist]);
 out.c2 = await ev(R => { const T = window.TR, h = T.castFrom(R); return { h: h && (h.panel ? 'panel' : h.iid), vis: T.isVisible(T.OBJ['bc:HU8000452']), held: T.HANDS[R].info && T.HANDS[R].info.kind, tool: T.S.tool }; }, R);
-await hand(true, false); await w(300); out.dbgH = await ev(R => { const H = window.TR.HANDS[R]; return { live: H.live, kind: H.info && H.info.kind, gun: H.info && H.info.gun, wasGun: H.wasGun }; }, R); out.beforeCurl = await ev(() => window.TR.DEV.pack.scr.fields[0].val);
+await hand(true, false); await w(300);
+/* point the hand so the held scanner's barrel lines up on the barcode (the beam now leaves the barrel) */
+for (let k = 0; k < 3; k++) { await ev(R => { const T = window.TR, TH = T.THREE, e = T.FAKE_HANDS.list[0], g = T.TOOL.gun; T.attachTool(); g.updateWorldMatrix(true, false); const nose = g.localToWorld(new TH.Vector3(0, .01, -.13)), bc = T.OBJ['bc:HU8000452'].getWorldPosition(new TH.Vector3());
+  const want = bc.sub(nose).normalize(), have = new TH.Vector3(0, 0, -1).transformDirection(g.matrixWorld); e.q.premultiply(new TH.Quaternion().setFromUnitVectors(have, want)); }, R); await w(100); } out.dbgH = await ev(R => { const H = window.TR.HANDS[R]; return { live: H.live, kind: H.info && H.info.kind, gun: H.info && H.info.gun, wasGun: H.wasGun }; }, R); out.beforeCurl = await ev(() => window.TR.DEV.pack.scr.fields[0].val);
 await hand(false, true); await w(400);
 out.afterCurl = await ev(() => ({ title: window.TR.panelState().title, field: window.TR.DEV.pack.scr.fields[0].val, ok: window.TR.DEV.pack.scr.fields[0].ok }));
 console.log(JSON.stringify(out)); console.log('ERRORS', JSON.stringify(errs)); await b.close();
