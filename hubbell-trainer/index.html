@@ -487,7 +487,7 @@ const SCAN_GEO = {};
 function scanGeo() {
   if (SCAN_GEO.body) return SCAN_GEO; const V2 = (x, y) => new THREE.Vector2(x, y);
   const ex = (pts, depth, bevel) => { const sh = new THREE.Shape(); sh.moveTo(pts[0].x, pts[0].y); sh.splineThru(pts.slice(1).concat([pts[0]]));
-    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 40 }); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); g.computeVertexNormals(); return g; };
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); g.computeVertexNormals(); return g; };
   SCAN_GEO.body = ex([V2(.075, .05), V2(.087, .032), V2(.087, -.004), V2(.06, -.016), V2(.02, -.02), V2(-.012, -.035), V2(-.045, -.112), V2(-.056, -.126), V2(-.092, -.128), V2(-.1, -.114), V2(-.082, -.035),
     V2(-.09, -.008), V2(-.094, .02), V2(-.084, .045), V2(-.045, .056), V2(.03, .058)], .04, .007);
   SCAN_GEO.boot = ex([V2(.052, .056), V2(.078, .052), V2(.09, .032), V2(.09, -.006), V2(.066, -.02), V2(.052, -.02)], .046, .006);
@@ -2834,6 +2834,7 @@ function pk04Layout() {
   const g = new THREE.Group(); g.position.copy(f.o); g.rotation.y = frameYaw(f); scene.add(g); g.userData.roomKeep = g.userData.noBake = true;
   const r = stationSet(g, it, .9, {}, { live: true, scaleTex: PK.scaleDisp.tex }); g.traverse(o => { if (o.isMesh) o.userData.noBake = true; });
   if (r.roll) put(OBJ.pk_outfeed, r.roll, .025);   /* the drop spot is the middle of the rollers */
+  bakeLocalLater(g);   /* perf: the station frame's static parts become one mesh per material, inside its own group */
   box(.06, 2.4, .06, M(C.gray), 5.3 + r.x0 - .03, 0, 5.8 - .65, scene).userData.roomKeep = true; const sg = place(label('PK04', .5, .25, { bg: '#FDDB33' }), 5.3 + r.x0 - .03, 2.3, 5.8 - .61); sg.userData.roomKeep = true;
   solid(5.3 + r.xs0 - .1, 5.3 + 1.52, 5.8 - 1.22, 5.8);
 }
@@ -4456,6 +4457,7 @@ function updateRoomEdit() {
    ============================================================ */
 const clock = new THREE.Clock(); let hudT = 0, vrFootT = 0, ybPrev = false;
 function tick(dt) {
+  try { labelCull(); } catch (e) { }
   const t = now();
   readXR(); updateTweens(dt);
   if (renderer.xr.isPresenting) { const x = !!(XRIN.left && XRIN.left.buttons[4] && XRIN.left.buttons[4].pressed); if (x && !xBtnPrev) placePanelVR(true); xBtnPrev = x; placePanelVR(false); }
@@ -4904,7 +4906,56 @@ function floorBatch() {
     const mg = mergeGeometries(geos); geos.forEach(g2 => g2.dispose()); if (!mg) continue; const mm = new THREE.Mesh(mg, mat); mm.castShadow = mm.receiveShadow = true; B.add(mm); list.forEach(o => { o.visible = false; hid.push(o); }); }
   if (blobs.length && blobMat) { const im = new THREE.InstancedMesh(LIGHT_FX.plane, blobMat, blobs.length); blobs.forEach((m, i) => im.setMatrixAt(i, m)); im.renderOrder = -1; B.add(im); }
   scene.add(B); FLOOR.batch = B; FLOOR.batched = hid; if (AR.keepSet) AR.keepSet = null;
+  /* perf pass (Andrew, 2026-12-04): the areas' other static props (people at the stations, rollers, scanners, tape guns, round
+     and bent parts) cost one draw each. Take a snapshot now; a moment later merge the ones that have not moved, one mesh per
+     material, so anything that animates stays as it is */
+  const cand = [], tok = FLOOR.tok = (FLOOR.tok || 0) + 1;
+  for (const g of groups) g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !isVisible(o) || hid.includes(o) || Array.isArray(o.material)) return;
+    if (o.material.transparent || o.material === HIDDEN || o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length || !o.geometry.attributes.normal) return;
+    for (let a = o; a && a !== scene; a = a.parent) if (a.userData.iidOwner || a.userData.noBake || a.userData.code) return;
+    cand.push({ o, m: o.matrixWorld.clone() }); });
+  LABELCULL.list = null;
+  setTimeout(() => floorBatchMore(tok, cand), 2500);
 }
+function floorBatchMore(tok, cand) {
+  if (tok !== FLOOR.tok || !FLOOR.batch) return;
+  const by = new Map();
+  for (const c of cand) { const o = c.o; if (!o.parent || !o.visible || !isVisible(o)) continue; o.updateWorldMatrix(true, false); if (!o.matrixWorld.equals(c.m)) continue;
+    const key = o.material.uuid + (o.geometry.attributes.uv ? '|uv' : ''); if (!by.has(key)) by.set(key, []); by.get(key).push(o); }
+  const add = [];
+  for (const list of by.values()) { if (list.length < 2) continue; const mat = list[0].material, uv = !!list[0].geometry.attributes.uv;
+    const geos = list.map(o => { const g2 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g2.attributes)) if (!['position', 'normal', ...(uv ? ['uv'] : [])].includes(k)) g2.deleteAttribute(k); g2.morphAttributes = {}; return g2.applyMatrix4(o.matrixWorld); });
+    let mg = null; try { mg = mergeGeometries(geos); } catch (e) { } geos.forEach(g2 => g2.dispose()); if (!mg) continue;
+    const mm = new THREE.Mesh(mg, mat); mm.castShadow = mm.receiveShadow = true; mm.userData.batchMore = true; add.push(mm); list.forEach(o => { o.visible = false; FLOOR.batched.push(o); }); }
+  for (const mm of add) FLOOR.batch.add(mm); if (AR.keepSet) AR.keepSet = null; LABELCULL.list = null;
+}
+/* perf pass: merge the static meshes of one group into one mesh per material, in the group's own space (so the group can still
+   be moved or hidden as a whole). Waits a moment and leaves out anything that moved meanwhile, or that you can touch */
+function bakeLocalLater(g, ms = 2500) {
+  g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = o => new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), cand = [];
+  g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !isVisible(o) || Array.isArray(o.material) || o.material.transparent || o.material === HIDDEN || !o.geometry.attributes.normal) return;
+    for (let a = o; a && a !== g.parent; a = a.parent) if (a.userData.iidOwner || a.userData.code) return; cand.push({ o, m: rel(o) }); });
+  setTimeout(() => { if (!g.parent) return; g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); const by = new Map();
+    for (const c of cand) { const o = c.o; if (!o.parent || !o.visible || !isVisible(o)) continue; const m = rel(o); if (!m.equals(c.m)) continue; const k = o.material.uuid + (o.geometry.attributes.uv ? '|uv' : ''); if (!by.has(k)) by.set(k, []); by.get(k).push([o, m]); }
+    for (const list of by.values()) { if (list.length < 2) continue; const mat = list[0][0].material, uv = !!list[0][0].geometry.attributes.uv;
+      const geos = list.map(([o, m]) => { const g2 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g2.attributes)) if (!['position', 'normal', ...(uv ? ['uv'] : [])].includes(k)) g2.deleteAttribute(k); g2.morphAttributes = {}; return g2.applyMatrix4(m); });
+      let mg = null; try { mg = mergeGeometries(geos); } catch (e) { } geos.forEach(g2 => g2.dispose()); if (!mg) continue;
+      const mm = new THREE.Mesh(mg, mat); mm.userData.noBake = true; mm.userData.bakedLocal = true; mm.castShadow = mm.receiveShadow = true; g.add(mm); list.forEach(([o]) => { o.visible = false; }); }
+    if (AR.keepSet) AR.keepSet = null; }, ms);
+}
+/* perf pass: small signs, labels and barcodes too far away to read are not drawn (a hidden layer, so nothing else that shows or
+   hides them is touched); the bigger the sign, the farther it is still drawn */
+const LABELCULL = { list: null, t: 0, layer: 7 };
+function labelCull() {
+  const t = now(); if (t - LABELCULL.t < .25) return; LABELCULL.t = t;
+  if (!LABELCULL.list) { const L = LABELCULL.list = [], skip = new Set([rig, panel, wrist, reticle, laserDot, laserLine].filter(Boolean)), sz = new THREE.Vector3();
+    scene.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.map || o.geometry.type !== 'PlaneGeometry' || o.isInstancedMesh) return; for (let a = o; a; a = a.parent) if (skip.has(a) || a.userData.noCull) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldScale(sz); const r = o.geometry.boundingSphere.radius * Math.max(sz.x, sz.y, sz.z) * 2; if (r > 2.5) return; L.push({ o, far: Math.max(12, 26 * r), out: false }); }); }
+  const cp = camera.getWorldPosition(_lc), wp = _lc2;
+  for (const e of LABELCULL.list) { e.o.getWorldPosition(wp); const d = wp.distanceTo(cp), out = e.out ? d > e.far - 1 : d > e.far;
+    if (out !== e.out) { e.out = out; if (out) e.o.layers.set(LABELCULL.layer); else e.o.layers.set(0); } }
+}
+const _lc = new THREE.Vector3(), _lc2 = new THREE.Vector3();
 /* the Ship lesson stages in the lane closest to the Lead Hub, wherever the map puts them */
 function laneTarget() {
   const A = AREAS.leadhub, r = A && areaRect(A), [hx, hz] = r && A.at ? A.at((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2) : [-10, 4.6];
@@ -5145,7 +5196,7 @@ else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on t
 
 /* test hook for the headless checks */
 window.TR = { r8Mount, r8Clear, r8LoadHit, SOLIDS, R8, R8INSP, F, r8Heel: () => Math.abs(r8Pallet.worldToLocal(R8.g.localToWorld(new THREE.Vector3(0, 0, .35))).z), r8Pallet, R8DROP, r8Reset, driveR8, frameLocal, arRebuildStands, designerPlace, monitorMount, STAND_FOOT, heftLb, cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
-  setInput(i) { INPUT_OVERRIDE = i; }, rayRef: () => ray.ray, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
+  setInput(i) { INPUT_OVERRIDE = i; }, LABELCULL, rayRef: () => ray.ray, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
 </body>

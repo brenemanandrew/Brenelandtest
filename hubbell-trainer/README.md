@@ -588,3 +588,20 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - Speeds for training: 5 mph empty, 4 mph loaded, 2 mph forks first, 1.5 mph with the forks fully down.
 - PC: W / S throttle, A / D steer, R / F forks, H horn. Quest: left stick throttle and steer, right stick forks, A horn.
 - Test: test/r8510.mjs runs the whole module and drives the route with the real controls (a simple autopilot).
+
+## Frame rate pass (2026-12-04)
+Measured with `node test/perf.mjs` (draw calls per frame, emulated Quest 3, both eyes):
+
+| Spot | Before | After |
+|---|---|---|
+| PK04 | 1276 | 830 |
+| Warehouse middle | 856 | 664 |
+| Main aisle east | 2468 | 1378 |
+| Receiving | 2490 | 1286 |
+
+Triangles in the far views dropped about 65 to 70%.
+- The areas' remaining static props (people at the stations, rollers, scanners, round parts) are merged one mesh per material, 2.5 s after load, leaving out anything that moved meanwhile or can be touched (`floorBatchMore`).
+- The PK04 station frame is merged inside its own group (`bakeLocalLater`), so it still moves to the training room as one piece.
+- The scanner model is about 1.5k triangles instead of 10.9k (it was drawn at every station).
+- Small signs, labels and barcodes too far to read are not drawn (`labelCull`, a hidden layer; bigger signs stay longer).
+Not changed: the trucks and the PK04 kit (they move or animate). Three.js r181 WebGL has no multiview, so VR still draws each eye separately.
