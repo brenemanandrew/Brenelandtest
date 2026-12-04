@@ -1,0 +1,21 @@
+// The AR practice station as one set piece: built in front of you at bench height, everything resting on it (no little stands);
+// move it to where you look; drag an item; the old real-table way is still a button away.
+import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+const { chromium } = require('playwright'); const fs = require('fs');
+const SP = process.argv[2] || '.';
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1000, height: 680 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.addInitScript({ content: fs.readFileSync('iwer.min.js', 'utf8') + ';window.__dev=new IWER.XRDevice(IWER.metaQuest3);window.__dev.installRuntime({forceInstall:true});try{localStorage.setItem("arden.trainer.name","Jordan Mitchell");localStorage.setItem("arden.trainer.calibDone","1")}catch(e){}' });
+await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction(() => window.TR && window.TR.PHYS.ready, null, { timeout: 60000 }); await p.waitForTimeout(800);
+const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), out = {};
+await ev(() => window.TR.arStart('arstaged')); await w(1500);
+await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(800);
+out.step = await ev(() => [window.TR.panelState().title, window.TR.panelState().btns.map(b => b.label)]);
+out.kit = await ev(() => { const T = window.TR, V = T.THREE.Vector3, at = o => o.getWorldPosition(new V()).toArray().map(n => +n.toFixed(2)), rest = o => { const b = new T.THREE.Box3().setFromObject(o); return +T.restHeight(o, o.getWorldPosition(new V())).toFixed(3); };
+  return { setPiece: T.AR.setPiece, extras: T.AR.extras.children.length, surfaces: T.AR.surfaces.length, scale: at(T.PK.scale), tote: at(T.PK.tote), box3: at(T.PK.box3), gapUnder: { scale: rest(T.PK.scale), tote: rest(T.PK.tote), box3: rest(T.PK.box3), printer: rest(T.OBJ.pk_printer), dunnage: rest(T.OBJ.pk_dunnage) } }; });
+out.dbg = await ev(() => { const T = window.TR, TH = T.THREE, b = new TH.Box3().setFromObject(T.PK.box3), f = T.AR.frame; return { boxMinY: +b.min.y.toFixed(3), boxPosY: +T.PK.box3.position.y.toFixed(3), surfaces: T.AR.surfaces.map(s => [s.x0, s.x1, s.z0, s.z1, s.y].map(n => +n.toFixed(2))), frameY: +f.o.y.toFixed(2), box3item: T.STATION().items.box3 }; });
+await ev(() => { window.__dev.position.set(0, 1.6, 0.5); }); await w(300); await p.screenshot({ path: SP + '/setpiece.png' });
+await ev(() => { const q = new window.TR.THREE.Quaternion().setFromAxisAngle(new window.TR.THREE.Vector3(0, 1, 0), 1.2); window.__dev.quaternion.set(q.x, q.y, q.z, q.w); }); await w(300);
+await ev(() => window.TR.panelState().btns.find(b => /Move it/.test(b.label)).fn()); await w(500);
+out.moved = await ev(() => window.TR.PK.scale.getWorldPosition(new window.TR.THREE.Vector3()).toArray().map(n => +n.toFixed(2)));
+console.log(JSON.stringify(out, null, 1)); console.log('ERRORS', JSON.stringify(errs)); await b.close();

@@ -511,6 +511,11 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - On "Your virtual station" (and any time after, from Trainer tools > Arrange the practice station), pinch or grab anything on the station with one hand and drag it; let go and it rests on what is under it, and the stands, box shelf and conveyor are built again around the new spots.
 - "Save this layout for everyone (trainer PIN)" is always on that screen; in the headset it asks for the PIN on the keypad. The saved layout is the shared station layout (also in layout.html, Station tab, where More > Copy gives it as text).
 
+## The AR practice station is one set piece (Andrew, 2026-12-04)
+- No more placing it on your table with little stands under things: a whole virtual pack station is built in front of you at bench height, facing you. One long stainless bench on a tan frame with a lower shelf and a mat; the overhead shelf for boxes and mailers; rollers where totes come in; the Ranpak on its post; the screen on its stand; the outfeed conveyor behind.
+- "Your practice station": drag anything on it with one hand; "Move it to where I am looking"; "Use my real table instead" (the old way); "Save this layout for everyone (trainer PIN)". The bench grows to fit wherever you put things.
+- The shelf above the bench is about 1.75 m off the floor (0.85 m above the bench top, above the screen), in the AR set piece and the 3D parcel stations. Layouts saved with the old, too-low shelf are lifted to it.
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.

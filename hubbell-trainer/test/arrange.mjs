@@ -9,6 +9,7 @@ await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction((
 const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), out = {};
 await ev(() => window.TR.arStart('arstaged')); await w(1500);
 await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(300);
+await ev(() => { const b = window.TR.panelState().btns.find(b => /real table/.test(b.label)); if (b) b.fn(); }); await w(300);
 const R = await ev(() => window.TR.ctrls.findIndex(c => c.userData.hand === 'right'));
 for (const x of [-.6, .6]) { await ev(x => window.__dev.controllers.right.position.set(x, .75, -.7), x); await w(300); await ev(R => window.TR.arMarkSpot(R), R); await w(300); }
 out.step = await ev(() => [window.TR.panelState().title, window.TR.panelState().btns.map(b => b.label)]);

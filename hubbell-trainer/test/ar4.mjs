@@ -12,6 +12,7 @@ out.plane = await ev(() => { const T = window.TR, V = T.THREE.Vector3; const f =
   return { o: f.o.toArray().map(n => +n.toFixed(2)), x: f.x.toArray().map(n => +n.toFixed(2)), b: f.b.toArray().map(n => +n.toFixed(2)), w: +f.w.toFixed(2), d: +f.d.toFixed(2) }; });
 await ev(() => window.TR.arStart('arstaged')); await w(1500);
 await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(300);
+await ev(() => { const b = window.TR.panelState().btns.find(b => /real table/.test(b.label)); if (b) b.fn(); }); await w(300);
 out.step1 = [await title(), await ev(() => window.TR.panelState().btns.map(b => b.label))];
 const R = await ev(() => window.TR.ctrls.findIndex(c => c.userData.hand === 'right'));
 const touch = async (x, y, z) => { await ev(([x, y, z]) => { window.__dev.controllers.right.position.set(x, y, z); }, [x, y, z]); await w(300); await ev(R => window.TR.arMarkSpot(R), R); await w(200); };
