@@ -91,6 +91,18 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 @keyframes wipe{to{clip-path:inset(0 0 0 0)}}
 #intro .card{margin-top:24px;opacity:0;animation:cardIn .8s 3.4s forwards;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:16px 18px;width:min(380px,92vw)}
 @keyframes cardIn{to{opacity:1}}
+/* nothing of the 3D warehouse shows until the intro is up (Andrew, 2026-12-04) */
+#boot{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;color:#888;font:15px Calibri,Arial,sans-serif;transition:opacity .5s}
+#boot.out{opacity:0;pointer-events:none}
+#boot img{width:90px;opacity:.35;animation:bootP 1.6s ease-in-out infinite alternate}
+@keyframes bootP{to{opacity:.7}}
+/* the 3D sign-in: a WebGL scene behind, the card tilts toward you */
+#intro{perspective:1100px}
+#intro canvas.bg3d{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+#intro>:not(canvas){position:relative;z-index:1}
+#intro .lg3d{width:min(200px,40vw);aspect-ratio:373/512;visibility:hidden}
+#intro .tilt{transform-style:preserve-3d;transition:transform .25s ease-out;display:flex;flex-direction:column;align-items:center}
+#intro .card{background:rgba(20,22,26,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(253,219,51,.08) inset;transform:translateZ(40px)}
 #intro .card p{font-size:16px;margin:4px 0 8px;color:#ddd}
 #intro input{width:100%;font:inherit;font-size:20px;padding:8px 10px;border-radius:8px;border:1px solid #777;background:rgba(0,0,0,.6);color:#fff;margin:5px 0;text-align:center}
 #intro input.pin{letter-spacing:10px;font-size:26px}
@@ -109,6 +121,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="boot"><img src="hats-logo-512.png" alt=""><span id="bootMsg"></span></div>
 <div id="top"><b>HATS</b><span class="sub">Hubbell Arden Training Systems</span><span class="sp"></span><span id="who" class="sub"></span><button id="vrBtn" hidden>Enter VR</button><button id="menuBtn">Menu</button><button id="recBtn">Records</button><button id="capBtn" title="Screenshots and recordings on this device">Captures</button><span id="recDot" hidden title="Recording">REC</span><button id="nameBtn">Trainee</button><button id="helpBtn" title="Controls list"></button></div>
 <div id="chip" title="Show the panel"></div>
 <div id="hud"><button id="hMin" title="Shrink the panel to a chip">-</button><div id="hTitle">Loading the warehouse...</div><div id="hSub"></div><div id="hProg"><i></i></div><div id="hText"></div><div id="hRF"></div><div id="hDev"></div><div id="hWhy"></div><div id="hBtns"></div><div id="hFoot"></div></div>
@@ -117,7 +130,7 @@ body.touch #joy{display:block}body.touch.driving #fk{display:grid}body.touch #cr
 <div id="help"><b>PC:</b> click the view to look around, WASD to walk, click or E to use what the crosshair is on, 1-9 for the panel buttons, Tab or Esc to free the mouse.<br><b>Forklift:</b> W/S drive, A/D steer, R/F forks up/down, T/G tilt back/forward, H horn.<br><b>Quest 3:</b> Enter VR. Trigger uses things and presses panel buttons. Left stick walks, right stick turns. X brings the panel back. In the forklift: left stick drives and steers, right stick lifts and tilts, A is the horn.</div>
 <div id="modal" class="hidden"><div id="mbox"></div></div>
 <img id="hatsLogo" src="hats-logo.png" alt="HATS">
-<script>setTimeout(function () { if (!window.TR) document.getElementById("hText").textContent = "Still loading. This page needs an internet connection the first time (it loads the 3D library from cdn.jsdelivr.net). If this does not go away, that address may be blocked on this network."; }, 12000);</script>
+<script>setTimeout(function () { if (!window.TR) document.getElementById("bootMsg").textContent = document.getElementById("hText").textContent = "Still loading. This page needs an internet connection the first time (it loads the 3D library from cdn.jsdelivr.net). If this does not go away, that address may be blocked on this network."; }, 12000);</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -4643,11 +4656,55 @@ const skinTone = () => { const i = +(LS.getItem('arden.hats.skin') || 1); return
 xrhands.SKIN.setTone(SKIN_TONES[skinTone()][1]);
 const roomOK = id => SETTING.cur !== 'room' || ROOM_MODS.includes(id) || id === 'palletbuild';
 const glass = p => { setPanel({ glass: true, why: '', foot: '', ...p }); BOARD.pinned = false; const first = !HATS.placed && renderer.xr.isPresenting; placePanelVR(first ? true : 'soft'); if (first) HATS.placed = true; };   /* Andrew: the first menu comes up in front of you; after that the card stays where it is (it only comes over if you walk away or turn your back) */
+function bootDone() { const b = document.getElementById('boot'); if (b && !b.classList.contains('out')) { b.classList.add('out'); setTimeout(() => b.remove(), 600); } }
+/* the sign-in in 3D (Andrew, 2026-12-04): its own small scene behind the card. The HATS bulb is a thick 3D badge that flies in and turns
+   toward your pointer, cartons drift past out of the dark over a glowing warehouse floor, and the card tilts with you. It stops when the intro goes. */
+function intro3D(d) {
+  let r; try { r = new THREE.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { const l = d.querySelector('.lg3d'); if (l) l.outerHTML = '<img class="lg" src="hats-logo-512.png" alt="">'; return; }
+  r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.outputColorSpace = THREE.SRGBColorSpace; r.domElement.className = 'bg3d'; d.prepend(r.domElement);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x05070a); sc.fog = new THREE.Fog(0x05070a, 6, 26);
+  const cam = new THREE.PerspectiveCamera(45, 1, .1, 60); cam.position.set(0, 0, 6);
+  sc.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a1408, 1.1)); const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 4, 5); sc.add(key);
+  const glow = new THREE.PointLight(0xfddb33, 6, 9, 1.6); glow.position.set(0, .6, 1.5); sc.add(glow);
+  /* the warehouse floor: a grid that rolls toward you, and yellow lane lines */
+  const grid = new THREE.GridHelper(60, 60, 0x3a3f46, 0x1c2026); grid.position.y = -2.2; sc.add(grid);
+  const lanes = new THREE.Group(); for (const x of [-3.2, 3.2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.12, 60), new THREE.MeshBasicMaterial({ color: 0xfddb33 })); m.rotation.x = -Math.PI / 2; m.position.set(x, -2.19, -20); lanes.add(m); } sc.add(lanes);
+  /* cartons drifting past */
+  const cb = new THREE.MeshStandardMaterial({ color: 0xc49a6c, roughness: .85 }), tp = new THREE.MeshStandardMaterial({ color: 0xd8b47a, roughness: .4 }), boxes = [];
+  for (let i = 0; i < 16; i++) { const g = new THREE.Group(), w = .4 + Math.random() * .5, h = .3 + Math.random() * .4, dd = .3 + Math.random() * .4; g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), cb)); const t = new THREE.Mesh(new THREE.BoxGeometry(w * .22, .005, dd + .004), tp); t.position.y = h / 2; g.add(t);
+    const side = i % 2 ? 1 : -1; g.position.set(side * (2.6 + Math.random() * 3), -1.5 + Math.random() * 3.5, -4 - Math.random() * 20); g.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.userData.v = new THREE.Vector3((Math.random() - .5) * .05, (Math.random() - .5) * .05, .5 + Math.random() * .5); g.userData.r = (Math.random() - .5) * .6; sc.add(g); boxes.push(g); }
+  /* the logo as a thick badge: the bulb, stacked, darker toward the back */
+  const logo = new THREE.Group(), tex = new THREE.TextureLoader().load('hats-logo-512.png'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const LH = 1, LW = LH * 373 / 512;
+  for (let k = 0; k < 14; k++) { const front = k === 0, m = new THREE.Mesh(new THREE.PlaneGeometry(LW, LH), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .4, color: front ? 0xffffff : new THREE.Color().setScalar(.18 + .25 * (1 - k / 14)), side: THREE.DoubleSide, depthWrite: true }));
+    m.position.z = -k * .008; logo.add(m); }
+  sc.add(logo);
+  const spot = d.querySelector('.lg3d'), tilt = d.querySelector('.tilt'), ptr = { x: 0, y: 0 }, t0 = performance.now();
+  const mv = e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; }; addEventListener('pointermove', mv);
+  const fit = () => { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  fit(); addEventListener('resize', fit);
+  const loop = () => {
+    if (!d.isConnected) { removeEventListener('pointermove', mv); removeEventListener('resize', fit); r.dispose(); r.forceContextLoss(); return; }
+    requestAnimationFrame(loop); const t = (performance.now() - t0) / 1000, dt = 1 / 60;
+    /* the badge sits where the page keeps room for it */
+    const rc = spot.getBoundingClientRect(), worldH = 2 * cam.position.z * Math.tan(cam.fov * Math.PI / 360), px = worldH / innerHeight;
+    const k = Math.min(1, Math.max(0, (t - .3) / 1.6)), e = 1 - Math.pow(1 - k, 3);
+    logo.scale.setScalar(rc.height * px / LH); logo.position.set((rc.left + rc.width / 2 - innerWidth / 2) * px, -(rc.top + rc.height / 2 - innerHeight / 2) * px, -9 * (1 - e));
+    logo.rotation.y = (1 - e) * 2.4 + Math.sin(t * .6) * .18 + ptr.x * .35; logo.rotation.x = Math.sin(t * .45) * .06 + ptr.y * .2;
+    logo.children.forEach(m => { m.material.opacity = e; });
+    glow.intensity = 4 + Math.sin(t * 2.2) * 1.2 * e;
+    grid.position.z = (t * 1.2) % 1; lanes.position.z = (t * 1.2) % 4;
+    for (const b of boxes) { b.position.addScaledVector(b.userData.v, dt); b.rotation.y += b.userData.r * dt; b.rotation.x += b.userData.r * .5 * dt; if (b.position.z > 6) { b.position.z = -24; b.position.y = -1.5 + Math.random() * 3.5; } }
+    cam.position.x += (ptr.x * .2 - cam.position.x) * .04; cam.position.y += (-ptr.y * .14 - cam.position.y) * .04; cam.lookAt(0, 0, 0);
+    if (tilt) tilt.style.transform = `rotateY(${(ptr.x * 7).toFixed(2)}deg) rotateX(${(-ptr.y * 5).toFixed(2)}deg)`;
+    r.render(sc, cam);
+  };
+  loop();
+}
 /* 1. the intro, on the page */
 function hatsIntro() {
   const d = document.createElement('div'); d.id = 'intro';
-  d.innerHTML = `<img class="lg" src="hats-logo-512.png" alt=""><div class="wel">Welcome to<b>Hubbell Arden Training Systems</b>(HATS)</div><div class="card" id="pinCard"></div>`;
-  document.body.appendChild(d); $('#hatsLogo').style.display = 'none'; hatsPinCard();
+  d.innerHTML = `<div class="tilt"><div class="lg3d"></div><div class="wel">Welcome to<b>Hubbell Arden Training Systems</b>(HATS)</div><div class="card" id="pinCard"></div></div>`;
+  document.body.appendChild(d); $('#hatsLogo').style.display = 'none'; hatsPinCard(); bootDone(); intro3D(d);
   /* full screen (Andrew): browsers only allow it from a tap or a key, so the first one on the intro does it */
   const full = () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); };
   full(); d.addEventListener('pointerdown', full, { once: true }); d.addEventListener('keydown', full, { once: true });
@@ -4784,7 +4841,7 @@ setBusy(LS.getItem('arden.trainer.busy') !== '0' && (!TESTING || /[?&]amb/.test(
 { let d = null; if (/[?&]floor=draft/.test(location.search)) try { d = JSON.parse(LS.getItem('arden.floorDraft')); } catch (e) { } applyFloor(d, d ? 'draft' : 'default'); if (d) setTimeout(() => toast('Map preview: the draft from the map editor (not saved for everyone).', 'info', 5), 1500); }
 placePlayer(0, 10.4, 0);
 showWho(); hudVis();
-if (TESTING && !/[?&]intro/.test(location.search)) classicMenu();
+if (TESTING && !/[?&]intro/.test(location.search)) { classicMenu(); bootDone(); }
 else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on this screen) */   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */

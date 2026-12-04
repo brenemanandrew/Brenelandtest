@@ -544,3 +544,12 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
   The rest of the steps are as before. Carton states are `cartonState(c, 'flat' | 'open' | 'bottom' | 'closed')`. Test: test/fold.mjs.
 - Holding is steadier: a two-hand hold lets your hands drift a bit more (9 cm wider, 15 cm closer) and allows 0.3 s of looser grip before the thing drops. Big things (totes, boxes) still need two hands. Small things (product, packing list, label) take one.
 
+
+## The sign-in in 3D, and no early glimpse of the warehouse (Andrew, 2026-12-04)
+- A black cover (with the HATS bulb, softly pulsing) is in the page from the first frame. It stays until the intro is up, so the 3D warehouse never shows while it loads. The intro itself covers the warehouse until you are signed in and it fades out.
+- The intro has its own small WebGL scene behind the sign-in card:
+  - The HATS bulb is a thick 3D badge that flies in from the dark and turns toward your pointer.
+  - Cartons drift past over a dark warehouse floor with yellow lane lines.
+  - The card is frosted glass that tilts with the pointer.
+- The scene stops and is freed when the intro goes. If WebGL is not available, the flat logo is used.
+- Test: test/intro3d.mjs samples the page while it loads (the warehouse should never be exposed) and takes a picture.
