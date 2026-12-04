@@ -573,3 +573,18 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - Designer mode only (arranging the AR station): let go of something in mid-air and it stays at that height. A riser appears under it on the bench or a shelf, or a small table with legs to the floor anywhere else. Saved with the layout. Let go just above a surface and it settles onto it. Outside designer mode, things drop as before.
 - The output rollers run along the back of the bench (left part, behind the flat section) and the drop spot is their middle.
 - Test: test/designer.mjs.
+
+## Station: the tote chute comes in from the right (Andrew, 2026-12-04)
+- The infeed chute comes down from the tote line behind, turns, and runs in from the right side of the bench onto the high part of the slope. Nothing comes over the back any more.
+- The paper machine (on its wheeled pole) now stands at the front right corner of the bench, out of the chute's way.
+
+## Rider pallet truck: Raymond 8510 center rider (Andrew, 2026-12-04)
+- No public Raymond training program for the 8510 was found: Raymond gives operator manuals and training through its dealers. So this module is built from Raymond's published 8510 facts (product page and product guide) and OSHA 29 CFR 1910.178 for Class III rider trucks. Your site's PIT program and the truck's operator manual win.
+- Raymond facts used: 24 V, 6,000 or 8,000 lb, 9 mph empty and 6.2 to 6.5 mph loaded, 23 in walk-through platform with padded backrest, control handle with throttle controls, PowerSteer, Lift and Go (slow until the forks are raised), automatic slowdown in turns, programmable speeds, jog button, optional rear controls on the backrest for forks-first travel, OCSS floor sensors, battery discharge indicator with lift interrupt and hour meter, electric brakes.
+- Not in Raymond's public literature, so taken from common rider pallet truck practice (check your truck's manual): where the horn and lift buttons sit on the handle, the red power disconnect and key switch positions, the exact braking feel.
+- The authentic operating part: you step onto a drivable 8510 in RIDER PARKING (east end of the main aisle) and run it with real behaviour: throttle both ways, let go to brake, reverse the throttle to plug, steering from the drive wheel so the fork end swings out in turns, Lift and Go, slowdown in turns, slower loaded and forks first, forks that lift about 6 in, battery drain with lift interrupt, a live display (battery, hour meter, speed, messages), collisions with racks and people.
+- The route: power up (disconnect, step on, key), brake test, Lift and Go, tractor first west along the main aisle (horn and a walking pace at the crosswalk), reverse forks first into the inbound pallet at receiving, lift (the pallet squares up on the forks), back east to STAGE 4, set it down, pull straight out, park, shut down.
+- Also: a 9-point pre-shift inspection with a random defect, and questions on who may drive, riding position, tail swing, capacity, trailers at the dock, jog and no riders, shut-down and charging.
+- Speeds for training: 5 mph empty, 4 mph loaded, 2 mph forks first, 1.5 mph with the forks fully down.
+- PC: W / S throttle, A / D steer, R / F forks, H horn. Quest: left stick throttle and steer, right stick forks, A horn.
+- Test: test/r8510.mjs runs the whole module and drives the route with the real controls (a simple autopilot).

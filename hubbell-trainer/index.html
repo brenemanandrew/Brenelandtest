@@ -1041,8 +1041,10 @@ function setDefect(id) {
   TR_.puddle.visible = id === 'insp_hyd'; TR_.crack.visible = id === 'insp_forks'; TR_.chunk.visible = id === 'insp_tires';
   TR_.blue.material.color.set(id === 'insp_lights' ? 0x222222 : 0x3060ff);
   TR_.chain.scale.y = id === 'insp_chains' ? 1.7 : 2.0;
+  try { r8Defect(id); } catch (e) { }   /* (the 8510 is built after this runs the first time) */
 }
-function inspHotspots(on) { for (const it of INSP) TR_[it.id].visible = on; }
+const inspList = () => { const st = cur(); return (st && st.list) || INSP; };   /* the forklift's points, or the step's own list (the 8510) */
+function inspHotspots(on, list = INSP) { for (const it of list) TR_[it.id].visible = on; }
 /* the pallet the forklift module moves */
 const recvPallet = makePallet(2); scene.add(recvPallet);
 recvPallet.position.set(-23, 0, 14.5); movable(recvPallet);
@@ -1051,13 +1053,179 @@ function resetTruck() {
   F.pos.set(28, 0, 5.5); F.heading = 0; F.v = 0; F.steer = 0; F.h = .05; F.tilt = 0; F.onboard = false; F.honkT = -99; F.inserted = null; F.lookYaw = 0; F.prevIn = {};
   if (F.load) { scene.attach(F.load); F.load = null; }
   for (const s of Object.values(SLOTS)) if (PALLETS.includes(s.filled)) s.filled = null;
-  setDefect(null); inspHotspots(false); placeTruck();
+  setDefect(null); inspHotspots(false); placeTruck(); try { r8Reset(); } catch (e) { }
 }
 function placeTruck() {
   truck.position.copy(F.pos); truck.rotation.y = F.heading;
   TR_.carriage.position.y = F.h; TR_.mast.rotation.x = -F.tilt;
   truck.updateMatrixWorld(true);
 }
+/* ============================================================
+   RAYMOND 8510 CENTER RIDER PALLET TRUCK (Andrew, 2026-12-04): powered equipment training.
+   Facts from Raymond's published 8510 literature (product page and product guide, 2021): 24 V battery, 6,000 or 8,000 lb capacity,
+   travel 9 mph unloaded and 6.2 to 6.5 mph loaded, 23 in cushioned walk-through platform with a padded backrest, an intuitive control handle
+   with throttle controls, PowerSteer, Lift and Go (travel speed held down until the forks are raised), automatic slowdown in turns,
+   programmable travel speeds, a jog button for walking beside the truck, rear controls on the backrest for forks-first travel (option),
+   OCSS floor sensors that stop travel unless you stand in the riding position (option), a battery discharge indicator with lift interrupt
+   and hour meter, and electric brakes. The rules are OSHA 29 CFR 1910.178 (Class III rider trucks). Button positions on the handle
+   follow common rider pallet truck practice; your truck's operator manual wins.
+   Truck layout: forks to local +z, the operator stands facing local -z (tractor first), the drive wheel steers under the power unit.
+   ============================================================ */
+const R8 = { g: new THREE.Group(), forks: new THREE.Group(), handle: new THREE.Group(), grips: [], power: false, key: false, batt: 80, hours: 4312.6, park: { x: 27.6, z: 11.0, h: Math.PI / 2 }, liftCut: false, dispT: 0, jog: false };
+const R8_WB = 2.45, R8_ZL = 1.35, R8_HMAX = .16, R8_HLOW = .01;   /* drive wheel to load wheels; fork raise about 6 in */
+const R8_SPEED = { empty: 2.24, loaded: 1.79, forks: .89, lowered: .67 };   /* this training's programmed speeds (m/s): 5 mph, 4 mph, 2 mph forks first, 1.5 mph with forks fully lowered (Lift and Go) */
+scene.add(R8.g);
+{
+  const red = M(0xc42b25), dk = M(0x1b1b1b), gr = M(0x5d6166), st = M(0x2a2a2a), g = R8.g, pad = M(0x262626, { roughness: .9 });
+  /* the power unit in front of you: drive unit, hood, the control handle */
+  box(.9, .62, .62, red, 0, .08, -1.08, g); box(.86, .06, .58, dk, 0, .7, -1.08, g); box(.9, .1, .1, dk, 0, .08, -1.42, g);   /* bumper */
+  const dw = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .13, 18), dk); dw.rotation.z = Math.PI / 2; dw.position.set(0, .17, -1.1); g.add(dw); R8.driveWheel = dw;
+  for (const x of [-.36, .36]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .06, 12), dk); c.rotation.z = Math.PI / 2; c.position.set(x, .06, -.85); g.add(c); }   /* casters */
+  /* the operator compartment: walk-through platform with its mat, side guards, padded backrest */
+  box(.86, .08, .6, gr, 0, .07, -.45, g); const mat = box(.6, .012, .5, pad, 0, .15, -.45, g); R8.mat = mat;
+  for (const x of [-.44, .44]) { box(.04, .9, .04, dk, x, .15, -.74, g); box(.04, .04, .32, dk, x, 1.03, -.58, g); }
+  box(.9, 1.0, .1, red, 0, .15, -.1, g); box(.6, .4, .06, pad, 0, .75, -.17, g); box(.6, .14, .06, pad, 0, 1.17, -.17, g);   /* backrest, padded */
+  box(.9, .5, .38, red, 0, .15, .1, g); box(.92, .04, .4, dk, 0, .65, .1, g);   /* battery compartment */
+  box(.8, .45, .05, dk, 0, .69, .28, g); for (const x of [-.3, -.1, .1, .3]) box(.04, .45, .04, dk, x, .69, .3, g);   /* load backrest */
+  /* the forks: they raise about 6 in; load wheels near the tips */
+  g.add(R8.forks);
+  for (const x of [-.27, .27]) { box(.17, .075, 1.22, st, x, 0, .91, R8.forks); box(.17, .03, .1, st, x, .0, 1.55, R8.forks).rotation.x = .25;
+    for (const z of [1.3, 1.42]) { const lw = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .07, 12), M(0x8a8a8a)); lw.rotation.z = Math.PI / 2; lw.position.set(x, .045, z); g.add(lw); } }
+  /* the control handle: on a column at the front, chest high */
+  R8.handle.position.set(0, .72, -.86); g.add(R8.handle);
+  box(.06, .45, .06, dk, 0, 0, 0, R8.handle);
+  const head = new THREE.Group(); head.position.set(0, .48, .02); R8.handle.add(head); R8.head = head;
+  box(.36, .06, .1, dk, 0, -.03, 0, head);
+  for (const sx of [-1, 1]) { const grip = new THREE.Group(); grip.position.set(sx * .2, 0, 0); head.add(grip); R8.grips.push(grip); const gm = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .12, 12), M(0x333333)); gm.rotation.z = Math.PI / 2; grip.add(gm);
+    box(.02, .07, .04, M(0xd8d8d8), sx * .03, .01, -.03, grip); }   /* throttle butterflies: roll them away from you to go tractor first, toward you for forks first */
+  const btn = (c, x, y, z) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .012, 12), M(c)); b.position.set(x, y, z); head.add(b); return b; };
+  R8.hornBtn = btn(0xd42020, 0, .01, .03); btn(0x3a7bd5, -.07, .01, .03); btn(0x3a7bd5, .07, .01, .03);   /* horn in the middle, lift and lower */
+  /* the display: battery discharge indicator, hour meter, messages */
+  R8.dispC = document.createElement('canvas'); R8.dispC.width = 256; R8.dispC.height = 128; R8.dispT = new THREE.CanvasTexture(R8.dispC);
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(.2, .1), new THREE.MeshBasicMaterial({ map: R8.dispT })); disp.position.set(0, .78, -1.05); disp.rotation.x = -.7; disp.rotation.y = Math.PI; g.add(disp);
+  /* key switch and the red emergency power disconnect */
+  const key = box(.05, .05, .02, M(0x777777), .3, .74, -.83, g); reg(key, 'r8_key', '8510 key switch'); R8.keyM = key;
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .05, 16), M(0xd42020)); disc.position.set(-.3, .79, -.86); g.add(disc); R8.disc = disc; reg(disc, 'r8_disc', 'Emergency power disconnect (red)');
+  const plate = label('RAYMOND 8510\nCAP 6000 LB\n24 V', .22, .14); plate.position.set(.452, .45, -.25); plate.rotation.y = Math.PI / 2; g.add(plate);
+  const name = label('8510', .26, .1, { bg: '#c42b25', fg: '#fff', border: false }); name.position.set(0, .45, -1.395); name.rotation.y = Math.PI; g.add(name);
+  const step = box(.7, .9, .55, HIDDEN, 0, .15, -.45, g); reg(step, 'r8_platform', '8510 operator platform');
+  /* defect looks */
+  R8.wrap = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .08, 12), M(0xeeeeee, { transparent: true, opacity: .8 })); R8.wrap.rotation.z = Math.PI / 2; R8.wrap.position.set(.27, .045, 1.36); g.add(R8.wrap);
+  R8.chunk = box(.06, .1, .1, M(0x5d6166), 0, .1, -1.27, g); R8.puddle = new THREE.Mesh(new THREE.CircleGeometry(.35, 20), new THREE.MeshStandardMaterial({ color: 0x3a2a10, roughness: .1, metalness: .3 })); R8.puddle.rotation.x = -Math.PI / 2; R8.puddle.position.set(0, .006, .2); g.add(R8.puddle);
+  R8.cable = box(.05, .05, .25, M(0xc87533), .47, .3, .1, g);
+  const hot = (id, name, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfddb33, transparent: true, opacity: .85 })); m.position.set(x, y, z); g.add(m); reg(m, id, name); TR_[id] = m; };
+  hot('r8i_forks', 'Forks and load wheels', .45, .15, 1.3); hot('r8i_drive', 'Drive tire', .5, .2, -1.15); hot('r8i_handle', 'Control handle and throttle', .15, 1.3, -.86); hot('r8i_horn', 'Horn', -.1, 1.3, -.86);
+  hot('r8i_disc', 'Emergency power disconnect', -.3, .95, -.86); hot('r8i_batt', 'Battery, cables, charge', .5, .5, .1); hot('r8i_plat', 'Platform and floor sensors', 0, .3, -.45);
+  hot('r8i_leak', 'Under the truck: leaks', -.5, .1, .4); hot('r8i_plate', 'Data plate', .5, .7, -.25);
+}
+const R8INSP = [
+  { id: 'r8i_forks', name: 'Forks and load wheels', ok: 'Forks straight, no cracks. Load wheels turn freely, no flat spots, nothing wound around them.', bad: 'Stretch wrap is wound tight around the right load wheels. They do not turn.' },
+  { id: 'r8i_drive', name: 'Drive tire', ok: 'Drive tire whole, tread even, nothing missing.', bad: 'A chunk is missing from the drive tire.' },
+  { id: 'r8i_handle', name: 'Control handle and throttle', ok: 'You roll the throttle and let go: it springs back to neutral. Steering moves freely.', bad: 'You roll the throttle and let go: it sticks and does not spring back to neutral.' },
+  { id: 'r8i_horn', name: 'Horn', ok: 'You press it: loud and clear.', bad: 'You press it: nothing.' },
+  { id: 'r8i_disc', name: 'Emergency power disconnect', ok: 'The red disconnect is there and works: push it down and the power cuts.', bad: 'The red disconnect knob is cracked and does not latch.' },
+  { id: 'r8i_batt', name: 'Battery, cables, charge', ok: 'Connector seated, cables whole, cover closed. The battery indicator reads 80%.', bad: 'The battery cable insulation is cracked. Bare copper shows.' },
+  { id: 'r8i_plat', name: 'Platform and floor sensors', ok: 'Mat flat and whole. The floor sensors work: the truck only drives with you standing in position (you check it when you power up).', bad: 'The platform mat is torn and curling up: a trip hazard, and the floor sensor under it may not read you.' },
+  { id: 'r8i_leak', name: 'Under the truck: leaks', ok: 'Floor dry under the truck.', bad: 'Hydraulic fluid is pooling under the lift cylinder.' },
+  { id: 'r8i_plate', name: 'Data plate', ok: 'Data plate there and readable: 6,000 lb capacity, 24 V.', bad: 'The data plate is scraped off. You cannot read the capacity.' }];
+function r8Defect(id) { R8.wrap.visible = id === 'r8i_forks'; R8.chunk.visible = id === 'r8i_drive'; R8.puddle.visible = id === 'r8i_leak'; R8.cable.material.color.set(id === 'r8i_batt' ? 0xc87533 : 0x111111); R8.mat.scale.y = id === 'r8i_plat' ? 4 : 1; R8.mat.rotation.x = id === 'r8i_plat' ? .12 : 0; }
+/* the pallet you move with it, and where it goes */
+const r8Pallet = makePallet(2); r8Pallet.position.set(-17.7, 0, 15.3); scene.add(r8Pallet); r8Pallet.userData.r8 = true;
+const R8DROP = { x: 19.6, z: 11.55 }, R8PICK = { x: -17.7, z: 15.3 }, R8PARK = [26.0, 29.4, 10.3, 11.7];
+{ floorPaint([R8DROP.x - .8, R8DROP.x + .8, R8DROP.z - .75, R8DROP.z + .75], 0x2a6fd6); floorPaint([R8DROP.x - .68, R8DROP.x + .68, R8DROP.z - .63, R8DROP.z + .63], C.conc, .004); floorText('STAGE 4', R8DROP.x, R8DROP.z + .3, 1.1, .35, 0, { fg: '#2a6fd6' });
+  const P = R8PARK; floorPaint(P, 0xc42b25); floorPaint([P[0] + .12, P[1] - .12, P[2] + .12, P[3] - .12], C.conc, .004); floorText('RIDER PARKING', (P[0] + P[1]) / 2, P[3] + .3, 1.8, .3, 0, { fg: '#c42b25' }); }
+function r8Reset() {
+  F.kind = 'fork'; R8.power = false; R8.key = false; R8.batt = 80; R8.liftCut = false; R8.jog = false;
+  Object.assign(R8, { pos: new THREE.Vector3(R8.park.x, 0, R8.park.z), heading: R8.park.h, v: 0, steer: 0, h: R8_HLOW, load: null, inserted: null, odo: 0, forksRun: 0 });
+  if (r8Pallet.parent !== scene) scene.attach(r8Pallet); r8Pallet.position.set(R8PICK.x, 0, R8PICK.z); r8Pallet.rotation.set(0, 0, 0);
+  for (const it of R8INSP) TR_[it.id].visible = false; r8Defect(null); r8Place(); r8Display();
+}
+function r8Place() { R8.g.position.copy(R8.pos); R8.g.rotation.y = R8.heading; R8.forks.position.y = R8.h; R8.handle.rotation.y = -R8.steer * .5; R8.driveWheel.rotation.y = R8.steer;
+  R8.grips.forEach(g => { g.rotation.x = -(R8.thr || 0) * .5; }); R8.disc.position.y = R8.power ? .79 : .76; R8.g.updateMatrixWorld(true); }
+function r8Display(msg) {
+  const c = R8.dispC.getContext('2d'); c.fillStyle = '#0b1a10'; c.fillRect(0, 0, 256, 128);
+  if (!R8.power || !R8.key) { R8.dispT.needsUpdate = true; return; }
+  c.fillStyle = '#7dff9a'; c.font = 'bold 26px monospace'; c.fillText(`BATT ${Math.round(R8.batt)}%`, 10, 32);
+  for (let i = 0; i < 10; i++) { c.fillStyle = i < Math.round(R8.batt / 10) ? (R8.batt < 25 ? '#ff5050' : '#7dff9a') : '#1d3a25'; c.fillRect(150 + i * 10, 12, 8, 22); }
+  c.fillStyle = '#7dff9a'; c.font = '20px monospace'; c.fillText(`HRS ${R8.hours.toFixed(1)}`, 10, 64); c.fillText(`${(Math.abs(R8.v) * 2.237).toFixed(1)} MPH`, 140, 64);
+  c.fillStyle = '#ffd34d'; c.font = 'bold 20px monospace'; c.fillText(msg || R8.msg || '', 10, 104); R8.dispT.needsUpdate = true;
+}
+function r8Mount() {
+  if (!R8.power) { toast('Connect the red power disconnect first (pull it up).', 'info', 2.4); }
+  F.kind = 'rider'; F.onboard = true; F.lookYaw = 0; Object.assign(F, { v: 0, honkT: -99, prevIn: {}, lastV: {} });
+  const xr = renderer.xr.isPresenting; F.seat = { x: xr ? camera.position.x : 0, z: xr ? camera.position.z : 0, yaw: headYaw() };
+  if (!xr) camera.position.set(0, EYE, 0); r8Sync();
+}
+function r8Dismount() {
+  F.onboard = false; F.kind = 'fork'; R8.v = 0; const p = R8.g.localToWorld(new THREE.Vector3(-1.0, 0, -.45)); rig.position.set(p.x, COMFORT.seatY, p.z); yaw = R8.heading; rig.rotation.y = yaw;
+  if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0);
+}
+function r8Sync() { F.pos.copy(R8.pos); F.v = R8.v; F.h = R8.h; F.load = R8.load ? true : null; }   /* the shared rules, the people and the HUD read F */
+function r8Rig() {   /* you stand on the platform facing the handle (tractor first) */
+  const at = R8.g.localToWorld(_v.set(0, .15, -.45)), sx = F.seat || { x: 0, z: 0, yaw: 0 };
+  if (renderer.xr.isPresenting) { const ry = R8.heading - sx.yaw, [ox, oz] = rotXZ(sx.x, sx.z, ry); rig.rotation.y = ry; rig.position.set(at.x - ox, .15, at.z - oz); }
+  else { rig.position.set(at.x, .15, at.z); camera.rotation.set(pitch, 0, 0, 'YXZ'); rig.rotation.y = R8.heading + F.lookYaw; }
+}
+const R8_CIRCLES = [[-1.05, .5], [-.4, .48], [.1, .48], [.75, .4], [1.3, .4]];
+function r8Hits(x, z, h) { const P = new THREE.Vector3(), m = new THREE.Matrix4().makeRotationY(h); for (const [lz, r] of R8_CIRCLES) { P.set(0, 0, lz).applyMatrix4(m); const px = x + P.x, pz = z + P.z;
+  const why = hitsSolid(px, pz, r, 'truck') ? 'solid' : lz < .5 && truck.visible && Math.hypot(px - truck.position.x, pz - truck.position.z) < r + 1.0 ? 'equipment' : (hitsDyn(px, pz, r, 'truck', px, pz) || {}).kind || (hitsDyn(px, pz, r, 'truck', px, pz) ? 'equipment' : null);
+  if (why) { R8.lastHit = { lz, why, at: [+px.toFixed(2), +pz.toFixed(2)] }; return why; } } return null; }
+function driveR8(dt) {
+  const inp = truckInput(); if (inp.horn) honk();
+  if (!R8.power || !R8.key) { R8.v = 0; R8.thr = 0; if (Math.abs(inp.t) > .3 && now() - (R8.offT || 0) > 3) { R8.offT = now(); toast(!R8.power ? 'No power: the red disconnect is down.' : 'Turn the key on.', 'info', 2); } r8Place(); r8Sync(); return; }
+  R8.thr = inp.t;
+  /* the programmed speeds: Lift and Go holds it slow until the forks come up off the bottom; loaded and forks-first are slower; it slows itself in turns */
+  const lowered = R8.h <= R8_HLOW + .005, loaded = !!R8.load; let cap = inp.t >= 0 ? (loaded ? R8_SPEED.loaded : R8_SPEED.empty) : R8_SPEED.forks;
+  if (lowered) cap = Math.min(cap, R8_SPEED.lowered); cap *= 1 - .45 * Math.min(1, Math.abs(R8.steer) / .7);
+  R8.msg = lowered && Math.abs(inp.t) > .2 ? 'LIFT & GO: RAISE FORKS' : R8.batt < 20 ? 'LOW BATT: LIFT OFF' : '';
+  const tgt = inp.t * cap, plug = R8.v !== 0 && Math.sign(tgt) !== Math.sign(R8.v) && tgt !== 0, acc = plug ? 3.0 : tgt === 0 ? 1.6 : 1.2;   /* let go: electric braking; reverse the throttle: plugging, a harder stop */
+  R8.v += Math.max(-acc * dt, Math.min(acc * dt, tgt - R8.v)); if (Math.abs(R8.v) < .02 && tgt === 0) R8.v = 0;
+  R8.steer += (inp.s * .9 - R8.steer) * Math.min(1, dt * 6);   /* PowerSteer: light and quick */
+  if (Math.abs(R8.v) > .4) R8.bt0 = true; if (R8.bt0 && R8.v === 0 && Math.abs(inp.t) < .1) R8.brakeOK = true;   /* the brake test: moving, then let go and stopped */
+  /* the load wheels at the fork tips roll straight; the drive wheel under the power unit steers (v > 0 = tractor first, toward local -z) */
+  const old = { x: R8.pos.x, z: R8.pos.z, h: R8.heading }, fx = Math.sin(R8.heading), fz = Math.cos(R8.heading);
+  const ax = R8.pos.x + fx * R8_ZL - fx * R8.v * dt, az = R8.pos.z + fz * R8_ZL - fz * R8.v * dt;
+  R8.heading += R8.v * Math.tan(R8.steer) / R8_WB * dt;
+  R8.pos.x = ax - Math.sin(R8.heading) * R8_ZL; R8.pos.z = az - Math.cos(R8.heading) * R8_ZL;
+  const hit = r8Hits(R8.pos.x, R8.pos.z, R8.heading) || r8LoadHit();
+  if (hit === 'pallet' && Math.abs(R8.v) <= .55) { if (now() - (R8.pT || 0) > 3) { R8.pT = now(); toast(R8.v > 0 ? 'The forks are still in the pallet: pull straight out before you turn.' : 'Line up with the pallet pockets, forks flat on the floor.', 'info', 2.4); } }
+  else if (hit) { if (Math.abs(R8.v) > .4) violation(hit === 'person' ? 'Struck a pedestrian. Always stop for people on foot.' : hit === 'pallet' ? 'Rammed the pallet with the forks. Line up square and creep in.' : 'Struck a rack, wall or equipment. Watch the fork end swing out in turns.', 'r8hit');
+    R8.pos.x = old.x; R8.pos.z = old.z; R8.heading = old.h; R8.v = 0; }
+  if (R8.v < -.05) R8.forksRun += Math.abs(R8.v) * dt; else if (R8.v > .05) R8.forksRun = 0;
+  R8.odo += Math.abs(R8.v) * dt; R8.batt = Math.max(5, R8.batt - Math.abs(R8.v) * dt * .004); R8.hours += dt / 3600;
+  /* the forks: lift and lower; the battery's lift interrupt stops lifting when it is low */
+  const prevH = R8.h; if (inp.l > .2 && R8.batt < 20) { if (now() - (R8.cutT || 0) > 3) { R8.cutT = now(); toast('Lift interrupt: the battery is too low to lift. Take it to charge.', 'bad', 3); } }
+  else R8.h = Math.max(R8_HLOW, Math.min(R8_HMAX, R8.h + inp.l * .12 * dt));
+  r8Place(); r8Pallets(prevH); r8Rules(); r8Sync();
+  if ((R8.dispTk = (R8.dispTk || 0) + dt) > .25) { R8.dispTk = 0; r8Display(); }
+}
+function r8Clear() { const p = r8Pallet; if (p.parent !== scene) return true; for (const x of [-.27, .27]) for (let z = .35; z <= 1.55; z += .2) { const l = p.worldToLocal(R8.g.localToWorld(_w.set(x, 0, z))); if (Math.abs(l.x) < .62 && Math.abs(l.z) < .52) return false; } return true; }
+function r8LoadHit() {   /* the fork tips into the end of a pallet that is not lined up with the pockets */
+  if (R8.load) return null; const p = r8Pallet; if (p.parent !== scene) return null;
+  for (const x of [-.27, .27]) for (const z of [1.5, 1.0, .5]) { const l = p.worldToLocal(R8.g.localToWorld(_w.set(x, 0, z))); if (Math.abs(l.z) < .5 && Math.abs(l.x) < .6) { const ax = Math.abs(l.x); if (!(ax > .06 && ax < .49) || R8.h > .03) return 'pallet'; } }
+  return null;
+}
+function r8Pallets(prevH) {
+  const p = r8Pallet;
+  if (!R8.load) {
+    const tips = [-.27, .27].map(x => p.worldToLocal(R8.g.localToWorld(_w.set(x, 0, 1.1)).clone())), heel = p.worldToLocal(R8.g.localToWorld(_w.set(0, 0, .35)).clone());
+    const inside = tips.every(t => Math.abs(t.z) < .5 && Math.abs(t.x) > .06 && Math.abs(t.x) < .49); R8.inserted = inside ? p : null; R8.depth = inside ? 1.0 - Math.max(0, Math.min(1, Math.abs(heel.z) - .5)) : 0;
+    if (inside && R8.h > prevH && R8.h > .025) {
+      if (Math.abs(heel.z) > .62) { mistake('Drive the forks in all the way, until the pallet touches the load backrest, before you lift.'); R8.h = prevH; return; }
+      R8.forks.attach(p); R8.load = p; const ey = new THREE.Euler().setFromQuaternion(p.quaternion, 'YXZ').y; p.rotation.set(0, Math.round(ey / Math.PI) * Math.PI, 0); p.position.x = 0; good('Load on the forks.');   /* it squares up on the forks as it lifts */
+    }
+  } else if (R8.h <= .025 && R8.h < prevH) { scene.attach(R8.load); const e = new THREE.Euler().setFromQuaternion(R8.load.quaternion, 'YXZ'); R8.load.rotation.set(0, e.y, 0); R8.load.position.y = 0; R8.load = null; good('Pallet set down.'); }
+}
+const R8CROSS = [7.0, 9.1, 8.6, 12.4];   /* the crosswalk where the main aisle crosses the green walkway */
+function r8Rules() {
+  const sp = Math.abs(R8.v), inC = inRect(R8.pos.x, R8.pos.z, R8CROSS);
+  if (inC && !F.prevIn.c) { if (now() - F.honkT > 6) violation('No horn at the crosswalk. Stop, look, sound the horn, then cross.', 'r8horn'); if (sp > 1.0) violation('Too fast into the crosswalk. Slow to a walk.', 'r8slow'); }
+  F.prevIn.c = inC;
+  const w = ZONE.walkway, inW = R8.pos.x + .5 > w[0] && R8.pos.x - .5 < w[1] && R8.pos.z > w[2] && R8.pos.z < w[3];
+  if (inW && !F.prevIn.w) violation('PIT in the pedestrian walkway.', 'walk'); F.prevIn.w = inW;
+  if (R8.forksRun > 12) { R8.forksRun = 0; mistake('Long run forks first. For distance, travel tractor first: you see where you are going and the load trails.'); }
+}
+r8Reset();
 resetTruck();
 
 /* ============================================================
@@ -1225,12 +1393,12 @@ function showStep() {
   else if (st.type === 'place' && !st.auto) btns = [{ icon: 'ok', label: st.btn || 'Check the pallet', hot: true, fn: placeCheck }, { icon: 'again', label: 'Put the boxes back', fn: physResetBoxes }];
   const dn = st.type === 'rf' ? DEV[st.dev].name : '';
   const doing = { rf: `Work it on the ${dn}.` + (renderer.xr.isPresenting ? '' : TOUCH.on ? ' Tap its keys, on the device or on the copy below.' : ' PC: click its keys (copy below), or use the keyboard: digits, P, K, D, Enter, Backspace, F1 to F8.'), interact: 'How: go to the thing under the yellow arrow. ' + howUse(), scan: renderer.xr.isPresenting ? 'Hold the scanner, point it at the barcode and pull the trigger.' : 'Point at the barcode and pull the trigger (PC: click it).', carry: S.held ? (renderer.xr.isPresenting ? 'Keep holding it. Take it to where it goes (yellow arrow) and let go there.' : 'You are holding it. Now go to where it goes (yellow arrow). ' + howUse()) : renderer.xr.isPresenting ? 'Walk up and grab it (grip, or pinch with your hand), then carry it to where it goes (yellow arrow).' : 'Pick it up (yellow arrow). ' + howUse(), order: 'Take them in the right order. ' + howUse(), drive: '', place: renderer.xr.isPresenting ? 'How: squat down to a low case (bend your knees, back straight), grab it with the grip or a pinch, hold it close and stand with your legs. Over 35 lb: both hands. Squat again to set it down low, lower it all the way, then let go.' : TOUCH.on ? 'How: tap a case to lift it, then tap where it goes.' : 'How: press C to crouch for low cases, click a case to lift it, aim where it goes (R turns it), click to set it down (crouch again if it goes low).',
-    inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${INSP.length}. Still to check: ${INSP.filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
+    inspect: `How: walk around the truck. Each yellow dot on it is one check (the yellow arrow shows the next). ${howUse()} A card then tells you what you see there: answer OK, or Defect.\nChecked ${Object.keys(S.inspected).length} of ${inspList().length}. Still to check: ${inspList().filter(q => !S.inspected[q.id]).map(q => q.name).join(', ')}.` }[st.type] || '';
   setPanel({ title: st.title, sub: `${m.name} · step ${S.i + 1} of ${m.steps.length}`, text: S.mode === 'assist' && st.type !== 'info' && st.type !== 'drive' ? 'Assist: work it your way. The yellow glow and the arrow show what is next.' : stxt(st) + (doing && st.type !== 'drive' ? '\n\n' + doing : ''), why: st.why || '', rf: typeof st.rf === 'function' ? st.rf() : st.rf || null, btns, foot: footText() });
   mirrorDev();
 }
 function howUse() { return renderer.xr.isPresenting ? 'Walk up and touch it with your fingertip, or grab it (grip, or pinch with your hand).' : TOUCH.on ? 'Tap it.' : 'Put the crosshair on it and click (or press E). If it says "move closer", walk up to it.'; }
-function footText() { const t = Math.round(now() - S.t0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  mistakes ${S.mistakes.length}  ·  safety ${S.viol.length}  ·  ${S.points || 0} pts` + (F.onboard ? `  ·  ${Math.abs(F.v).toFixed(1)} m/s  forks ${(F.h * 39.37).toFixed(0)} in  ${F.tilt < -.02 ? 'tilt back' : F.tilt > .02 ? 'tilt fwd' : 'level'}` : ''); }
+function footText() { const t = Math.round(now() - S.t0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  mistakes ${S.mistakes.length}  ·  safety ${S.viol.length}  ·  ${S.points || 0} pts` + (F.onboard && F.kind === 'rider' ? `  ·  ${(Math.abs(R8.v) * 2.237).toFixed(1)} mph  forks ${Math.round((R8.h - R8_HLOW) * 39.37)} in up  batt ${Math.round(R8.batt)}%${R8.msg ? '  ' + R8.msg : ''}` : F.onboard ? `  ·  ${Math.abs(F.v).toFixed(1)} m/s  forks ${(F.h * 39.37).toFixed(0)} in  ${F.tilt < -.02 ? 'tilt back' : F.tilt > .02 ? 'tilt fwd' : 'level'}` : ''); }
 function isCorrect(st, j) { return Array.isArray(st.correct) ? st.correct.includes(j) : st.correct === j; }
 function answer(j) {
   const st = cur(); if (!st || st.type !== 'choice') return;
@@ -1271,7 +1439,7 @@ function onInteract(iid, hand, hit) {
     else if (st.seq.includes(iid)) mistake(st.fb || 'Wrong order.');
     else toast(name, 'info', 1.2);
   } else if (st.type === 'inspect') {
-    const it = INSP.find(x => x.id === iid); if (!it) return toast(name, 'info', 1.2);
+    const it = inspList().find(x => x.id === iid); if (!it) return toast(name, 'info', 1.2);
     const bad = F.defect === iid;
     S.sub = { title: it.name, sub: 'Pre-shift inspection', text: 'You look: ' + (bad ? it.bad : it.ok), btns: [
       { label: 'OK', fn: () => inspAnswer(it, false) }, { label: 'Defect: report it', fn: () => inspAnswer(it, true) }], foot: footText() };
@@ -1285,7 +1453,7 @@ function inspAnswer(it, saidBad) {
   else good();
   if (bad === saidBad || bad) { S.inspected[it.id] = 1; TR_[it.id].visible = false; }
   S.sub = null;
-  if (Object.keys(S.inspected).length >= INSP.length) { inspHotspots(false); next(); } else showStep();
+  if (Object.keys(S.inspected).length >= inspList().length) { inspHotspots(false, inspList()); next(); } else showStep();
 }
 function hold(o, hand) {
   o.userData.from = { parent: o.parent, p: o.position.clone(), q: o.quaternion.clone() };
@@ -1471,6 +1639,7 @@ function classicMenu() {   /* every module in one list (Settings > All modules) 
   S.phase = 'menu'; S.mod = null; S.held = null; S.sub = null; clearSpot(); unequip(); S.riding = null; resetMovables(); resetTruck(); setupScene('menu'); huntMarkers(false);
   setPanel({ title: 'Arden DC Trainer', sub: fullName(trainee()) ? 'Trainee: ' + trainee() : 'Set your full name with Trainee (on the page)', text: 'Pick a module. Every step follows the current standard work, and each one tells you why.', btns: [
     { icon: 'forklift', label: 'Forklift (PIT): inspect, drive, put away', fn: () => brief('pit') },
+    { icon: 'forklift', label: 'Rider pallet truck (Raymond 8510)', fn: () => brief('r8510') },
     { icon: 'induct', label: 'Induction: EWM computer + scanner', fn: () => brief('induct') },
     { icon: 'thor', label: 'Pick: Pallet Land on the THOR', fn: () => brief('pick') },
     { icon: 'handheld', label: 'Pick: Flow Rack with a handheld', fn: () => brief('flow') },
@@ -1888,6 +2057,42 @@ MODS.pit = {
   ]
 };
 
+
+/* ---------- 1b. Rider pallet truck: Raymond 8510 center rider (Andrew, 2026-12-04). No public Raymond training program for the 8510 was found
+   (Raymond gives operator manuals and training through its dealers), so this one is built from Raymond's published 8510 facts and OSHA
+   29 CFR 1910.178 for Class III rider trucks. Your site's PIT program and the truck's operator manual win. ---------- */
+const r8In = () => inRect(R8.pos.x, R8.pos.z, R8PARK);
+MODS.r8510 = {
+  id: 'r8510', name: 'Rider pallet truck (Raymond 8510)', start: { x: 24.6, z: 10.4, yaw: -Math.PI / 2 },
+  target: 'zero safety calls and a clean evaluation. A rider pallet truck is a powered industrial truck: same rules as a forklift.',
+  setup() { r8Reset(); setDefect(Math.random() < .8 ? R8INSP[Math.floor(Math.random() * R8INSP.length)].id : null); },
+  steps: [
+    info('The Raymond 8510', 'A center rider pallet truck: you stand in the walk-through compartment in the middle, facing the control handle, with the forks behind your back. It moves full pallets over long runs and is used for low-level order picking.\n\nThe 8510 (Raymond): 24 V battery, 6,000 or 8,000 lb capacity, up to 9 mph empty and 6.2 to 6.5 mph loaded. This one is programmed slower for training. The forks lift about 6 in: just enough to clear the floor.\n\nThis module: who may drive, the pre-shift inspection, powering up, the controls, a brake test, picking up a pallet, the crosswalk, setting the pallet down in a staging lane, parking and shutting down.', 'Know the truck before you touch it.'),
+    choice('Who may drive it', 'Who may operate the 8510?', ['Anyone who can drive a forklift', 'Only operators trained and evaluated on this type of truck, by the site', 'Anyone, for short moves', 'Anyone the lead asks when it is busy'], 1, 'OSHA 1910.178(l): training plus a hands-on evaluation for each type of truck, a re-evaluation at least every 3 years, and refresher training after an accident, a near miss, unsafe driving or a different type of truck.', { critical: true, fb: ['A forklift card does not cover a different type of truck. You need this one on it.', '', 'Short moves still need training.', 'Being busy never changes who is qualified.'] }),
+    act('Walk to the truck', 'The 8510 is parked in RIDER PARKING (red outline) at the east end of the main aisle. Walk to it. Use any yellow dot on it to start the inspection.', 'r8i_forks', 'Inspect before every shift, with the truck parked and the power off.', { target: R8INSP.map(q => q.id), enter() { inspHotspots(true, R8INSP); }, onHit() { } }),
+    { type: 'inspect', list: R8INSP, title: 'Pre-shift inspection', text: 'Check all 9 points before the truck moves: forks and load wheels, drive tire, control handle, horn, emergency disconnect, battery, platform and floor sensors, leaks, data plate. One of them may have a defect today.', why: 'A defect found at the start of the shift is a work order. The same defect found in the aisle is an incident.', enter() { inspHotspots(true, R8INSP); S.inspected = {}; } },
+    choice('You found a defect', 'The truck failed inspection. What do you do?', ['Use it carefully and report it at break', 'Tag it out of service, leave it parked, tell your lead, take another truck', 'Fix it yourself so you can start', 'Use it, the next shift will catch it'], 1, 'OSHA 1910.178(p)(1): a truck that needs repair, is defective or unsafe is taken out of service until it is fixed.', { critical: true, skipIf: () => !F.defect, fb: ['Driving a known defect is how incidents happen.', '', 'Operators do not repair trucks.', 'Never pass a defect on.'], onDone() { setDefect(null); toast('Truck tagged out. A spare 8510 is assigned.', 'good', 3); } }),
+    act('Power on', 'Pull the red emergency power disconnect up (it is on the left of the power unit, in front of you).', 'r8_disc', 'The red disconnect cuts all power. Down = off. Know where it is before you need it.', { onHit() { R8.power = true; r8Place(); good('Power connected.'); } }),
+    act('Step on', 'Step into the operator compartment: face the handle, both feet on the platform mat.', 'r8_platform', 'The floor sensors (OCSS) only let the truck travel when you are standing in the riding position.', { onHit() { r8Mount(); } }),
+    act('Key on', 'Turn the key switch on (right of the handle). The display comes on: battery charge and hour meter.', 'r8_key', 'Check the battery reading every time you power up.', { onHit() { R8.key = true; r8Display(); good(); } }),
+    choice('The battery display', 'The display reads BATT 80%. When does the truck go to the charger?', ['When it stops moving', 'When the indicator gets low (about 20%): the lift interrupt will soon stop the forks lifting. Take it to charge before then', 'Only at the end of the week', 'Whenever someone else needs a charger'], 1, 'The 8510 has a battery discharge indicator with lift interrupt: run it flat and the forks stop lifting, often with a load on them in an aisle. Run it down too far and you damage the battery.', { fb: ['By then it is stuck where it died.', '', 'Charge by the indicator, not the calendar.', 'Charge by the indicator.'] }),
+    info('The controls', 'The control handle in front of you:\n- Throttle butterflies on both grips: roll them away from you to travel tractor first (the way you face), toward you to travel forks first. Further = faster.\n- Let go: the truck brakes to a stop by itself (electric braking). Roll the other way: plugging, a harder stop.\n- Turn the handle to steer (PowerSteer: light). The truck slows itself in turns.\n- Horn: the red button in the middle. Lift and lower: the blue buttons.\n- Lift and Go: with the forks all the way down the truck stays slow. Raise them a little to travel.\n\nPC: W / S throttle (tractor first / forks first), A / D steer, R / F forks up / down, H horn.\nQuest: left stick throttle and steer, right stick up / down for the forks, A for the horn.', 'Hands on the handle and feet on the platform whenever the truck moves.'),
+    choice('Riding position', 'While the truck moves, where are your hands and feet?', ['Both feet on the platform, hands on the handle, nothing outside the truck', 'One foot hanging out so you can step off fast', 'One hand on the rack to steady yourself', 'Sitting on the backrest'], 0, 'Feet outside the compartment get crushed against racks and dock edges. The floor sensors stop travel if you are out of position, but do not rely on them.', { critical: true, fb: ['', 'A foot outside the truck is how feet get crushed.', 'Hands on the controls only.', 'Stand in the compartment.'] }),
+    drive('Brake test', 'Test the brakes before you leave the parking spot: drive tractor first slowly (W, or left stick forward) for a few feet, then let go of the throttle. It must come to a smooth stop.', () => R8.brakeOK, 'A truck that does not stop is a defect: tag it out.', { target: 'r8park', enter() { R8.brakeOK = false; R8.bt0 = false; } }),
+    drive('Lift and Go', 'Raise the forks a little (R, or right stick up). With the forks all the way down the 8510 holds you to a crawl: raise them to travel.', () => R8.h > R8_HLOW + .03, 'Raised forks keep the fork tips and load wheels off dock plates and floor joints: less wear and no bump.'),
+    choice('Tail swing', 'You turn tractor first. Which end of the truck swings wide?', ['The fork end: it sweeps out to the side opposite the turn', 'Nothing swings, the truck turns on the spot', 'Only the power unit', 'The handle'], 0, 'The 8510 steers with the drive wheel under the power unit and pivots on the load wheels near the fork tips. In a turn the fork end swings out. Check its path for racks, people and product before you turn.', { fb: ['', 'A long truck never turns on the spot.', 'The power unit follows the drive wheel; the fork end swings.', 'Watch the fork end.'] }),
+    drive('To receiving', 'Drive to the inbound pallet at the receiving dock (west end). Tractor first, forks a little up. At the crosswalk over the main aisle: stop, sound the horn (H, or A), look both ways, cross at a walk.', () => R8.pos.distanceTo(r8Pallet.getWorldPosition(new THREE.Vector3())) < 5.5, 'Pedestrians have the right of way. The crosswalk is theirs.', { target: 'r8pick', enter() { R8.forksRun = 0; } }),
+    drive('Pick up the pallet', 'Lower the forks all the way. Line up square with the open end of the pallet (the fork pockets), then creep in forks first (S, or left stick back) until the pallet touches the load backrest. Then raise the forks.', () => !!R8.load, 'Forks all the way in and centred: the load sits on the forks, not on the fork tips. Lifting with the forks half in tips the pallet.', { target: 'r8pick' }),
+    choice('Capacity', 'The data plate says 6,000 lb. The pallet label says 6,400 lb. What do you do?', ['Carry it slowly', 'Do not lift it. Get a truck rated for it or have the load split', 'Lift it with the forks only part way in', 'Carry it a short distance only'], 1, 'OSHA 1910.178(o): only stable loads within the rated capacity. Over capacity the truck steers and brakes badly and parts fail.', { critical: true, fb: ['Slow does not fix overload.', '', 'That makes it worse.', 'Short trips fail too.'] }),
+    drive('To Stage 4', 'Take the pallet to STAGE 4 (the blue square) at the east end of the main aisle, on the south side. Tractor first: the load trails and you see where you are going. Horn and a walking pace at the crosswalk. Lower the pallet onto the blue square and drive out clear of it.', () => { const q = r8Pallet.position; return !R8.load && r8Pallet.parent === scene && Math.abs(q.x - R8DROP.x) < .6 && Math.abs(q.z - R8DROP.z) < .55 && r8Clear(); }, 'Set it down square in the lane: the next driver and the dock count on the lane being clear.', { target: 'r8drop' }),
+    choice('A trailer at the dock', 'Your next load is inside a trailer at a dock door. Before you drive in:', ['Wheels chocked or the dock lock engaged, the dock plate secure, the trailer floor checked', 'Just drive in quickly', 'Only check the trailer is empty', 'Honk and go'], 0, 'OSHA 1910.178(k) and (m)(7): chock the trailer or lock it to the dock, secure the dock board, and check the floor will hold the truck and load.', { critical: true, fb: ['', 'Trailers creep away from the dock under a truck.', 'The chocks and dock plate matter most.', 'A horn does not hold the trailer.'] }),
+    choice('Jog and riders', 'When picking, you walk beside the truck and use the jog button. What is never allowed?', ['Letting a coworker ride on the forks or the battery cover', 'Jogging at a slow walk on a clear path', 'Stopping to pick from both sides', 'Using the horn'], 0, 'OSHA 1910.178(m)(3): no riders. The 8510 jog is for moving it along at a walk while you pick, path clear, never with anyone on it.', { critical: true, fb: ['', 'That is what jog is for.', 'The walk-through compartment is built for that.', 'The horn is always fine.'] }),
+    drive('Park it', 'Drive back to RIDER PARKING (red outline), past Stage 4. Lower the forks all the way and come to a full stop inside the lines.', () => r8In() && R8.h <= R8_HLOW + .005 && R8.v === 0, 'Forks down: raised forks are a trip and shin hazard.', { target: 'r8park' }),
+    choice('Shut down', 'Before you step off, the truck must be:', ['Forks fully lowered, throttle in neutral, key off, red disconnect pushed down', 'Forks up so the next driver is ready', 'Left on for the next person', 'Parked in the crosswalk so it is easy to find'], 0, 'OSHA 1910.178(m)(5): when you leave a truck, forks lowered, controls neutral, power off, brakes set.', { critical: true, fb: ['', 'Raised forks are a hazard.', 'Never leave it powered unattended.', 'Never in a walkway or crosswalk.'], onDone() { R8.key = false; R8.power = false; r8Place(); r8Display(); r8Dismount(); } }),
+    choice('Charging', 'The indicator is low at the end of the shift. Who may change or charge the battery, and how?', ['Trained and authorized people only, in the charging area, no smoking or flames, truck off', 'Anyone, anywhere there is an outlet', 'Only while the truck is running', 'Leave it, the next shift will do it'], 0, 'OSHA 1910.178(g): batteries are charged in the designated area by trained people; no smoking; the truck is positioned and braked.', { fb: ['', 'Charging gives off hydrogen. Only the charging area.', 'Power off to charge.', 'Charge it now so it is ready.'] })
+  ]
+};
+
 /* ---------- device steps ---------- */
 const rf = (dev, title, text, scr, o = {}) => ({ type: 'rf', dev, title, text, scr, ...o });
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -2118,7 +2323,7 @@ const edgeArrow = new THREE.Group(); { const em = new THREE.MeshStandardMaterial
 function fxTargetPos(st) {   /* where the current step wants you: a world point, or null */
   if (!st) return null;
   let tgt = st.type === 'carry' && S.held ? st.dest : st.type === 'carry' ? st.item : st.target;
-  if (st.type === 'inspect') { const nx = INSP.find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; }
+  if (st.type === 'inspect') { const nx = inspList().find(q => !S.inspected[q.id]); tgt = nx ? nx.id : null; }
   if (st.type === 'rf') { const d = DEV[st.dev], f = d.scr.fields[d.scr.focus]; tgt = f && !f.ok && f.via === 'scan' && typeof f.expect === 'string' ? 'bc:' + f.expect : (st.dev === 'mc' || (S.riding && st.dev.startsWith('thor'))) ? null : 'dev:' + st.dev; }
   if (st.type === 'order') tgt = st.seq[S.k];
   if (st.type === 'place') { const left = PHYS.world && !anyHeld() ? PHYS.items.find(it => { const b = caseBox(it); return !(Math.abs(b.ctr.x) < .6 && Math.abs(b.ctr.z) < .5 && b.bb.min.y > .09); }) : null; tgt = left ? left.id : st.pallet; }   /* the next case still off the pallet, else the pallet */
@@ -2200,6 +2405,7 @@ function setSeated(on) { COMFORT.seatY = on ? .45 : 0; LS.setItem('arden.trainer
    BEFORE A MODULE: a briefing card (what you will do, how it is scored) and the choice of practice or check-off.
    ============================================================ */
 const BRIEF = {
+  r8510: ['Inspect and drive a Raymond 8510 center rider pallet truck.', 'Who may drive, the 9-point inspection, power up, the controls, a brake test, Lift and Go, tail swing, picking up a pallet, the crosswalk, capacity, staging, docks, no riders, parking, shut-down and charging.'],
   pit: ['Inspect a sit-down forklift, drive it safely, put a pallet away at height and park it.', 'Who may drive, the 8-point pre-shift inspection, mounting, the drive to the inbound dock, picking up a pallet, the intersection, the put-away on P104 level B, parking and shut-down.'],
   induct: ['Give orders their totes so the pickers can start.', 'Tote Induct in EWM, oldest order first, tote colours by wave, cones, the induction flow rack, moving completed totes, keeping the line stocked.'],
   pick: ['Pick a Pallet Land order from the THOR.', 'THOR check, 415 log-in, the zone, the tote, location and product scans, the count, building the pallet, a short pick (Non Conf), staging, F1 F1 Save.'],
@@ -2326,7 +2532,7 @@ const arSpot = st => arPick(arSpots(st));
    x = right of the middle of the front edge, z = back from it, y = above the bench top. v 2: layouts saved for the old bench are not used. */
 const DEFAULT_STATION = { v: 2, bench: { w: 2.05, d: .75, h: .9 }, items: {
   scale: { x: -.55, z: .32, y: 0 }, infeed: { x: .62, z: .42, y: .101, tilt: 13.5 }, outfeed: { x: -.32, z: .96, y: -.06 }, screen: { x: -.2, z: .62, y: .55 }, keyboard: { x: 0, z: .5, y: .3 },
-  scanner: { x: -.05, z: .6, y: 0 }, printer: { x: -1.38, z: .3, y: -.03 }, product: { x: -.15, z: .42, y: 0 }, tape: { x: -.12, z: .2, y: 0 }, dunnage: { x: 1.22, z: .4, y: -.9 },
+  scanner: { x: -.05, z: .6, y: 0 }, printer: { x: -1.38, z: .3, y: -.03 }, product: { x: -.15, z: .42, y: 0 }, tape: { x: -.12, z: .2, y: 0 }, dunnage: { x: 1.28, z: -.16, y: -.9 },
   box2: { x: .2, z: .27, y: .85 }, box3: { x: .62, z: .27, y: .85 }, box4: { x: -1.35, z: .15, y: -.79 }, box6: { x: -1.35, z: .42, y: -.79 }, box8: { x: -.3, z: .27, y: .85 } } };
 /* the monitor's two mounts: an arm under the shelf (its middle about 30 cm below the shelf) or its stand on the bench (middle 27 cm up) */
 const MON_ARM = ys => ys - .3, MON_DESK = .27, monitorMount = (y, ys) => Math.abs(y - MON_ARM(ys)) < Math.abs(y - MON_DESK) ? 'arm' : 'desk';
@@ -2388,10 +2594,15 @@ function stationSet(g, it, ty, P = {}, o = {}) {
     for (const sz of [-1, 1]) box(L, .05, .03, gray, qx, top - .05, Z(qz + sz * Wd / 2), g); box(L, .05, .015, gray, qx, top, Z(qz + Wd / 2), g);
     for (let x = -L / 2 + .03; x < L / 2; x += .07) box(.035, .03, Wd - .04, rol, qx + x, top - .03, Z(qz), g);
     for (const [a, b] of [[-L / 2 + .03, -Wd / 2], [L / 2 - .03, -Wd / 2], [-L / 2 + .03, Wd / 2], [L / 2 - .03, Wd / 2]]) box(.04, ty + top - .05, .04, gray, qx + a, -ty, Z(qz + b), g); surf(qx - L / 2, qx + L / 2, qz - Wd / 2, qz + Wd / 2, top); }
-  /* the tote chute coming down from the tote line onto the slope */
-  { const wc = Math.min(.6, x1 - xb - .05), cc = (xb + x1) / 2, seg = (z0, y0, z1, y1) => { const L = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, z1 - z0), m = (z0 + z1) / 2, my = (y0 + y1) / 2;
-      const pl = box(wc, .012, L, M(0xb8bcc0, { roughness: .35, metalness: .5 }), cc, my - .006, Z(m), g); pl.rotation.x = a; for (const sx of [-1, 1]) { const r = box(.02, .07, L, gray, cc + sx * wc / 2, my, Z(m), g); r.rotation.x = a; } };
-    seg(d, R, d + .7, R + .42); seg(d + .7, R + .42, d + 1.4, R + 1.0); if (!o.props) for (const sx of [-1, 1]) box(.05, ty + R + .95, .05, tan, cc + sx * (wc / 2 + .03), -ty, Z(d + 1.35), g); }
+  /* the tote chute (Andrew, 2026-12-04): it comes in from the right side of the bench, not from behind. The totes come down from the tote line
+     behind, turn, and run in from the right onto the high part of the slope */
+  { const wc = .5, zc = Math.max(wc / 2 + .05, Math.min(d - wc / 2, (it.infeed && it.infeed.z) || d * .6)), xo = x1 + .42, yl = R * zc / d + .03, steel = M(0xb8bcc0, { roughness: .35, metalness: .5 });
+    const seg = (a, b2) => { const A = new THREE.Vector3(a[0], a[1], Z(a[2])), B = new THREE.Vector3(b2[0], b2[1], Z(b2[2])), L = A.distanceTo(B), sg = new THREE.Group();
+      sg.position.copy(A).add(B).multiplyScalar(.5); sg.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(B, A, new THREE.Vector3(0, 1, 0))); g.add(sg);
+      box(wc, .012, L, steel, 0, -.012, 0, sg); for (const sx of [-1, 1]) box(.02, .07, L, gray, sx * wc / 2, -.01, 0, sg); for (let t = -L / 2 + .06; t < L / 2; t += .12) box(wc - .04, .012, .03, rol, 0, 0, t, sg); };
+    seg([xo + wc / 2, yl + .12, zc], [x1 - .03, yl, zc]);                        /* across: in from the right, down onto the slope */
+    seg([xo, R + .95, d + .75], [xo, yl + .13, zc - wc / 2 + .02]);             /* down from the tote line at the back, to the turn */
+    if (!o.props) for (const [x, z, h] of [[xo + wc / 2 + .03, zc, yl + .12], [xo - wc / 2 - .03, zc, yl + .12], [xo + wc / 2 + .03, d + .7, R + .93], [xo - wc / 2 - .03, d + .7, R + .93]]) box(.04, ty + h, .04, tan, x, -ty, Z(z), g); }
   /* (the paper machine is one unit on wheels: it stands on the floor by itself) */
   /* anything set up where nothing holds it (moved in designer mode and let go in the air) gets a stand: a riser on the bench or a shelf,
      a small table with legs to the floor anywhere else. Nothing floats. */
@@ -2801,7 +3012,9 @@ function dynCircles(who) {
   const out = [], P = new THREE.Vector3();
   for (const t of [thor1, thor2]) if (t !== S.riding) { t.updateWorldMatrix(true, false); for (const [lz, r] of [[-.25, .6], [-1.4, .6]]) { t.localToWorld(P.set(0, 0, lz)); out.push({ x: P.x, z: P.z, r, kind: 'equipment' }); } }
   if (who === 'walk') {
-    if (!F.onboard) for (const [lz, r] of [[-.2, .85], [.95, .55]]) { truck.localToWorld(P.set(0, 0, lz)); out.push({ x: P.x, z: P.z, r, kind: 'equipment' }); }
+    if (!F.onboard || F.kind === 'rider') for (const [lz, r] of [[-.2, .85], [.95, .55]]) { truck.localToWorld(P.set(0, 0, lz)); out.push({ x: P.x, z: P.z, r, kind: 'equipment' }); }
+    if (!(F.onboard && F.kind === 'rider')) for (const [lz, r] of R8_CIRCLES) { R8.g.localToWorld(P.set(0, 0, lz)); out.push({ x: P.x, z: P.z, r: r * .9, kind: 'equipment' }); }
+    if (r8Pallet.parent === scene) out.push({ x: r8Pallet.position.x, z: r8Pallet.position.z, r: .65, kind: 'equipment' });
     for (const pal of PALLETS) if (pal.parent === scene && pal.position.y < .2) out.push({ x: pal.position.x, z: pal.position.z, r: .65, kind: 'equipment' });
   }
   if (AMB.on) for (const n of AMB.npcs) out.push({ x: n.o.position.x, z: n.o.position.z, r: n.r, kind: n.kind === 'person' ? 'person' : 'equipment' });
@@ -2952,6 +3165,7 @@ function mountTruck() {
   if (!xr) camera.position.set(0, 1.0, 0);
 }
 function dismountTruck() {
+  if (F.kind === 'rider') return r8Dismount();
   F.onboard = false; const p = truck.localToWorld(new THREE.Vector3(1.3, 0, -.3)); rig.position.set(p.x, COMFORT.seatY, p.z); yaw = F.heading + Math.PI; rig.rotation.y = yaw;
   if (!renderer.xr.isPresenting) camera.position.set(0, EYE, 0);
 }
@@ -3450,7 +3664,8 @@ const arrow = new THREE.Group(); { const am = new THREE.MeshStandardMaterial({ c
 const TARGET_POS = {
   calRing: () => new THREE.Vector3(16.2, .2, 10.6),
   recv: () => recvPallet.getWorldPosition(new THREE.Vector3()), aisleStop: () => new THREE.Vector3(-17.7, 0, 2.2),
-  slot: () => { const s = SLOTS[SLOT_T]; return new THREE.Vector3(s.x + .6, s.y, s.z); }, charger: () => new THREE.Vector3(28, 0, 5.5)
+  slot: () => { const s = SLOTS[SLOT_T]; return new THREE.Vector3(s.x + .6, s.y, s.z); }, charger: () => new THREE.Vector3(28, 0, 5.5),
+  r8pick: () => r8Pallet.getWorldPosition(new THREE.Vector3()), r8drop: () => new THREE.Vector3(R8DROP.x, 0, R8DROP.z), r8park: () => new THREE.Vector3(R8.park.x, 0, R8.park.z), r8cross: () => new THREE.Vector3(8.05, 0, 10.3)
 };
 function updateGuide(t) { updateFX(t); updateBoardPop(); hatsTick(); updateTrigger(); updateGlow(t); updateChecklist(); updateCartons(Math.min(.1, t - (updateGuide.t || t))); updateGuide.t = t; }
 /* ============================================================
@@ -3915,7 +4130,7 @@ function updatePoke() {
   const surf = []; if (isVisible(panel)) surf.push([panel, 'panel']); if (isVisible(wrist)) surf.push([wrist, 'wrist']);
   if (RING.open) for (const b of RING.btn) surf.push([b.m, 'ring:' + b.k]);
   for (const d of Object.values(DEV)) if (isVisible(d.mesh)) surf.push([d.mesh, d.id]);
-  const dots = [...INSP.map(q => TR_[q.id]), ...HUNT.map(q => q.m), CAL.button, AR.done].filter(m => isVisible(m));
+  const dots = [...INSP.map(q => TR_[q.id]), ...R8INSP.map(q => TR_[q.id]), ...HUNT.map(q => q.m), CAL.button, AR.done].filter(m => isVisible(m));
   ctrls.forEach((c, ci) => {
     const H = HANDS[ci]; if (!H.live) return; const tip = H.tipW;
     for (const m of dots) { const id = m.userData.iid, near = tip.distanceTo(m.getWorldPosition(new THREE.Vector3())) < (id.startsWith('w_') ? .3 : id === 'cal_button' || id === 'ar_done' ? .07 : .1), key = ci + 'dot' + id; if (near && !POKE.st.get(key) && !S.sub) { buzz(.35, 25); onInteract(id, c); } POKE.st.set(key, near); }   /* touch a yellow dot */
@@ -4245,7 +4460,7 @@ function tick(dt) {
     const yb = !!((XRIN.left && XRIN.left.buttons[5] && XRIN.left.buttons[5].pressed) || (XRIN.right && XRIN.right.buttons[5] && XRIN.right.buttons[5].pressed)); if (yb && !ybPrev) ringToggle(); ybPrev = yb;
   }
   document.body.classList.toggle('driving', F.onboard);
-  if (F.onboard) { driveTruck(dt); seatRig(); } else { walk(dt); headStop(); }
+  if (F.onboard) { if (F.kind === 'rider') { driveR8(dt); r8Rig(); } else { driveTruck(dt); seatRig(); } } else { walk(dt); headStop(); }
   updatePhys(dt);
   if (!renderer.xr.isPresenting && !F.onboard && !S.riding) camera.position.y += ((LIFT.crouch ? .95 : EYE) - camera.position.y) * Math.min(1, dt * 10);
   if (AMB.on) updateAmbience(dt);
@@ -4255,7 +4470,7 @@ function tick(dt) {
   if (S.phase === 'run' && st && st.type === 'drive' && st.check()) { good(); st.onDone && st.onDone(); next(); }
   hudT += dt; if (hudT > .25) { hudT = 0; if (S.phase === 'run' || S.phase === 'hunt') { P.foot = footText(); $('#hFoot').textContent = P.foot; vrFootT += .25; if (renderer.xr.isPresenting && !toastMsg && (F.onboard || vrFootT >= 1)) { vrFootT = 0; drawPanel(); } } }
 }
-renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); tick(dt); renderer.render(scene, camera); captureFrame(); });
+renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); for (let k = 0; k < (window.__fast || 1); k++) tick(dt); renderer.render(scene, camera); captureFrame(); });   /* (tests can run the clock faster) */
 
 /* ============================================================
    TRAINEE, RECORDS, EXPORT
@@ -4722,7 +4937,7 @@ function updateLight() {
 const HATS = { sessionAR: false, afterCalib: false, fade: null, welcomeT: 0 };
 const LS_HATS_USER = 'arden.hats.user';
 const HATS_CATS = [
-  ['Inbound', [['pit', 'Forklift: receive and put away']]],
+  ['Inbound', [['pit', 'Forklift: receive and put away'], ['r8510', 'Rider pallet truck: Raymond 8510']]],
   ['Safety', []],
   ['Pick', [['pick', 'Pallet Land on the THOR'], ['flow', 'Flow rack with a handheld'], ['induct', 'Induction']]],
   ['Lift', [['palletbuild', 'Build a pallet: lifting and box placement']]],
@@ -4905,6 +5120,7 @@ function hatsReport() {
 }
 /* every training starts with safety */
 const SAFETY_FIRST = {
+  r8510: 'PPE on: safety shoes and vest. Inspect the truck before you drive. Both feet on the platform and hands on the handle while it moves. Travel tractor first for distance, forks a little up. Horn at crosswalks and blind corners, pedestrians first, no riders, never over capacity.',
   pit: 'PPE on: safety shoes and vest. Inspect the truck before you drive. Seat belt on. Forks 4 to 6 in off the floor when you travel, horn at intersections and blind corners, pedestrians first, never carry a rider.',
   pick: 'Vest and safety shoes. Stand fully on the THOR platform, hands on the controls while it moves. Stop and sound the horn at aisle ends. Lift with your legs, nothing heavy above your shoulders.',
   flow: 'Vest and safety shoes. Walk, never run, and stay inside the yellow lines. Never reach into moving rollers. Hold cartons close when you lift.',
@@ -4923,7 +5139,7 @@ if (TESTING && !/[?&]intro/.test(location.search)) { classicMenu(); bootDone(); 
 else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on this screen) */   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
-window.TR = { frameLocal, arRebuildStands, designerPlace, monitorMount, STAND_FOOT, heftLb, cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
+window.TR = { r8Mount, r8Clear, r8LoadHit, SOLIDS, R8, R8INSP, F, r8Heel: () => Math.abs(r8Pallet.worldToLocal(R8.g.localToWorld(new THREE.Vector3(0, 0, .35))).z), r8Pallet, R8DROP, r8Reset, driveR8, frameLocal, arRebuildStands, designerPlace, monitorMount, STAND_FOOT, heftLb, cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
   setInput(i) { INPUT_OVERRIDE = i; }, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
