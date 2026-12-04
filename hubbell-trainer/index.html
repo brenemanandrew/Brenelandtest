@@ -466,9 +466,18 @@ function mirrorDev() {
 }
 /* tools in your hand: the scanner gun, or the handheld (which is a device) */
 const TOOL = {};
-{ const gun = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, -.04, gun); box(.04, .1, .05, M(0x333333), 0, -.1, .02, gun); TOOL.winMat = new THREE.MeshBasicMaterial({ color: 0x5a0000 }); box(.046, .03, .02, TOOL.winMat, 0, .01, -.125, gun); const trg = new THREE.Group(); trg.position.set(0, -.035, -.01); box(.014, .045, .018, M(0x1a1a1a), 0, -.045, 0, trg); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
+/* a handheld barcode scanner that reads as one (Andrew, 2026-12-04: props should be easier to understand): dark head with a yellow top stripe,
+   a rubber boot round the red window, a pistol grip leaning back, a yellow trigger, a green ready light. z0 = middle of the head, the window faces -z. */
+function scannerLook(g, z0, win) {
+  const body = M(0x2a2d31), rub = M(0x121314), yel = M(0xf2c200);
+  box(.05, .056, .15, body, 0, 0, z0, g); box(.052, .007, .09, yel, 0, .056, z0 + .015, g);
+  box(.058, .068, .028, rub, 0, -.006, z0 - .072, g); box(.046, .03, .004, win || new THREE.MeshBasicMaterial({ color: 0xb00000 }), 0, .012, z0 - .087, g);
+  const grip = box(.036, .105, .048, M(0x1b1d20), 0, -.1, z0 + .06, g); grip.rotation.x = .28; const pad = box(.038, .07, .012, rub, 0, -.085, z0 + .088, g); pad.rotation.x = .28;
+  box(.042, .014, .056, rub, 0, -.112, z0 + .085, g); box(.012, .004, .012, new THREE.MeshBasicMaterial({ color: 0x30e050 }), 0, .056, z0 + .062, g);
+}
+{ const gun = new THREE.Group(); TOOL.winMat = new THREE.MeshBasicMaterial({ color: 0x5a0000 }); scannerLook(gun, -.04, TOOL.winMat); const trg = new THREE.Group(); trg.position.set(0, -.035, -.01); box(.014, .045, .018, M(0xf2c200), 0, -.045, 0, trg); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
 function gunProp(x, y, z, id, name, parent = scene) {
-  const g = new THREE.Group(); box(.05, .06, .16, M(0x222222), 0, 0, 0, g); box(.04, .1, .05, M(0x333333), 0, -.1, .05, g); box(.046, .03, .02, M(0xc00000), 0, .01, -.085, g);
+  const g = new THREE.Group(); scannerLook(g, 0); box(.014, .04, .018, M(0xf2c200), 0, -.075, -.01, g);
   box(.22, .24, .3, HIDDEN, 0, -.13, 0, g);   /* the scanner is small: a bigger, invisible area to point at */
   g.position.set(x, y, z); parent.add(g); reg(g, id, name); g.userData.gunProp = true; movable(g); return g;
 }
@@ -486,7 +495,7 @@ function scannerPull(src) {
   const aim = h && h.point ? h.point : null; if (aim) laser(tool, aim); else { const p = tool.localToWorld(new THREE.Vector3(0, .01, -2)); laser(tool, p); }
   beep(420, .02, 'sine', .025); buzz(.15, 15);
 }
-function updateTrigger() { const on = now() < (TOOL.trigT || 0); if (TOOL.trig) TOOL.trig.rotation.x = on ? -.45 : 0; if (TOOL.winMat) TOOL.winMat.color.set(on ? 0xff3030 : 0x5a0000); }
+function updateTrigger() { if (typeof PK !== 'undefined' && PK.tote && PK.tote.userData.fill && PK.items) PK.tote.userData.fill.visible = !PK.items.visible; const on = now() < (TOOL.trigT || 0); if (TOOL.trig) TOOL.trig.rotation.x = on ? -.45 : 0; if (TOOL.winMat) TOOL.winMat.color.set(on ? 0xff3030 : 0x5a0000); }
 function laser(from, to) { const a = from.getWorldPosition(new THREE.Vector3()); laserLine.geometry.setFromPoints([a, to.clone()]); laserLine.visible = true; laserFlash = performance.now() + 350; laserDot.position.copy(to); laserDot.lookAt(camera.getWorldPosition(new THREE.Vector3())); laserDot.visible = true; }
 let laserFlash = 0;
 const laserDot = new THREE.Mesh(new THREE.PlaneGeometry(.018, .018), new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false, transparent: true, opacity: .95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); laserDot.renderOrder = 11;   /* the little square of red light where the beam lands */ laserDot.visible = false; scene.add(laserDot);
@@ -705,6 +714,56 @@ for (const [x, col, code, red] of [[-1.2, C.blue, 'T-20006'], [-.5, C.blue, 'T-2
   const d = makeDevice('mc', 'rf', .09, .135, 'Handheld (mobile computer)', 88); d.mesh.position.z = .002; mc.add(d.mesh);
   mc.position.set(-2.2, 1.05, -9.7); mc.rotation.x = -.6; scene.add(mc); movable(mc); d.group = mc; }
 
+/* ---------- props that read as what they are (Andrew, 2026-12-04) ---------- */
+/* an open blue tote: floor, four walls, a lip round the top, hand holes in the ends; full of product until it is unpacked */
+function toteLook(mat, full) {
+  const t = new THREE.Group(), W = .55, H = .3, D = .38, k = .014, hole = M(0x0d1a33);
+  box(W - .03, k, D - .03, mat, 0, 0, 0, t); box(W, H - .02, k, mat, 0, 0, D / 2 - k / 2, t); box(W, H - .02, k, mat, 0, 0, -D / 2 + k / 2, t); box(k, H - .02, D, mat, W / 2 - k / 2, 0, 0, t); box(k, H - .02, D, mat, -W / 2 + k / 2, 0, 0, t);
+  box(W + .02, .02, .03, mat, 0, H - .02, D / 2 - .005, t); box(W + .02, .02, .03, mat, 0, H - .02, -D / 2 + .005, t); box(.03, .02, D, mat, W / 2 - .005, H - .02, 0, t); box(.03, .02, D, mat, -W / 2 + .005, H - .02, 0, t);
+  for (const sx of [1, -1]) box(.004, .035, .12, hole, sx * (W / 2 + .001), H - .08, 0, t);
+  if (full) { const f = new THREE.Group(); for (let i = 0; i < 18; i++) productLook(f, -.17 + (i % 3) * .16, .015 + Math.floor(i / 6) * .052, -.06 + (Math.floor(i / 3) % 2) * .12); t.add(f); t.userData.fill = f; }
+  return t;
+}
+/* the product: small white boxes with a blue band and a printed end label */
+let PRODUCT_MAT = null;
+function productLook(g, x, y, z) {
+  if (!PRODUCT_MAT) { const ct = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#f4f4f2'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f4f9a'; c.fillRect(0, h * .62, w, h * .2); c.fillStyle = '#111'; c.font = 'bold 30px Arial'; c.fillText('WIRING DEVICE', 14, 44); c.font = '22px Arial'; c.fillText('HBL1221   1 EA', 14, 74); c.fillStyle = '#fff'; c.font = 'bold 18px Arial'; c.fillText('20A 125V', 14, h * .76); });
+    PRODUCT_MAT = new THREE.MeshStandardMaterial({ map: ct.tex, roughness: .7 }); }
+  return box(.13, .05, .1, PRODUCT_MAT, x, y, z, g);
+}
+/* a pistol tape gun: a roll of tan tape on a red frame, black handle, serrated blade and roller at the front (-z) */
+function tapeGunLook() {
+  const g = new THREE.Group(), red = M(0xc0392b), blk = M(0x1a1a1a), grey = M(0x9aa0a6);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .05, 28), M(0xc9a46a, { roughness: .35 })); roll.rotation.z = Math.PI / 2; roll.position.set(0, .11, .01); g.add(roll);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.038, .038, .052, 20), M(0x8a6a44)); core.rotation.z = Math.PI / 2; core.position.copy(roll.position); g.add(core);
+  box(.008, .1, .2, red, .03, .03, -.01, g); box(.008, .03, .2, red, -.03, .03, -.01, g); box(.068, .02, .2, red, 0, .01, -.01, g);
+  const h = box(.032, .12, .036, blk, 0, .005, .1, g); h.rotation.x = -.35; box(.07, .012, .02, grey, 0, 0, -.115, g); for (let i = -2; i <= 2; i++) box(.006, .012, .006, grey, i * .013, .006, -.126, g);
+  const pr = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .06, 14), blk); pr.rotation.z = Math.PI / 2; pr.position.set(0, .03, -.09); g.add(pr);
+  return g;
+}
+/* the label and packing-list printer: light grey body, dark output tray on top, paper in the back feeder, a small panel with a ready light. Top at 0.2 m. */
+function printerLook() {
+  const g = new THREE.Group(), body = M(0xdcdee1, { roughness: .5 }), dk = M(0x3a3d40);
+  box(.36, .17, .3, body, 0, 0, 0, g); box(.36, .03, .1, body, 0, .17, .1, g); box(.3, .012, .18, dk, 0, .17, -.04, g);
+  box(.34, .045, .006, M(0xb9bcc0), 0, .02, -.152, g); box(.12, .008, .004, dk, 0, .04, -.156, g);
+  const pnl = box(.08, .035, .012, dk, .11, .13, -.153, g); box(.008, .008, .004, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .16, .14, -.158, g);
+  const feed = box(.24, .006, .16, M(0xffffff), 0, .2, .17, g); feed.rotation.x = -.7; const fb = box(.26, .006, .14, M(0xc4c7cb), 0, .19, .2, g); fb.rotation.x = -.7;
+  g.children.forEach(c => { c.position.z = -c.position.z; c.rotation.x = -c.rotation.x; });   /* built facing -z; turned so the front faces you */
+  return g;
+}
+/* the paper (dunnage) machine: a roll of kraft paper in a cradle feeding a blue converter head, crumpled paper coming out of the front chute */
+function paperMachineLook() {
+  const g = new THREE.Group(), kraft = M(0xb98a55), grey = M(0x9aa0a6);
+  box(.38, .03, .3, grey, 0, 0, 0, g); for (const sx of [-1, 1]) box(.02, .12, .2, grey, sx * .18, .03, .04, g);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .32, 24), kraft); roll.rotation.z = Math.PI / 2; roll.position.set(0, .12, .05); g.add(roll);
+  const web = box(.26, .12, .004, kraft, 0, .17, -.04, g); web.rotation.x = -.5;
+  box(.32, .16, .22, M(0x1f5fbf), 0, .22, -.04, g); box(.14, .05, .1, grey, 0, .25, -.19, g); box(.02, .02, .006, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .12, .34, -.152, g);
+  const ic = new THREE.IcosahedronGeometry(.03, 0); [[0, .25, -.25, 1], [-.03, .23, -.29, .8], [.03, .22, -.31, .9]].forEach(([x, y, z, s]) => { const m = new THREE.Mesh(ic, kraft); m.position.set(x, y, z); m.scale.set(1.4 * s, .8 * s, 1.1 * s); m.rotation.set(x * 9, z * 7, y * 5); g.add(m); });
+  const l = label('PAPER', .12, .035, { bg: '#1f5fbf', fg: '#fff', border: false }); l.position.set(-.06, .34, -.151); g.add(l);
+  g.children.forEach(c => { c.position.z = -c.position.z; c.rotation.x = -c.rotation.x; });   /* built facing -z; turned so the front faces you */
+  return g;
+}
+
 /* ---------- pack stations ---------- */
 const PKR0 = scene.children.length;
 function packBench(x, z, name) {
@@ -723,19 +782,20 @@ const PK = {};
   const bx = 5.3, bz = 5.4, top = .9;
   const pd = makeDevice('pack', 'gui', .62, .39, 'Pack station screen (EWM)'); pd.mesh.position.set(bx - .8, top + .45, bz - .2); scene.add(pd.mesh);
   box(.66, .43, .04, M(0x111111), bx - .8, top + .24, bz - .24); box(.06, .25, .06, M(0x111111), bx - .8, top, bz - .24);
-  gunProp(bx - .25, top + .04, bz - .25, 'pk_gun', 'Pack station scanner');
+  gunProp(bx - .25, top + .118, bz - .25, 'pk_gun', 'Pack station scanner');
   /* scale with display */
-  const scale = new THREE.Group(); box(.5, .06, .45, M(0x555555), 0, 0, 0, scale); scale.position.set(bx + .3, top, bz + .05); scene.add(scale);
-  const sd = canvasTex(256, 96); const sdm = new THREE.Mesh(new THREE.PlaneGeometry(.16, .06), new THREE.MeshBasicMaterial({ map: sd.tex })); sdm.position.set(0, .04, .23); sdm.rotation.x = -.6; scale.add(sdm);
+  const scale = new THREE.Group(); box(.5, .04, .45, M(0x3a3d40), 0, 0, 0, scale); box(.46, .016, .41, STAINLESS, 0, .04, -.01, scale); for (const [a, b] of [[-.22, -.2], [.22, -.2], [-.22, .2], [.22, .2]]) box(.04, .012, .04, M(0x121314), a, -.012, b, scale);
+  const pod = box(.2, .075, .03, M(0x2a2d31), 0, .005, .25, scale); pod.rotation.x = -.6; scale.position.set(bx + .3, top + .012, bz + .05); scene.add(scale);
+  const sd = canvasTex(256, 96); const sdm = new THREE.Mesh(new THREE.PlaneGeometry(.16, .06), new THREE.MeshBasicMaterial({ map: sd.tex })); sdm.position.set(0, .052, .262); sdm.rotation.x = -.6; scale.add(sdm);
   reg(scale, 'pk_scale', 'Scale'); PK.scaleDisp = sd; PK.scale = scale;
   /* infeed tote rollers */
   box(.9, .85, .6, M(0x555555), bx - 1.75, 0, bz); solid(bx - 2.2, bx - 1.3, bz - .3, bz + .3); for (let k = 0; k < 6; k++) box(.05, .03, .55, M(0x999999), bx - 2.1 + k * .14, .85, bz);
-  const tote = new THREE.Group(); box(.55, .3, .38, M(C.blue), 0, 0, 0, tote); tote.position.set(bx - 1.75, .88, bz); scene.add(tote);
+  const tote = toteLook(M(C.blue), true); tote.position.set(bx - 1.75, .88, bz); scene.add(tote);
   const tbc = barcode('HU8000451', .2, .1, 'HU 8000451'); tbc.position.set(0, .16, .195); tote.add(tbc); PK.tote = tote; movable(tote); tote.userData.lb = 6; tote.userData.lift = true;
-  const tote2 = new THREE.Group(); box(.55, .3, .38, M(C.blue), 0, 0, 0, tote2); tote2.position.set(bx - 1.75, .88 + .31, bz);   /* the lead sets it on top of the first one: its label faces you */ scene.add(tote2);
+  const tote2 = toteLook(M(C.blue)); tote2.position.set(bx - 1.75, .88 + .31, bz);   /* the lead sets it on top of the first one: its label faces you */ scene.add(tote2);
   const tbc2 = barcode('HU8000452', .2, .1, 'HU 8000452'); tbc2.position.set(0, .16, .195); tote2.add(tbc2); tote2.visible = false; PK.tote2 = tote2; movable(tote2);
   /* product pieces (appear on the bench after Unpack HU) */
-  const items = new THREE.Group(); for (let i = 0; i < 4; i++) box(.13, .05, .1, M(0xd8c7a0), -.08 + (i % 2) * .15, Math.floor(i / 2) * .055, 0, items);
+  const items = new THREE.Group(); for (let i = 0; i < 4; i++) productLook(items, -.08 + (i % 2) * .15, Math.floor(i / 2) * .055, 0);
   items.position.set(bx - .3, top, bz + .15); scene.add(items); items.visible = false; reg(items, 'pk_items', 'Product (4 pieces, 5 x 4 x 2 in)'); PK.items = items; movable(items);
   /* box stock shelf: placeholder sizes */
   const sizes = { 2: [.23, .1, .15, '9 x 6 x 4'], 3: [.3, .15, .23, '12 x 9 x 6'], 4: [.36, .2, .3, '14 x 12 x 8'], 6: [.46, .3, .36, '18 x 14 x 12'] };
@@ -746,9 +806,9 @@ const PK = {};
     const l = label('#' + n + '\n' + dims, .22, .12, { fs: 44 }); l.position.set(bx + 1.6, yy + h + .08, bz + .16); scene.add(l);
     openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4; c.userData.lb = { 2: .5, 3: .9, 4: 1.3, 6: 2.1 }[n]; c.userData.lift = true;
   }
-  const tape = new THREE.Group(); box(.08, .14, .2, M(C.red), 0, 0, 0, tape); tape.position.set(bx + .85, top, bz + .25); scene.add(tape); reg(tape, 'pk_tape', 'Tape gun'); movable(tape);
-  const dun = new THREE.Group(); box(.4, .25, .3, M(0xe9e2d0), 0, 0, 0, dun); dun.position.set(bx - .9, top, bz + .2); scene.add(dun); reg(dun, 'pk_dunnage', 'Dunnage (paper)');
-  const printer = new THREE.Group(); box(.32, .2, .3, M(0x2b2b2b), 0, 0, 0, printer); printer.position.set(bx + .85, top, bz - .2); scene.add(printer); reg(printer, 'pk_printer', 'Label and packing-list printer');
+  const tape = tapeGunLook(); tape.position.set(bx + .85, top, bz + .25); scene.add(tape); reg(tape, 'pk_tape', 'Tape gun'); movable(tape);
+  const dun = paperMachineLook(); dun.position.set(bx - .9, top, bz + .2); scene.add(dun); reg(dun, 'pk_dunnage', 'Dunnage (paper)');
+  const printer = printerLook(); printer.position.set(bx + .85, top, bz - .2); scene.add(printer); reg(printer, 'pk_printer', 'Label and packing-list printer');
   const plist = new THREE.Group(); box(.27, .005, .2, M(0xffffff), 0, 0, 0, plist); plist.position.set(bx + .85, top + .21, bz - .2); scene.add(plist);
   const slab = new THREE.Group(); { const ct = canvasTex(256, 384, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = 'bold 34px Arial'; g.fillText('UPS GROUND', 18, 50); g.font = '22px Arial'; g.fillText('SHIP TO: ORDER 4400123', 18, 92); g.fillText('1 OF 1   3.8 LB', 18, 124); drawBars(g, '1Z4400123', 18, 160, w - 36, 120); g.font = '20px Arial'; g.fillText('1Z 440 012 3', 60, 320); });
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(.1, .15), new THREE.MeshBasicMaterial({ map: ct.tex })); lm.rotation.x = -Math.PI / 2; lm.position.y = .002; slab.add(lm); box(.1, .002, .15, M(0xffffff), 0, 0, 0, slab); }
@@ -2323,7 +2383,7 @@ function updateAR() {
 }
 /* checking the layout: pinch a mark (real station) or grab a virtual item (staged) and move it; it settles where you let go */
 function arCheckGrab() {
-  const st = cur(), G = AR.grab; if (AR.handles) AR.handles.visible = !!(st && AR.setPiece && AR.staged && (st.archeck || AR.arranging) && S.phase === 'run'); if (!st || !(st.archeck || AR.arranging) || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
+  const st = cur(), G = AR.grab; if (AR.handles) AR.handles.visible = !!(st && AR.setPiece && AR.staged && (st.archeck || AR.arranging) && S.phase === 'run'); arTagsTick(!!(st && AR.staged && AR.frame && (st.archeck || AR.arranging) && S.phase === 'run')); if (!st || !(st.archeck || AR.arranging) || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
   HANDS.forEach((H, i) => {
     const e = H.live ? H.info : null, str = e ? Math.max(e.pinch || 0, e.squeeze || 0, e.fist ? 1 : 0) : 0;
     if (str > .65 && !AR.grab && e && arHandleGrab(i, e)) return;
@@ -2340,6 +2400,15 @@ function arCheckGrab() {
 }
 function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.h) { arRebuildStands(); return; } if (G && G.o) { settle(G.o); setTimeout(arRebuildStands, 300); } }
 /* pinch handles on the set piece (Andrew, 2026-12-04): shelf height, shelf ends, bench ends, bench height. Things on the shelf ride with it; everything rides with the bench. */
+/* name tags over each thing while you set the station up, so you know what is what */
+const KIT_TAGS = { scale: 'SCALE', infeed: 'TOTE (comes in here)', screen: 'SCREEN', scanner: 'SCANNER', printer: 'PRINTER', tape: 'TAPE GUN', dunnage: 'PAPER (dunnage)', box2: '#2 BOX', box3: '#3 BOX', box4: '#4 BOX', box6: '#6 BOX', outfeed: 'OUTFEED (finished boxes)' };
+function arTagsTick(show) {
+  if (!show) { if (AR.tags) AR.tags.visible = false; return; }
+  if (!AR.tags) { AR.tags = new THREE.Group(); AR.g.add(AR.tags); for (const [k] of KIT) { if (!KIT_TAGS[k]) continue; const t = KIT_TAGS[k], l = label(t, .028 * t.length * .62 + .04, .045, { bg: '#111', fg: '#fff', border: false }); l.material.transparent = true; l.material.opacity = .85; l.material.depthTest = false; l.renderOrder = 5; l.userData.k = k; AR.tags.add(l); } }
+  AR.tags.visible = true; const cam = camera.getWorldPosition(new THREE.Vector3()), bb = new THREE.Box3();
+  for (const l of AR.tags.children) { const o = (KIT.find(e => e[0] === l.userData.k) || [])[1]?.(); if (!o || !o.visible) { l.visible = false; continue; }
+    bb.setFromObject(o); if (bb.isEmpty()) { l.visible = false; continue; } l.visible = true; l.position.set((bb.min.x + bb.max.x) / 2, bb.max.y + .05, (bb.min.z + bb.max.z) / 2); l.lookAt(cam); }
+}
 const HANDLE_DEFS = [['sy', 'SHELF HEIGHT'], ['sx0', 'SHELF END'], ['sx1', 'SHELF END'], ['bx0', 'BENCH END'], ['bx1', 'BENCH END'], ['bh', 'BENCH HEIGHT']];
 function arPlaceHandles(f, g) {
   if (!AR.handles) { AR.handles = new THREE.Group(); AR.handles.visible = false; AR.g.add(AR.handles); const mat = new THREE.MeshBasicMaterial({ color: 0xffd400 }), geo = new THREE.SphereGeometry(.025, 16, 12);
@@ -2386,7 +2455,7 @@ function arPlaceKit() {
   AR.saved = AR.saved || {}; AR.saved.kit = [];
   const kitIds = /^(pk_|box\d|bc:HU)/; AR.kit = new Set(scene.children.filter(c => { let k = false; c.traverse(o => { const id = o.userData.iidOwner; if (id && kitIds.test(id) && id !== 'pk_outfeed') k = true; }); return k; }));
   const put = (o, it, dy = 0) => { if (!o || !it) return; AR.saved.kit.push([o, o.parent, o.position.clone(), o.quaternion.clone()]); scene.attach(o); o.position.copy(arW(framePt(f, it))).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(UPV, (it.rot || 0) * Math.PI / 180)); AR.kit.add(o); };
-  for (const [k, get] of KIT) put(get(), T.items[k], k === 'outfeed' ? .025 : 0);
+  for (const [k, get] of KIT) put(get(), T.items[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
   put(PK.tote2, T.items.infeed && { ...T.items.infeed, y: (T.items.infeed.y || 0) + .31 }, 0); put(PK.plist, T.items.printer, .21);
   AR.kit.add(DEV.pack.mesh);
   for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items); }   /* those appear when their step comes */
@@ -3875,7 +3944,7 @@ function uploadRecord(rec) { const { report, ...short } = rec; api('records', { 
 /* the station layout from what is on the table now: the marks (AR at a real station) or the virtual kit (staged), in the table's frame */
 function stationFromAR() {
   const f = AR.frame; if (!f) return null; const T = STATION(), items = {}, r3 = n => +n.toFixed(3), loc = p => { const l = frameLocal(f, AR.on ? rig.worldToLocal(p.clone()) : p); return { x: r3(l.x), z: r3(l.z), y: r3(l.y) }; };
-  if (AR.staged) { for (const [k, get] of KIT) { const o = get(); if (o && T.items[k]) { const p = loc(o.getWorldPosition(new THREE.Vector3())); if (k === 'outfeed') p.y = r3(p.y - .025); items[k] = { ...p, rot: T.items[k].rot || 0 }; } } }
+  if (AR.staged) { for (const [k, get] of KIT) { const o = get(); if (o && T.items[k]) { const p = loc(o.getWorldPosition(new THREE.Vector3())); if (k === 'outfeed') p.y = r3(p.y - .025); if (k === 'scanner') p.y = r3(p.y - .118); items[k] = { ...p, rot: T.items[k].rot || 0 }; } } }
   else for (const k in AR.spots) { const t = SPOT_OF[k]; if (t && !(k === 'listPrinter' && AR.spots.labelPrinter)) items[t] = loc(arW(AR.spots[k])); }
   for (const k of ['keyboard', 'box8']) if (!items[k] && T.items[k]) items[k] = T.items[k];
   const P = AR.setPiece && AR.piece ? Object.fromEntries(['sy', 'sx0', 'sx1', 'bx0', 'bx1'].filter(k => AR.piece[k] != null).map(k => [k, r3(AR.piece[k])])) : null;
@@ -4191,7 +4260,7 @@ function packLook(x, z, num, ranpak) {
   if (ranpak) { box(.05, 1.6, .05, M(0xf2f2f2), x + ranpak, 0, z + .5); box(.38, .24, .3, M(0x1f5fbf), x + ranpak, 1.55, z + .45); box(.3, .1, .2, M(0xe9e2d0), x + ranpak, 1.4, z + .55); }
 }
 const PKR1 = scene.children.length; packLook(1.3, 5.4, 3, -1.45); packLook(5.3, 5.4, 4, 0);
-{ const p = OBJ.pk_dunnage; if (p) { box(.05, .5, .05, M(0xf2f2f2), 0, .25, -.1, p); box(.36, .2, .28, M(0x1f5fbf), 0, .72, -.1, p); } }   /* the dunnage machine on PK04: blue head on a white stand */
+/* (the paper machine is built whole by paperMachineLook) */
 /* the pack supply cart */
 area('supply', 'Pack supply station', () => { const x = -.4, z = 1.5, k = M(0xb8bcc0); for (const [a, b] of [[-.55, -.25], [.55, -.25], [-.55, .25], [.55, .25]]) box(.03, 1.6, .03, k, x + a, 0, z + b);
   for (const y of [.15, .6, 1.05, 1.5]) { box(1.1, .02, .5, k, x, y, z); for (let i = 0; i < 3; i++) box(.3, .12 + (i % 2) * .08, .4, M(i % 2 ? 0xffffff : C.cardboard), x - .35 + i * .35, y + .02, z); }

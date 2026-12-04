@@ -517,6 +517,10 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - The shelf above the bench is about 1.75 m off the floor (0.85 m above the bench top, above the screen), in the AR set piece and the 3D parcel stations. Layouts saved with the old, too-low shelf are lifted to it.
 - Pinch handles (yellow balls) on the set piece, shown in "Your practice station" and while arranging: SHELF HEIGHT (0.3 to 1.3 m above the bench; boxes on the shelf ride with it), SHELF END left and right (width), BENCH END left and right (width), BENCH HEIGHT (0.7 to 1.1 m; everything rides with it). Once you touch a handle the sizes are fixed (no longer worked out from where things sit). They are saved with the layout as `piece` {sy, sx0, sx1, bx0, bx1} plus bench.h; the layout editor keeps them. Test: test/handles.mjs.
 
+## Props that read as what they are (Andrew, 2026-12-04)
+- The pack station props are built to look like the real things: the handheld scanner (dark head, yellow stripe, rubber boot round the red window, pistol grip, yellow trigger, green ready light; it stands on its grip), the pistol tape gun (tan roll on a red frame, handle, blade), the printer (grey body, output tray, paper in the back feeder, panel and ready light, front facing you), the paper (dunnage) machine (kraft roll in a cradle, blue converter head, crumpled paper out of the front chute), the scale (dark base, stainless platter, tilted display pod), an open blue tote with a lip and hand holes, full of product until you unpack it, and the product as small white boxes with a blue band and a WIRING DEVICE label.
+- While you set up or arrange the AR station, each thing has a name tag over it (SCALE, TOTE, SCREEN, SCANNER, PRINTER, TAPE GUN, PAPER, #2-#6 BOX, OUTFEED).
+
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
