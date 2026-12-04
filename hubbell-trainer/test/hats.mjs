@@ -11,7 +11,7 @@ const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), panel = (
 const press = label => ev(l => { const P = window.TR.panelState(), b = P.btns.find(b => b.label === l || b.label.startsWith(l)); if (!b) throw new Error('no button ' + l + ' in ' + P.btns.map(b => b.label)); b.fn(); }, label);
 await w(1200); await p.screenshot({ path: SP + '/h-1.png' });
 await w(2600); await p.screenshot({ path: SP + '/h-2.png' });
-await p.click('#hsw'); await w(200);
+await p.click('#hsw'); await w(1200);
 await p.fill('#hn', 'Riley Carter'); await p.fill('#hp', '4321'); await p.fill('#hp2', '4321'); await p.click('#hgo'); await w(800);
 out.signedIn = await p.textContent('#pinCard'); await p.screenshot({ path: SP + '/h-3.png' });
 await p.click('#hx'); await w(300); out.welcome = await panel(); await p.screenshot({ path: SP + '/h-4.png' });

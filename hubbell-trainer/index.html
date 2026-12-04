@@ -2208,7 +2208,7 @@ function STATION() {
   const s = SHARED.station; if (!(s && s.items)) return DEFAULT_STATION;
   const items = { ...DEFAULT_STATION.items, ...s.items };
   for (const k of ['box2', 'box3', 'box4', 'box6', 'box8']) if (items[k] && items[k].y > .4 && items[k].y < .7) items[k] = { ...items[k], y: .85 };   /* layouts saved with the old, too-low shelf: up to the new one */
-  return { bench: { ...DEFAULT_STATION.bench, ...(s.bench || {}) }, items };
+  return { bench: { ...DEFAULT_STATION.bench, ...(s.bench || {}) }, items, piece: s.piece || null };
 }
 const SPOT_OF = { bench: 'scale', infeed: 'infeed', outfeed: 'outfeed', screen: 'screen', keyboard: 'keyboard', scanner: 'scanner', labelPrinter: 'printer', listPrinter: 'printer', box2: 'box2', box3: 'box3', box4: 'box4', box6: 'box6', box8: 'box8' };
 const UPV = new THREE.Vector3(0, 1, 0);
@@ -2236,11 +2236,14 @@ const artableStep = () => ({ type: 'artable', title: 'Find your table', area: 'S
    not your table with little stands under things. Drag anything on it with one hand, save the layout for everyone. */
 function arSetPieceFrame() {
   const head = rig.worldToLocal(camera.getWorldPosition(new THREE.Vector3())), fw = camera.getWorldDirection(new THREE.Vector3()).transformDirection(rig.matrixWorld.clone().invert()).setY(0).normalize();
-  return makeFrame(head.clone().addScaledVector(fw, .5).setY(.9), fw.clone().cross(UPV).normalize(), 2.4, STATION().bench.d);
+  return makeFrame(head.clone().addScaledVector(fw, .5).setY(clampN(STATION().bench.h || .9, .7, 1.1)), fw.clone().cross(UPV).normalize(), 2.4, STATION().bench.d);
 }
-function arSetPiece(where) { AR.setPiece = true; arSetFrame(arSetPieceFrame()); if (where) good('Moved.'); }
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+function arSetPiece(where) {   /* keeps the sizes you already set (or the saved ones) and the bench height when you move it */
+  const keepY = AR.setPiece && AR.frame ? AR.frame.o.y : null; AR.setPiece = true; if (!AR.piece && STATION().piece) AR.piece = { ...STATION().piece };
+  const f = arSetPieceFrame(); if (keepY) f.o.y = keepY; arSetFrame(f); if (where) good('Moved.'); }
 const arsetStep = () => ({ type: 'info', archeck: true, arset: true, title: 'Your practice station', area: 'Setting up', btn: 'Looks right',
-  text: () => 'A pack station, built for you. Anything in the wrong place? Pinch or grab it and drag it. Then tap Looks right.',
+  text: () => 'A pack station, built for you. Anything in the wrong place? Pinch or grab it and drag it.\nPinch a yellow ball to change the shelf height, the bench height, or how wide the shelf and bench are. Then tap Looks right.',
   why: 'Laid out like station 5 on the floor.', enter() { if (!AR.frame) arSetPiece(); } });
 const archeckStep = staged => ({ type: 'info', archeck: true, title: staged ? 'Your virtual station' : 'Check the station', area: 'Setting up', btn: 'Looks right',
   text: () => staged ? 'The tote, product, boxes, scanner, scale and screen are on your table, laid out like a real station. Anything in the wrong place? Grab it and move it. Then tap Looks right.'
@@ -2320,9 +2323,10 @@ function updateAR() {
 }
 /* checking the layout: pinch a mark (real station) or grab a virtual item (staged) and move it; it settles where you let go */
 function arCheckGrab() {
-  const st = cur(), G = AR.grab; if (!st || !(st.archeck || AR.arranging) || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
+  const st = cur(), G = AR.grab; if (AR.handles) AR.handles.visible = !!(st && AR.setPiece && AR.staged && (st.archeck || AR.arranging) && S.phase === 'run'); if (!st || !(st.archeck || AR.arranging) || S.phase !== 'run' || !renderer.xr.isPresenting) { if (G) arCheckRelease(); return; }
   HANDS.forEach((H, i) => {
     const e = H.live ? H.info : null, str = e ? Math.max(e.pinch || 0, e.squeeze || 0, e.fist ? 1 : 0) : 0;
+    if (str > .65 && !AR.grab && e && arHandleGrab(i, e)) return;
     if (str > .65 && !AR.grab && e) {
       if (!AR.staged) { let best = null; for (const k in AR.marks) { const m = AR.marks[k]; if (!m.visible) continue; const d = m.position.distanceTo(e.at); if (d < .1 && (!best || d < best.d)) best = { d, k }; }
         if (best) { AR.grab = { i, k: best.k, off: AR.marks[best.k].position.clone().sub(e.at) }; buzz(.4, 30); } }
@@ -2330,10 +2334,40 @@ function arCheckGrab() {
         if (best) { AR.grab = { i, o: best.o }; ctrls[i].attach(best.o); buzz(.4, 30); } }
     } else if (AR.grab && AR.grab.i === i) {
       if (str < .35) return arCheckRelease();
+      if (AR.grab.h) return arHandleDrag(e);
       if (AR.grab.k) { const p = e.at.clone().add(AR.grab.off); AR.spots[AR.grab.k] = AR.on ? rig.worldToLocal(p) : p; }
     } });
 }
-function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.o) { settle(G.o); setTimeout(arRebuildStands, 300); } }
+function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.h) { arRebuildStands(); return; } if (G && G.o) { settle(G.o); setTimeout(arRebuildStands, 300); } }
+/* pinch handles on the set piece (Andrew, 2026-12-04): shelf height, shelf ends, bench ends, bench height. Things on the shelf ride with it; everything rides with the bench. */
+const HANDLE_DEFS = [['sy', 'SHELF HEIGHT'], ['sx0', 'SHELF END'], ['sx1', 'SHELF END'], ['bx0', 'BENCH END'], ['bx1', 'BENCH END'], ['bh', 'BENCH HEIGHT']];
+function arPlaceHandles(f, g) {
+  if (!AR.handles) { AR.handles = new THREE.Group(); AR.handles.visible = false; AR.g.add(AR.handles); const mat = new THREE.MeshBasicMaterial({ color: 0xffd400 }), geo = new THREE.SphereGeometry(.025, 16, 12);
+    for (const [k, t] of HANDLE_DEFS) { const h = new THREE.Group(), b = new THREE.Mesh(geo, mat); h.add(b); const l = label(t, .13, .035, { bg: '#000', fg: '#ffd400', border: false }); l.position.y = .055; h.add(l); h.userData.h = k; AR.handles.add(h); } }
+  const P = AR.pieceNow, fz = -.04, sz = -(P.zs - .2) + .03;
+  AR.handles.position.copy(g.position); AR.handles.rotation.copy(g.rotation);
+  const at = { sy: [(P.sx0 + P.sx1) / 2, P.sy + .02, sz], sx0: [P.sx0 + .04, P.sy + .02, sz], sx1: [P.sx1 - .04, P.sy + .02, sz], bx0: [P.bx0 + .04, .03, fz], bx1: [P.bx1 - .04, .03, fz], bh: [(P.bx0 + P.bx1) / 2 + .3, -.06, .03] };
+  for (const h of AR.handles.children) h.position.set(...at[h.userData.h]);
+}
+function arHandleGrab(i, e) {
+  if (!AR.handles || !AR.handles.visible || !AR.pieceNow) return false; let best = null;
+  for (const h of AR.handles.children) { const d = h.getWorldPosition(new THREE.Vector3()).distanceTo(e.at); if (d < .07 && (!best || d < best.d)) best = { h, d }; }
+  if (!best) return false; const k = best.h.userData.h, P = AR.pieceNow;
+  AR.piece = { sy: P.sy, sx0: P.sx0, sx1: P.sx1, bx0: P.bx0, bx1: P.bx1 };   /* from now on the sizes are yours, not worked out from where things sit */
+  const rideShelf = k === 'sy' ? KIT.filter(([n]) => !['dunnage', 'screen', 'outfeed'].includes(n)).map(([, get]) => get()).filter(o => o && Math.abs(frameLocal(AR.frame, arL(o.getWorldPosition(new THREE.Vector3()))).y - P.sy) < .15) : [];
+  AR.grab = { i, h: k, start: arL(e.at), sy: P.sy, val: k === 'bh' ? AR.frame.o.y : AR.piece[k], ride: rideShelf, last: 0 }; buzz(.4, 30); return true;
+}
+const arL = p => AR.on ? rig.worldToLocal(p.clone()) : p.clone();
+function arHandleDrag(e) {
+  const G = AR.grab, f = AR.frame, P = AR.piece, d = arL(e.at).sub(G.start), dx = d.dot(f.x), dy = d.y;
+  if (G.h === 'sy') { const v = clampN(G.val + dy, .3, 1.3), mv = v - P.sy; P.sy = v; for (const o of G.ride) o.position.y += mv; }
+  else if (G.h === 'bh') { const v = clampN(G.val + dy, .7, 1.1), mv = v - f.o.y; f.o.y = v; for (const o of AR.kit || []) o.position.y += mv; for (const k in AR.spots) AR.spots[k].y += mv; }
+  else if (G.h === 'sx0') P.sx0 = clampN(G.val + dx, P.bx0 - .3, P.sx1 - .4);
+  else if (G.h === 'sx1') P.sx1 = clampN(G.val + dx, P.sx0 + .4, P.bx1 + .3);
+  else if (G.h === 'bx0') P.bx0 = clampN(G.val + dx, -2, P.bx1 - .6);
+  else if (G.h === 'bx1') P.bx1 = clampN(G.val + dx, P.bx0 + .6, 2);
+  const now = performance.now(); if (now - G.last > 70) { G.last = now; arRebuildStands(); }
+}
 /* after you move things: the stands, the box shelf and the conveyor are built again around where things are now */
 function arRebuildStands() { if (!AR.frame || !AR.staged) return; const v = stationFromAR(); if (v) arExtras(AR.frame, { items: { ...STATION().items, ...v.items } }); }
 const ARKEEP = () => new Set([rig, panel, AR.g, RING.g, reticle, laserLine, laserDot, halo, halo2, beam, arrow, ...chevs]);
@@ -2368,14 +2402,17 @@ function arBuildSetPiece(f, T) {
   const g = AR.extras = new THREE.Group(); AR.g.add(g); g.rotation.y = frameYaw(f); g.position.copy(arW(f.o)); AR.surfaces = [];
   const it = T.items, ty = f.o.y, d = f.d, tan = M(0xc8b48a), steel = M(0x8c9196), dark = M(0x1b1b1b), rol = M(0xa9aeb2), surf = (x0, x1, z0, z1, y) => AR.surfaces.push({ x0, x1, z0, z1, y });
   const on = Object.values(it).filter(Boolean), xs = on.filter(p => p !== it.outfeed).map(p => p.x);
-  const x0 = Math.min(-1.0, ...xs.map(x => x - .35)), x1 = Math.max(1.0, ...xs.map(x => x + .35)), cx = (x0 + x1) / 2, w = x1 - x0;
+  const P = AR.piece || {}, x0 = P.bx0 ?? Math.min(-1.0, ...xs.map(x => x - .35)), x1 = P.bx1 ?? Math.max(1.0, ...xs.map(x => x + .35)), cx = (x0 + x1) / 2, w = x1 - x0;
   /* the bench: stainless top on a tan frame, a lower shelf, a mat at your feet */
   box(w, .04, d, STAINLESS, cx, -.04, -d / 2, g); for (const [a, b] of [[x0 + .05, .05], [x1 - .05, .05], [x0 + .05, d - .05], [x1 - .05, d - .05]]) box(.05, ty - .04, .05, tan, a, -ty, -b, g);
   box(w - .1, .03, d - .1, tan, cx, -ty + .18, -d / 2, g); box(w - .1, .012, .75, M(0x161616), cx, -ty, .45, g); box(w - .1, .014, .05, M(C.yellow), cx, -ty, .09, g);
   surf(x0, x1, 0, d, 0);
   /* the overhead shelf for boxes and mailers, on posts at the back */
-  const over = Object.entries(it).filter(([k, p]) => p && p.y > .25 && !['dunnage', 'screen', 'outfeed'].includes(k)).map(([, p]) => p), ys = over.length ? Math.min(...over.map(p => p.y)) : .55, zs = over.length ? over.reduce((a, p) => a + p.z, 0) / over.length : d - .15;
-  for (const x of [x0 + .03, x1 - .03]) box(.05, ys + .02, .05, tan, x, 0, -(Math.min(d, zs + .2) - .03), g); box(w, .03, .4, STAINLESS, cx, ys - .03, -zs, g); surf(x0, x1, zs - .2, zs + .2, ys);
+  const over = Object.entries(it).filter(([k, p]) => p && p.y > .25 && !['dunnage', 'screen', 'outfeed'].includes(k)).map(([, p]) => p), ys = P.sy ?? (over.length ? Math.min(...over.map(p => p.y)) : .55), zs = over.length ? over.reduce((a, p) => a + p.z, 0) / over.length : d - .15;
+  const sx0 = P.sx0 ?? x0, sx1 = P.sx1 ?? x1, scx = (sx0 + sx1) / 2;
+  for (const x of [sx0 + .03, sx1 - .03]) box(.05, ys + .02, .05, tan, x, 0, -(Math.min(d, zs + .2) - .03), g); box(sx1 - sx0, .03, .4, STAINLESS, scx, ys - .03, -zs, g); surf(sx0, sx1, zs - .2, zs + .2, ys);
+  AR.pieceNow = { sy: ys, sx0, sx1, bx0: x0, bx1: x1, zs };
+  arPlaceHandles(f, g);
   /* rollers where totes come in, the Ranpak on its post, the screen on its stand */
   if (it.infeed) { const p = it.infeed; for (let k = 0; k < 6; k++) box(.6, .02, .03, rol, p.x, Math.max(0, p.y - .02), -(p.z - .2 + k * .08), g); if (p.y > .03) surf(p.x - .3, p.x + .3, p.z - .25, p.z + .25, p.y); }
   if (it.dunnage && it.dunnage.y > .05) { const p = it.dunnage; box(.05, p.y, .05, M(0xd0d0d0), p.x, 0, -p.z, g); box(.3, .02, .3, steel, p.x, p.y - .02, -p.z, g); surf(p.x - .15, p.x + .15, p.z - .15, p.z + .15, p.y); }
@@ -2500,7 +2537,7 @@ function arHideWorld(hide) {
     AR.hidden.forEach(c => c.visible = true); AR.hidden = []; AR.keepSet = null; scene.background = AR.bg || new THREE.Color(0xd9dee2); renderer.setClearColor(0x000000, 1);
     AR.ghost.userData.placed = false; AR.ghostGrab = null; if (QR.on) qrStop();
     if (AR.saved && AR.saved.kit) { for (const [o, par, pos, q] of AR.saved.kit) { par.add(o); o.position.copy(pos); o.quaternion.copy(q); } AR.saved.kit = null; } AR.kit = null; AR.staged = false;
-    if (AR.extras) { AR.g.remove(AR.extras); AR.extras = null; } AR.setPiece = false; AR.frame = null; AR.surfaces = []; AR.corner = null; AR.cornerMark.visible = false; AR.grab = null; AR.arranging = false;
+    if (AR.extras) { AR.g.remove(AR.extras); AR.extras = null; } AR.setPiece = false; AR.frame = null; AR.surfaces = []; AR.corner = null; AR.cornerMark.visible = false; AR.grab = null; AR.arranging = false; AR.piece = null; AR.pieceNow = null;
     if (AR.busy) setBusy(true);
   }
 }
@@ -3841,7 +3878,8 @@ function stationFromAR() {
   if (AR.staged) { for (const [k, get] of KIT) { const o = get(); if (o && T.items[k]) { const p = loc(o.getWorldPosition(new THREE.Vector3())); if (k === 'outfeed') p.y = r3(p.y - .025); items[k] = { ...p, rot: T.items[k].rot || 0 }; } } }
   else for (const k in AR.spots) { const t = SPOT_OF[k]; if (t && !(k === 'listPrinter' && AR.spots.labelPrinter)) items[t] = loc(arW(AR.spots[k])); }
   for (const k of ['keyboard', 'box8']) if (!items[k] && T.items[k]) items[k] = T.items[k];
-  return { v: 1, bench: { w: r3(f.w), d: r3(f.d), h: r3(f.o.y) }, items };
+  const P = AR.setPiece && AR.piece ? Object.fromEntries(['sy', 'sx0', 'sx1', 'bx0', 'bx1'].filter(k => AR.piece[k] != null).map(k => [k, r3(AR.piece[k])])) : null;
+  return { v: 1, bench: { w: r3(f.w), d: r3(f.d), h: r3(f.o.y) }, items, ...(P ? { piece: P } : {}) };
 }
 function arApplyShared() { return 0; }   /* (the old marked-spots setup; the station layout replaces it) */
 function trainerLogin(then) {
@@ -4621,7 +4659,7 @@ if (TESTING && !/[?&]intro/.test(location.search)) classicMenu();
 else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on this screen) */   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
-window.TR = { S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
+window.TR = { arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
   setInput(i) { INPUT_OVERRIDE = i; }, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>

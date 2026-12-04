@@ -1,0 +1,24 @@
+// Set-piece handles: pinch the yellow balls to change shelf height (boxes ride), shelf and bench width, bench height (everything rides); saved with the layout.
+import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+const { chromium } = require('playwright'); const fs = require('fs');
+const SP = process.argv[2] || '.';
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1000, height: 680 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.addInitScript({ content: fs.readFileSync('iwer.min.js', 'utf8') + ';window.__dev=new IWER.XRDevice(IWER.metaQuest3);window.__dev.installRuntime({forceInstall:true});try{localStorage.setItem("arden.trainer.name","Jordan Mitchell");localStorage.setItem("arden.trainer.calibDone","1")}catch(e){}' });
+await p.goto('http://localhost:8099/index.html?test'); await p.waitForFunction(() => window.TR && window.TR.PHYS.ready, null, { timeout: 60000 }); await p.waitForTimeout(800);
+const ev = (f, a) => p.evaluate(f, a), w = ms => p.waitForTimeout(ms), out = {};
+await ev(() => window.TR.arStart('arstaged')); await w(1500);
+await ev(() => window.TR.panelState().btns[0].fn()); await w(300); await ev(() => window.TR.panelState().btns[0].fn()); await w(800);
+const st = () => ev(() => { const T = window.TR, V = T.THREE.Vector3, P = T.AR.pieceNow, y = o => +o.getWorldPosition(new V()).y.toFixed(3);
+  return { vis: T.AR.handles && T.AR.handles.visible, n: T.AR.handles && T.AR.handles.children.length, piece: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, +v.toFixed(3)])), benchY: +T.AR.frame.o.y.toFixed(3), box3: y(T.PK.box3), scale: y(T.PK.scale), tote: y(T.PK.tote) }; });
+const drag = (k, dx, dy) => ev(([k, dx, dy]) => { const T = window.TR, V = T.THREE.Vector3, h = T.AR.handles.children.find(c => c.userData.h === k), a = h.getWorldPosition(new V()), f = T.AR.frame;
+  const ok = T.arHandleGrab(0, { at: a.clone() }); const xw = f.x.clone().transformDirection(T.rig.matrixWorld); T.arHandleDrag({ at: a.clone().addScaledVector(xw, dx).add(new V(0, dy, 0)) }); T.arCheckRelease(); return ok; }, [k, dx, dy]);
+out.before = await st();
+out.grabShelf = await drag('sy', 0, .15); out.shelfUp = await st();
+out.grabEnd = await drag('sx1', -.3, 0); out.shelfNarrow = await st();
+out.grabBench = await drag('bx0', .25, 0); out.benchNarrow = await st();
+out.grabBH = await drag('bh', 0, -.1); out.benchDown = await st();
+out.clamp = (await drag('sy', 0, 5), (await st()).piece.sy);
+out.saved = await ev(() => { const v = window.TR.stationFromAR(); return { piece: v.piece, h: v.bench.h }; });
+await ev(() => { window.__dev.position.set(0, 1.6, 0.5); }); await w(300); await p.screenshot({ path: SP + '/handles.png' });
+console.log(JSON.stringify(out, null, 1)); console.log('ERRORS', JSON.stringify(errs)); await b.close();

@@ -515,6 +515,7 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - No more placing it on your table with little stands under things: a whole virtual pack station is built in front of you at bench height, facing you. One long stainless bench on a tan frame with a lower shelf and a mat; the overhead shelf for boxes and mailers; rollers where totes come in; the Ranpak on its post; the screen on its stand; the outfeed conveyor behind.
 - "Your practice station": drag anything on it with one hand; "Move it to where I am looking"; "Use my real table instead" (the old way); "Save this layout for everyone (trainer PIN)". The bench grows to fit wherever you put things.
 - The shelf above the bench is about 1.75 m off the floor (0.85 m above the bench top, above the screen), in the AR set piece and the 3D parcel stations. Layouts saved with the old, too-low shelf are lifted to it.
+- Pinch handles (yellow balls) on the set piece, shown in "Your practice station" and while arranging: SHELF HEIGHT (0.3 to 1.3 m above the bench; boxes on the shelf ride with it), SHELF END left and right (width), BENCH END left and right (width), BENCH HEIGHT (0.7 to 1.1 m; everything rides with it). Once you touch a handle the sizes are fixed (no longer worked out from where things sit). They are saved with the layout as `piece` {sy, sx0, sx1, bx0, bx1} plus bench.h; the layout editor keeps them. Test: test/handles.mjs.
 
 ## Placeholders to confirm
 - Box sizes #2-#6 and the product dimensions in Pack step 4.
