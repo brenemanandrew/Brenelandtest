@@ -553,3 +553,13 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
   - The card is frosted glass that tilts with the pointer.
 - The scene stops and is freed when the intro goes. If WebGL is not available, the flat logo is used.
 - Test: test/intro3d.mjs samples the page while it loads (the warehouse should never be exposed) and takes a picture.
+
+## Forearms on the hands, a better scanner (Andrew, 2026-12-04)
+- The skinned hands have a bit of forearm. It starts tucked into the wrist, runs about 24 cm toward the elbow, gets wider, and fades out over its last half. It follows the skin-tone setting.
+- The scanner is built from a smooth side profile (extruded with rounded edges) instead of boxes:
+  - a rounded head
+  - a black rubber nose around the red window, with a yellow band
+  - a pistol grip leaning back, with a rubber pad
+  - a yellow trigger, which moves when you pull it
+  - a green ready light
+- The same model is used in your hand, on the bench and at the line stations. The grip sits where the palm pose expects it.

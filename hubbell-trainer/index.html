@@ -481,16 +481,32 @@ function mirrorDev() {
 const TOOL = {};
 /* a handheld barcode scanner that reads as one (Andrew, 2026-12-04: props should be easier to understand): dark head with a yellow top stripe,
    a rubber boot round the red window, a pistol grip leaning back, a yellow trigger, a green ready light. z0 = middle of the head, the window faces -z. */
-function scannerLook(g, z0, win) {
-  const body = M(0x2a2d31), rub = M(0x121314), yel = M(0xf2c200);
-  box(.05, .056, .15, body, 0, 0, z0, g); box(.052, .007, .09, yel, 0, .056, z0 + .015, g);
-  box(.058, .068, .028, rub, 0, -.006, z0 - .072, g); box(.046, .03, .004, win || new THREE.MeshBasicMaterial({ color: 0xb00000 }), 0, .012, z0 - .087, g);
-  const grip = box(.036, .105, .048, M(0x1b1d20), 0, -.1, z0 + .06, g); grip.rotation.x = .28; const pad = box(.038, .07, .012, rub, 0, -.085, z0 + .088, g); pad.rotation.x = .28;
-  box(.042, .014, .056, rub, 0, -.112, z0 + .085, g); box(.012, .004, .012, new THREE.MeshBasicMaterial({ color: 0x30e050 }), 0, .056, z0 + .062, g);
+/* the handheld scanner, from a smooth side profile (Andrew, 2026-12-04: the box one looked crazy): a rounded head with a black rubber nose
+   round the red window and a yellow band, a pistol grip that leans back, a yellow trigger. Shape x = forward (-z), extruded across. */
+const SCAN_GEO = {};
+function scanGeo() {
+  if (SCAN_GEO.body) return SCAN_GEO; const V2 = (x, y) => new THREE.Vector2(x, y);
+  const ex = (pts, depth, bevel) => { const sh = new THREE.Shape(); sh.moveTo(pts[0].x, pts[0].y); sh.splineThru(pts.slice(1).concat([pts[0]]));
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 40 }); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); g.computeVertexNormals(); return g; };
+  SCAN_GEO.body = ex([V2(.075, .05), V2(.087, .032), V2(.087, -.004), V2(.06, -.016), V2(.02, -.02), V2(-.012, -.035), V2(-.045, -.112), V2(-.056, -.126), V2(-.092, -.128), V2(-.1, -.114), V2(-.082, -.035),
+    V2(-.09, -.008), V2(-.094, .02), V2(-.084, .045), V2(-.045, .056), V2(.03, .058)], .04, .007);
+  SCAN_GEO.boot = ex([V2(.052, .056), V2(.078, .052), V2(.09, .032), V2(.09, -.006), V2(.066, -.02), V2(.052, -.02)], .046, .006);
+  SCAN_GEO.pad = ex([V2(-.046, -.06), V2(-.05, -.114), V2(-.09, -.116), V2(-.086, -.06)], .044, .004);
+  SCAN_GEO.trig = ex([V2(0, 0), V2(.012, -.004), V2(.014, -.02), V2(.006, -.034), V2(-.004, -.03), V2(-.002, -.012)], .012, .002);
+  return SCAN_GEO;
 }
-{ const gun = new THREE.Group(); TOOL.winMat = new THREE.MeshBasicMaterial({ color: 0x5a0000 }); scannerLook(gun, -.04, TOOL.winMat); const trg = new THREE.Group(); trg.position.set(0, -.035, -.01); box(.014, .045, .018, M(0xf2c200), 0, -.045, 0, trg); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
+function scannerLook(g, z0, win, noTrigger) {
+  const G = scanGeo(), add = (geo, mat, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z0 + z); g.add(m); return m; };
+  add(G.body, M(0x34373c, { roughness: .45 })); add(G.boot, M(0x111214, { roughness: .8 })); add(G.pad, M(0x111214, { roughness: .85 }));
+  box(.06, .075, .006, M(0xf2c200), 0, -.022, z0 - .05, g);
+  box(.042, .028, .004, win || new THREE.MeshBasicMaterial({ color: 0xb00000 }), 0, .0, z0 - .097, g);
+  box(.01, .004, .01, new THREE.MeshBasicMaterial({ color: 0x30e050 }), 0, .062, z0 + .05, g);
+  if (!noTrigger) add(G.trig, M(0xf2c200, { roughness: .5 }), -.02, -.004);
+}
+function scannerTrigger() { const m = new THREE.Mesh(scanGeo().trig, M(0xf2c200, { roughness: .5 })); return m; }
+{ const gun = new THREE.Group(); TOOL.winMat = new THREE.MeshBasicMaterial({ color: 0x5a0000 }); scannerLook(gun, -.04, TOOL.winMat, true); const trg = new THREE.Group(); trg.position.set(0, -.02, -.044); trg.add(scannerTrigger()); gun.add(trg); TOOL.trig = trg; gun.visible = false; TOOL.gun = gun; }
 function gunProp(x, y, z, id, name, parent = scene) {
-  const g = new THREE.Group(); scannerLook(g, 0); box(.014, .04, .018, M(0xf2c200), 0, -.075, -.01, g);
+  const g = new THREE.Group(); scannerLook(g, 0);
   box(.22, .24, .3, HIDDEN, 0, -.13, 0, g);   /* the scanner is small: a bigger, invisible area to point at */
   g.position.set(x, y, z); parent.add(g); reg(g, id, name); g.userData.gunProp = true; movable(g); return g;
 }
@@ -3233,11 +3249,15 @@ function xrHands(THREE, scene) {
   const SKIN = { L: {}, tone: null };
   const JOINTS = ['wrist', ...FINGERS.flatMap(f => (f === 'thumb' ? PARTS.thumb : PARTS.other).map(p => f + '-' + p))];
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98f68, roughness: .62, metalness: 0 });
-  SKIN.setTone = hex => skinMat.color.set(hex);
+  const forearmMat = new THREE.MeshStandardMaterial({ color: 0xc98f68, roughness: .62, metalness: 0, transparent: true, depthWrite: true, alphaMap: (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(.45, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })() });
+  const FOREARM_GEO = new THREE.CylinderGeometry(.023, .035, .25, 20, 6, true).rotateX(-Math.PI / 2).translate(0, -.004, .125 - .015);   /* from the wrist (+z is toward the elbow), wider toward the elbow */
+  SKIN.setTone = hex => { skinMat.color.set(hex); forearmMat.color.set(hex); };
   const loader = new GLTFLoader();
   for (const side of ['left', 'right']) loader.load(`hands/${side}.glb`, g => {
     const root = new THREE.Group(); root.matrixAutoUpdate = false; root.add(g.scene); scene.add(root); root.visible = false; const bones = {};
     g.scene.traverse(o => { if (o.isMesh) { o.material = skinMat; o.frustumCulled = false; o.renderOrder = 994; } if (JOINTS.includes(o.name)) bones[o.name] = o; });
+    /* a bit of forearm from the wrist (Andrew: a hand by itself looks disconcerting), fading out toward the elbow */
+    if (bones.wrist) { const fa = new THREE.Mesh(FOREARM_GEO, forearmMat); fa.scale.set(1.18, .86, 1); fa.renderOrder = 994; fa.frustumCulled = false; bones.wrist.add(fa); }
     SKIN.L[side] = { root, bones };
   }, undefined, () => { });
   const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
