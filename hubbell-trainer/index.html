@@ -568,17 +568,34 @@ function makePallet(withLoad = 0, opt = {}) {
   return g;
 }
 /* an open carton (walls, a floor, four flaps standing open) that closeCarton() folds shut and tapes, like a real one */
+/* an open carton, made of parts so it can be flat, opened (bottom flaps out), bottom taped, or closed (Andrew, 2026-12-04: boxes come folded flat) */
 function openCarton(c, w, h, d) {
-  const body = c.children[0], tape = c.children[1]; body.visible = false; tape.visible = false; const t = .006, mat = body.material, inner = M(0xa27a4f);
-  box(w, t, d, mat, 0, 0, 0, c); box(w, h, t, mat, 0, 0, d / 2 - t / 2, c); box(w, h, t, mat, 0, 0, -d / 2 + t / 2, c); box(t, h, d, mat, w / 2 - t / 2, 0, 0, c); box(t, h, d, mat, -w / 2 + t / 2, 0, 0, c);
-  box(w - 2 * t, .002, d - 2 * t, inner, 0, t, 0, c);
-  const flap = (px, pz, mw, md, mx, mz, axis, open) => { const pv = new THREE.Group(); pv.position.set(px, h, pz); const m = new THREE.Mesh(GEO, mat); m.scale.set(mw, .004, md); m.position.set(mx, 0, mz); pv.add(m); c.add(pv); pv.userData = { axis, open }; pv.rotation[axis] = open; return pv; };
-  c.userData.flaps = [flap(w / 2, 0, w / 2, d, -w / 4, 0, 'z', -1.95), flap(-w / 2, 0, w / 2, d, w / 4, 0, 'z', 1.95), flap(0, d / 2, w, d / 2, 0, -d / 4, 'x', 1.9), flap(0, -d / 2, w, d / 2, 0, d / 4, 'x', -1.9)];
-  c.userData.tape = tape; c.userData.dims = c.userData.dims || [w, h, d];
+  const body = c.children[0], tape = c.children[1]; body.visible = false; body.scale.setScalar(1e-4); tape.visible = false; const t = .006, mat = body.material, inner = M(0xa27a4f), U = c.userData;
+  const G = U.openG = new THREE.Group(); c.add(G); G.add(tape);
+  U.floor = box(w, t, d, mat, 0, 0, 0, G); box(w, h, t, mat, 0, 0, d / 2 - t / 2, G); box(w, h, t, mat, 0, 0, -d / 2 + t / 2, G); box(t, h, d, mat, w / 2 - t / 2, 0, 0, G); box(t, h, d, mat, -w / 2 + t / 2, 0, 0, G);
+  U.floorIn = box(w - 2 * t, .002, d - 2 * t, inner, 0, t, 0, G);
+  const flap = (y, px, pz, mw, md, mx, mz, axis, open) => { const pv = new THREE.Group(); pv.position.set(px, y, pz); const m = new THREE.Mesh(GEO, mat); m.scale.set(mw, .004, md); m.position.set(mx, 0, mz); pv.add(m); G.add(pv); pv.userData = { axis, open }; pv.rotation[axis] = open; return pv; };
+  const four = (y, k) => [flap(y, w / 2, 0, w / 2, d, -w / 4, 0, 'z', -k), flap(y, -w / 2, 0, w / 2, d, w / 4, 0, 'z', k), flap(y, 0, d / 2, w, d / 2, 0, -d / 4, 'x', k - .05), flap(y, 0, -d / 2, w, d / 2, 0, d / 4, 'x', -(k - .05))];
+  U.flaps = four(h, 1.95); U.bflaps = four(.002, 2.9);
+  U.btape = new THREE.Group(); G.add(U.btape); for (const sz of [1, -1]) box(Math.min(.07, w * .25), .06, .002, M(0xd8b47a, { roughness: .35 }), 0, 0, sz * (d / 2 + .001), U.btape);   /* tape over the bottom seam, up the two ends */
+  /* flat: the two panels side by side with the flaps above and below, score lines, its number */
+  const FW = w + d, FH = h + d, F = U.flatG = new THREE.Group(); c.add(F); box(FW, FH, .008, mat, 0, 0, 0, F); const ln = M(0x8a6a44);
+  box(.004, FH, .001, ln, -FW / 2 + w, 0, .0045, F); for (const y of [d / 2, d / 2 + h]) box(FW, .004, .001, ln, 0, y, .0045, F);
+  if (U.num) { const l = label('#' + U.num, .09, .06, { bg: '#c49a6c', fg: '#3a2410', border: false }); l.position.set(-FW / 2 + w / 2, FH / 2, .0046); F.add(l); }
+  U.tape = tape; U.dims = U.dims || [w, h, d]; cartonState(c, 'open');
 }
+/* 'flat' | 'open' (bottom flaps out) | 'bottom' (bottom taped, top open) | 'closed' */
+function cartonState(c, st) {
+  const U = c.userData; if (!U.openG) return setCarton(c, st === 'closed'); U.state = st; const flat = st === 'flat', bottom = st === 'bottom' || st === 'closed';
+  U.openG.visible = !flat; U.openG.scale.setScalar(flat ? 1e-4 : 1); U.flatG.visible = flat; U.flatG.scale.setScalar(flat ? 1 : 1e-4);
+  U.floor.visible = U.floorIn.visible = U.btape.visible = bottom; for (const f of U.bflaps) f.visible = !bottom;
+  setCarton(c, st === 'closed'); U.lbox = null; U.unfold = null;
+}
+function unfoldCarton(c) { cartonState(c, 'open'); c.userData.unfold = { t: 0 }; c.userData.openG.scale.set(1, 1, .05); buzz(.4, 40); }
 function setCarton(c, closed) { for (const f of c.userData.flaps || []) f.rotation[f.userData.axis] = closed ? 0 : f.userData.open; if (c.userData.tape) { c.userData.tape.visible = closed; c.userData.tape.position.y = closed ? .004 : 0; } c.userData.closing = null; }
 function closeCarton(c) { if (c.userData.flaps) c.userData.closing = { t: 0 }; }   /* the side flaps fold in, then the long ones, then the tape goes on */
 function updateCartons(dt) {
+  for (const n of [2, 3, 4, 6]) { const c = PK['box' + n], u = c && c.userData.unfold; if (u) { u.t += dt; const e = Math.min(1, u.t / .45); c.userData.openG.scale.set(1, 1, .05 + .95 * e * e * (3 - 2 * e)); if (e >= 1) c.userData.unfold = null; } }
   for (const n of [2, 3, 4, 6]) { const c = PK['box' + n], k = c && c.userData.closing; if (!k) continue; k.t += dt;
     c.userData.flaps.forEach((f, i) => { const s0 = i < 2 ? 0 : .35, e = Math.min(1, Math.max(0, (k.t - s0) / .4)); f.rotation[f.userData.axis] = f.userData.open * (1 - e * e * (3 - 2 * e)); });
     if (k.t > .85) { c.userData.tape.visible = true; c.userData.tape.position.y = .004; c.userData.closing = null; } }
@@ -741,16 +758,26 @@ function tapeGunLook() {
   const pr = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .06, 14), blk); pr.rotation.z = Math.PI / 2; pr.position.set(0, .03, -.09); g.add(pr);
   return g;
 }
-/* the label and packing-list printer: light grey body, dark output tray on top, paper in the back feeder, a small panel with a ready light. Top at 0.2 m. */
+/* the packing-list printer: a big white laser printer (like the HP at the stations), output tray on top, a touch panel, paper drawers. Top at 0.38 m, front faces you (+z). */
+const PRINTER_H = .38;
 function printerLook() {
-  const g = new THREE.Group(), body = M(0xdcdee1, { roughness: .5 }), dk = M(0x3a3d40);
-  box(.36, .17, .3, body, 0, 0, 0, g); box(.36, .03, .1, body, 0, .17, .1, g); box(.3, .012, .18, dk, 0, .17, -.04, g);
-  box(.34, .045, .006, M(0xb9bcc0), 0, .02, -.152, g); box(.12, .008, .004, dk, 0, .04, -.156, g);
-  const pnl = box(.08, .035, .012, dk, .11, .13, -.153, g); box(.008, .008, .004, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .16, .14, -.158, g);
-  const feed = box(.24, .006, .16, M(0xffffff), 0, .2, .17, g); feed.rotation.x = -.7; const fb = box(.26, .006, .14, M(0xc4c7cb), 0, .19, .2, g); fb.rotation.x = -.7;
-  g.children.forEach(c => { c.position.z = -c.position.z; c.rotation.x = -c.rotation.x; });   /* built facing -z; turned so the front faces you */
+  const g = new THREE.Group(), body = M(0xe4e5e3, { roughness: .55 }), dk = M(0x3a3d40), ln = M(0xbfc1c0);
+  box(.44, .36, .42, body, 0, 0, 0, g); box(.44, .02, .14, body, 0, .36, -.14, g); box(.34, .012, .24, dk, 0, .355, .06, g);
+  for (const y of [.03, .13]) box(.42, .004, .002, ln, 0, y, .211, g); for (let i = 0; i < 6; i++) box(.004, .1, .002, ln, -.19 + i * .012, .2, .211, g);
+  const tab = box(.16, .1, .012, M(0x1a1b1d), -.1, .38, -.1, g); tab.rotation.x = -.6; box(.02, .008, .004, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .16, .3, .212, g);
   return g;
 }
+/* the small label printer beside it (dark grey, a label slot in front) */
+function labelPrinterLook() {
+  const g = new THREE.Group(), dk = M(0x3b3e42); box(.2, .15, .25, dk, 0, 0, 0, g); const top = box(.2, .03, .22, M(0x2c2e31), 0, .14, -.01, g); top.rotation.x = .08;
+  box(.12, .005, .01, M(0x111111), 0, .07, .126, g); box(.008, .008, .004, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .07, .11, .126, g); return g;
+}
+/* a label made once per text: many stations share the same few */
+const CLABEL = {};
+function clabel(text, w, h, opt = {}) { const k = text + w + h + JSON.stringify(opt); if (!CLABEL[k]) CLABEL[k] = label(text, w, h, opt); return new THREE.Mesh(CLABEL[k].geometry, CLABEL[k].material); }
+let KB_MAT = null;
+function keyboardMat() { if (!KB_MAT) { const ct = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#151617'; c.fillRect(0, 0, w, h); c.fillStyle = '#2f3134'; for (let r = 0; r < 5; r++) for (let k = 0; k < 15; k++) c.fillRect(6 + k * 16.6, 6 + r * 17.5, 13, 14); }); KB_MAT = new THREE.MeshStandardMaterial({ map: ct.tex, roughness: .7 }); } return KB_MAT; }
+function polyMesh(pts, mat, parent) { const g = new THREE.BufferGeometry(), v = []; for (let i = 1; i < pts.length - 1; i++) v.push(...pts[0], ...pts[i], ...pts[i + 1]); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); parent.add(m); return m; }
 /* the paper (dunnage) machine: a roll of kraft paper in a cradle feeding a blue converter head, crumpled paper coming out of the front chute */
 function paperMachineLook() {
   const g = new THREE.Group(), kraft = M(0xb98a55), grey = M(0x9aa0a6);
@@ -771,7 +798,7 @@ function packBench(x, z, name) {
   box(2.4, .04, .8, STAINLESS, x, .86, z); box(2.3, .03, .7, M(0xc8b48a), x, .18, z); box(2.3, .06, .04, M(0xc8b48a), x, .78, z + .36); solid(x - 1.2, x + 1.2, z - .4, z + .4);
   place(label(name, .5, .25, { bg: '#FDDB33' }), x, 2.3, z - .45); box(.06, 2.2, .06, M(C.gray), x, 0, z - .45);
 }
-packBench(1.3, 5.4, 'PK03'); packBench(5.3, 5.4, 'PK04');
+packBench(1.3, 5.4, 'PK03');   /* PK04 is built from the default station (pk04Layout) */
 box(7.4, .75, .6, M(0x555555), 3.5, 0, 4.3); solid(-.2, 7.2, 4.0, 4.6);             /* outfeed conveyor behind benches */
 for (let x = 0; x < 7.1; x += .3) box(.06, .04, .55, M(0x999999), x, .75, 4.3);
 const outfeed = box(1.2, .05, .6, HIDDEN, 5.3, .78, 4.3);
@@ -781,15 +808,12 @@ const PK = {};
 {
   const bx = 5.3, bz = 5.4, top = .9;
   const pd = makeDevice('pack', 'gui', .62, .39, 'Pack station screen (EWM)'); pd.mesh.position.set(bx - .8, top + .45, bz - .2); scene.add(pd.mesh);
-  box(.66, .43, .04, M(0x111111), bx - .8, top + .24, bz - .24); box(.06, .25, .06, M(0x111111), bx - .8, top, bz - .24);
   gunProp(bx - .25, top + .118, bz - .25, 'pk_gun', 'Pack station scanner');
   /* scale with display */
-  const scale = new THREE.Group(); box(.5, .04, .45, M(0x3a3d40), 0, 0, 0, scale); box(.46, .016, .41, STAINLESS, 0, .04, -.01, scale); for (const [a, b] of [[-.22, -.2], [.22, -.2], [-.22, .2], [.22, .2]]) box(.04, .012, .04, M(0x121314), a, -.012, b, scale);
-  const pod = box(.2, .075, .03, M(0x2a2d31), 0, .005, .25, scale); pod.rotation.x = -.6; scale.position.set(bx + .3, top + .012, bz + .05); scene.add(scale);
-  const sd = canvasTex(256, 96); const sdm = new THREE.Mesh(new THREE.PlaneGeometry(.16, .06), new THREE.MeshBasicMaterial({ map: sd.tex })); sdm.position.set(0, .052, .262); sdm.rotation.x = -.6; scale.add(sdm);
+  const scale = new THREE.Group(); box(.42, .028, .42, M(0x1c1d1f, { roughness: .6 }), 0, 0, 0, scale); box(.36, .002, .36, M(0x2a2b2e), 0, .028, 0, scale); scale.position.set(bx + .3, top, bz + .05); scene.add(scale);   /* the black scale platter, flush in the bench; its read-out hangs under the shelf */
+  const sd = canvasTex(256, 96);
   reg(scale, 'pk_scale', 'Scale'); PK.scaleDisp = sd; PK.scale = scale;
   /* infeed tote rollers */
-  box(.9, .85, .6, M(0x555555), bx - 1.75, 0, bz); solid(bx - 2.2, bx - 1.3, bz - .3, bz + .3); for (let k = 0; k < 6; k++) box(.05, .03, .55, M(0x999999), bx - 2.1 + k * .14, .85, bz);
   const tote = toteLook(M(C.blue), true); tote.position.set(bx - 1.75, .88, bz); scene.add(tote);
   const tbc = barcode('HU8000451', .2, .1, 'HU 8000451'); tbc.position.set(0, .16, .195); tote.add(tbc); PK.tote = tote; movable(tote); tote.userData.lb = 6; tote.userData.lift = true;
   const tote2 = toteLook(M(C.blue)); tote2.position.set(bx - 1.75, .88 + .31, bz);   /* the lead sets it on top of the first one: its label faces you */ scene.add(tote2);
@@ -799,12 +823,10 @@ const PK = {};
   items.position.set(bx - .3, top, bz + .15); scene.add(items); items.visible = false; reg(items, 'pk_items', 'Product (4 pieces, 5 x 4 x 2 in)'); PK.items = items; movable(items);
   /* box stock shelf: placeholder sizes */
   const sizes = { 2: [.23, .1, .15, '9 x 6 x 4'], 3: [.3, .15, .23, '12 x 9 x 6'], 4: [.36, .2, .3, '14 x 12 x 8'], 6: [.46, .3, .36, '18 x 14 x 12'] };
-  box(.6, 1.6, .5, M(0x777777), bx + 1.6, 0, bz - .1); solid(bx + 1.3, bx + 1.9, bz - .35, bz + .15);
   let yy = .2;
   for (const n of [2, 3, 4, 6]) {
     const [w, h, d, dims] = sizes[n]; const c = carton(w, h, d, C.cardboard); c.position.set(bx + 1.6, yy, bz + .02); scene.add(c);
-    const l = label('#' + n + '\n' + dims, .22, .12, { fs: 44 }); l.position.set(bx + 1.6, yy + h + .08, bz + .16); scene.add(l);
-    openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4; c.userData.lb = { 2: .5, 3: .9, 4: 1.3, 6: 2.1 }[n]; c.userData.lift = true;
+    c.userData.num = n; openCarton(c, w, h, d); reg(c, 'box' + n, `Box #${n} (${dims} in)`); movable(c); PK['box' + n] = c; yy += .4; c.userData.lb = { 2: .5, 3: .9, 4: 1.3, 6: 2.1 }[n]; c.userData.lift = true;
   }
   const tape = tapeGunLook(); tape.position.set(bx + .85, top, bz + .25); scene.add(tape); reg(tape, 'pk_tape', 'Tape gun'); movable(tape);
   const dun = paperMachineLook(); dun.position.set(bx - .9, top, bz + .2); scene.add(dun); reg(dun, 'pk_dunnage', 'Dunnage (paper)');
@@ -1261,7 +1283,7 @@ function updateTweens(dt) {
 function restHeight(o, p) {
   const bb = new THREE.Box3().setFromObject(o), bottom = bb.min.y; let y = 0;
   if (AR.on) {
-    const f = AR.frame; if (f) { const l = frameLocal(f, AR.on ? rig.worldToLocal(p.clone()) : p); for (const s2 of AR.surfaces || []) if (l.x >= s2.x0 - .02 && l.x <= s2.x1 + .02 && l.z >= s2.z0 - .02 && l.z <= s2.z1 + .02) { const sy = f.o.y + s2.y; if (sy <= bottom + .12 && sy > y) y = sy; } }
+    const f = AR.frame; if (f) { const l = frameLocal(f, AR.on ? rig.worldToLocal(p.clone()) : p); for (const s2 of AR.surfaces || []) if (l.x >= s2.x0 - .02 && l.x <= s2.x1 + .02 && l.z >= s2.z0 - .02 && l.z <= s2.z1 + .02) { const sy = f.o.y + s2.y + (s2.k || 0) * Math.max(0, l.z); if (sy <= bottom + .12 && sy > y) y = sy; } }
     for (const k of AR.kit || []) { if (k === o || !k.visible || k === DEV.pack.mesh) continue; const b2 = new THREE.Box3().setFromObject(k); if (p.x > b2.min.x && p.x < b2.max.x && p.z > b2.min.z && p.z < b2.max.z && b2.max.y <= bottom + .08 && b2.max.y > y) y = b2.max.y; }
   } else {
     const rc = new THREE.Raycaster(new THREE.Vector3(p.x, bottom + .05, p.z), new THREE.Vector3(0, -1, 0), 0, 4);
@@ -1922,7 +1944,7 @@ MODS.induct = {
 const PACK_KEYS = ['Move HU', 'Unpack HU', 'Create HU', 'Ship'];
 MODS.pack = {
   id: 'pack', name: 'Pack: parcel', start: { x: 5.3, z: 7.0, yaw: 0 }, target: '35 s per parcel carton (Kaizen 03 pilot, down from 44 s).',
-  setup() { setScale('2.3 kg', '#ffb040'); for (const n of [2, 3, 4, 6]) setCarton(PK['box' + n], false); PK.box3.userData.lb = .9; CONVEY.length = 0; HEFT.hold = null; },
+  setup() { setScale('2.3 kg', '#ffb040'); for (const n of [2, 3, 4, 6]) cartonState(PK['box' + n], 'flat'); PK.box3.userData.lb = .9; CONVEY.length = 0; HEFT.hold = null; },
   steps: [
     info('Parcel core process', 'Kaizen 03 rev 0.6: 10 steps, worked on the pack station screen with the station scanner. Built on the scale, labels on top, most old stickers gone.', 'One way is the whole point. That is what took the carton from 44 s to 35 s.'),
     getGun('pk_gun', 'station scanner on the bench'),
@@ -1936,8 +1958,9 @@ MODS.pack = {
     choice('3. Blind pack', 'The product is on the bench. Do you count it against the screen?', ['No. Blind pack. Counting belongs to the audit pack', 'Yes, every line', 'Only if it looks short', 'Count, then recount'], 0, 'Everyday packing is blind, so the audit pack gets its own sheet.'),
     rf('pack', '4. Create HU', 'Click Create HU, then F8 to confirm.', { head: 'PK04 - Pack', keys: PACK_KEYS, lines: ['Station: 4 EA HBL1221'] }, { seq: ['Create HU', 'F8'], keyFb: { 'Unpack HU': 'Already unpacked. Create HU next.', Ship: 'Create the carton HU first.' } }),
     act('4. Pick the box', 'Select the smallest box that fits: 4 pieces, each 5 x 4 x 2 in. (Box sizes here are placeholders.)', 'box3', 'The right size box is safer to handle.', { wrong: { box2: 'Too small: 10 x 8 in of product does not fit 9 x 6.', box4: 'Fits, but #3 is smaller.', box6: 'Too big. Smallest box that fits.' } }),
-    act('4. Tape the bottom', 'Tape the bottom of the box.', 'pk_tape', 'Taped first, so nothing drops through.'),
-    carry('4. Box on the scale', 'Set the box on the scale. Build it there.', 'box3', 'pk_scale', 'Building on the scale means you don\'t move the product twice.', { dropAt: () => PK.scale.getWorldPosition(V3()).add(V3(0, .06, 0)), onDrop() { setScale('0.9 lb'); } }),
+    carry('4. Box on the scale', 'The boxes come folded flat. Take the flat #3 box down with both hands and stand it on the scale: you build it there.', 'box3', 'pk_scale', 'Building on the scale means you don\'t move the product twice.', { dropAt: () => PK.scale.getWorldPosition(V3()).add(V3(0, .03, 0)), onDrop() { setScale('0.9 lb'); } }),
+    act('4. Open it', 'Grab both sides of the flat box and pull it open (or tap it).', 'box3', 'Open it square so it packs and stacks right.', { unfold: true, onHit() { unfoldCarton(PK.box3); } }),
+    act('4. Tape the bottom', 'Fold the bottom flaps in, then tape the bottom seam with the tape gun.', 'pk_tape', 'Taped first, so nothing drops through.', { onHit() { cartonState(PK.box3, 'bottom'); } }),
     rf('pack', '5. Move the items in the system', 'Drag the item line into the carton HU: select it and click Move to HU.', { head: 'PK04 - Pack', keys: ['Move to HU', 'Create HU', 'Ship'], lines: ['>Station: 4 EA HBL1221', 'Carton HU 1 (#3): empty'], pad: false }, { key: 'Move to HU', why: 'The carton HU is what the packing list says is in the box.' }),
     carry('5. Product in the box', 'Now put the product in the box.', 'pk_items', 'box3', 'Move each item in the system as it goes in.', { dropOn: () => [PK.box3, V3(0, .012, 0)], onDrop() { PK.box3.userData.lb = 3.8; }, after() { setScale('3.8 lb'); } }),
     act('6. Dunnage', 'Pack dunnage so the product cannot shift.', 'pk_dunnage', 'Product that shifts arrives damaged.'),
@@ -2260,12 +2283,82 @@ const arSpot = st => arPick(arSpots(st));
 /* from Andrew's floor walk video (2026-12-01, station 5): Ranpak on a pole at the left, laser and label printers, the monitor on an
    arm, keyboard and trackball on an arm, the scale plate in front of the rollers, a shelf above with #8 boxes, sleeves and mailers,
    totes coming down a chute at the right, finished cartons down the rollers at the back */
-const DEFAULT_STATION = { v: 1, bench: { w: 1.8, d: .75, h: .9 }, items: {
-  scale: { x: -.1, z: .35, y: 0 }, infeed: { x: 1.15, z: .45, y: .05 }, outfeed: { x: -.1, z: 1.05, y: -.15 }, screen: { x: -.45, z: .55, y: .45 }, keyboard: { x: .1, z: .15, y: .1 },
-  scanner: { x: .35, z: .5, y: 0 }, printer: { x: -.75, z: .45, y: 0 }, product: { x: .45, z: .3, y: 0 }, tape: { x: .6, z: .15, y: 0 }, dunnage: { x: -1.3, z: .35, y: .3 },
-  box2: { x: .7, z: .7, y: .85 }, box3: { x: .4, z: .7, y: .85 }, box4: { x: .1, z: .7, y: .85 }, box6: { x: -.25, z: .7, y: .85 }, box8: { x: -.65, z: .7, y: .85 } } };   /* the shelf above sits about 1.75 m off the floor, above the screen (Andrew: it was too low) */
+/* the default station, from Andrew's photos of the real ones (2026-12-04): a 2.05 m bench, flat on the left with the black scale, a diagonal crease
+   and the right part sloping up to the back where the tote chute lands; the big laser printer and the label printer on a side shelf at the left,
+   flat #4 and #6 boxes under it; the monitor on a post, the keyboard and trackball on an arm; the shelf above (about 1.75 m) with flat boxes standing
+   up, mailers, the PC and the scale read-out; rollers behind the bench take finished cartons; the paper machine on its post at the back right.
+   x = right of the middle of the front edge, z = back from it, y = above the bench top. v 2: layouts saved for the old bench are not used. */
+const DEFAULT_STATION = { v: 2, bench: { w: 2.05, d: .75, h: .9 }, items: {
+  scale: { x: -.55, z: .32, y: 0 }, infeed: { x: .62, z: .42, y: .101, tilt: 13.5 }, outfeed: { x: -.35, z: .98, y: -.06 }, screen: { x: -.5, z: .66, y: .42 }, keyboard: { x: 0, z: .5, y: .3 },
+  scanner: { x: -.05, z: .6, y: 0 }, printer: { x: -1.38, z: .3, y: -.03 }, product: { x: -.15, z: .42, y: 0 }, tape: { x: -.12, z: .2, y: 0 }, dunnage: { x: 1.2, z: .85, y: .45 },
+  box2: { x: .2, z: .27, y: .85 }, box3: { x: .62, z: .27, y: .85 }, box4: { x: -1.35, z: .15, y: -.79 }, box6: { x: -1.35, z: .42, y: -.79 }, box8: { x: -.3, z: .27, y: .85 } } };
+const STATION_RISE = .18, STATION_CREASE = .1, STAINLESS2 = STAINLESS.clone(); STAINLESS2.side = THREE.DoubleSide;
+/* build the station furniture into g (x right, -z back, y 0 = bench top, ty = bench height). P: sizes set with the handles.
+   o.surf(x0, x1, z0, z1, y) collects surfaces; o.live: the real kit is placed separately; o.props: put static copies of the props (line stations). */
+function stationSet(g, it, ty, P = {}, o = {}) {
+  const d = o.d || .75, W = o.w || 2.05, tan = M(0xb59f74), wood = M(0x8f7150), rol = M(0xa9aeb2), dark = M(0x1b1b1b), gray = M(0x8a8f94), surf = o.surf || (() => { }), Z = z => -z;
+  const x0 = P.bx0 ?? -W / 2, x1 = P.bx1 ?? W / 2, xf = Math.min(x1 - .45, Math.max(x0 + .5, STATION_CREASE)), xb = Math.min(x1 - .15, xf + .3), R = STATION_RISE, cx = (x0 + x1) / 2;
+  /* the top: flat stainless on the left, the diagonal crease, the right part sloping up toward the chute */
+  box(xf - x0, .03, d, STAINLESS, (x0 + xf) / 2, -.03, Z(d / 2), g); surf(x0, xf, 0, d, 0);
+  polyMesh([[xf, 0, 0], [xf, 0, Z(d)], [xb, R, Z(d)]], STAINLESS2, g); polyMesh([[xf, 0, 0], [x1, 0, 0], [x1, R, Z(d)], [xb, R, Z(d)]], STAINLESS2, g);
+  polyMesh([[xf, 0, Z(d)], [xb, R, Z(d)], [x1, R, Z(d)], [x1, 0, Z(d)]], STAINLESS2, g); surf(xf + .05, x1, 0, d, 0, R / d); polyMesh([[x1, 0, 0], [x1, R, Z(d)], [x1, 0, Z(d)]], STAINLESS2, g);
+  box(x1 - x0, .045, .02, STAINLESS, cx, -.045, -.01, g);
+  /* the frame: tan legs, a wooden middle shelf under the flat part, a low shelf with bins and tape */
+  for (const x of [x0 + .03, xf, x1 - .03]) for (const z of [.03, d - .03]) box(.05, ty - .045, .05, tan, x, -ty, Z(z), g);
+  box(x1 - x0, .04, .04, tan, cx, -.09, Z(.02), g); box(xf - x0 - .06, .02, d - .08, wood, (x0 + xf) / 2, -.32, Z(d / 2), g); box(x1 - x0 - .06, .025, d - .08, wood, cx, -ty + .15, Z(d / 2), g);
+  box(.3, .12, .2, M(0x2a6fd6), x0 + .45, -ty + .175, Z(.3), g); box(.22, .1, .3, M(0x2a6fd6), x0 + .85, -.3, Z(.3), g); box(.25, .14, .2, M(0xf2f2f2), x1 - .5, -ty + .175, Z(.4), g);
+  /* the mat at your feet with its yellow edge */
+  box(x1 - x0 + .3, .012, .8, M(0x161616), cx - .15, -ty, .45, g); box(x1 - x0 + .3, .014, .05, M(C.yellow), cx - .15, -ty, .83, g);
+  /* the side shelf at the left: printers on it, flat #4 and #6 boxes under it */
+  const xs0 = x0 - .65, xs1 = x0; box(xs1 - xs0, .03, .6, wood, (xs0 + xs1) / 2, -.06, Z(.3), g); surf(xs0, xs1, 0, .6, -.03);
+  for (const z of [.03, .57]) box(.05, ty - .06, .05, tan, xs0 + .03, -ty, Z(z), g); box(xs1 - xs0, .03, .6, wood, (xs0 + xs1) / 2, -ty + .08, Z(.3), g);
+  [['#4 BOX', xs0 + .18], ['#6 BOX', xs0 + .48]].forEach(([t, x]) => { const l = clabel(t, .13, .03, { bg: '#f2f2f2', fg: '#111', border: false }); l.position.set(x, -.045, .006); g.add(l); });
+  { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.007, .007, .34, 8), M(0xeeeeee)); rod.position.set(xs1 - .12, -.17, .06); rod.rotation.z = .85; g.add(rod);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .07, 18), M(0xd23a2a)); roll.rotation.z = Math.PI / 2; roll.position.set(xs1 - .25, -.28, .06); g.add(roll); }
+  if (it.printer) { const p = it.printer, lp = labelPrinterLook(); lp.position.set(p.x + .31, p.y, Z(p.z)); g.add(lp); }
+  /* flat boxes standing in stacks (decoration), the overhead shelf */
+  const flats = (x, y, z, w, h, n) => { for (let k = 0; k < n; k++) box(.012 * 6, h - (k % 3) * .01, w, M(k % 2 ? 0xb9905f : C.cardboard), x + k * .075, y, Z(z), g); };
+  flats(xs0 + .1, -ty + .11, .5, .4, .5, 4);
+  const over = Object.entries(it).filter(([k, p]) => p && p.y > .25 && !['dunnage', 'screen', 'outfeed', 'keyboard'].includes(k)).map(([, p]) => p);
+  const ys = P.sy ?? (over.length ? Math.min(...over.map(p => p.y)) : .85), zs = .45, sx0 = P.sx0 ?? x0, sx1 = P.sx1 ?? x1, scx = (sx0 + sx1) / 2, fz = zs - .225;
+  for (const x of [sx0 + .03, sx1 - .03]) box(.05, ys + .2, .05, tan, x, 0, Z(zs + .2), g); box(sx1 - sx0, .03, .45, STAINLESS, scx, ys - .03, Z(zs), g); box(sx1 - sx0, .05, .012, gray, scx, ys - .05, Z(fz) + .006, g);
+  box(sx1 - sx0, .025, .025, tan, scx, ys + .17, Z(zs + .2), g); surf(sx0, sx1, fz, zs + .225, ys);
+  const tags = ['ENVELOPES', '#8 BOX', '#8 BOX', '#2 BOX', '#2 BOX', '#3 BOX']; tags.forEach((t, i) => { const l = clabel(t, .12, .03, { bg: '#f2f2f2', fg: '#111', border: false }); l.position.set(sx0 + .2 + i * (sx1 - sx0 - .4) / (tags.length - 1), ys - .025, Z(fz) + .013); g.add(l); });
+  box(.19, .38, .3, dark, sx0 + .15, ys, Z(zs + .03), g); box(.34, .12, .26, M(0xe7c34a), sx0 + .45, ys, Z(zs + .05), g);
+  for (let x = sx0 + .7; x < sx1 - .25; x += .34) flats(x, ys, zs + .06, .3, .38, 4);
+  /* the scale read-out hanging under the shelf edge */
+  { const fx = sx0 + .42; box(.3, .15, .07, M(0x5f6f82), fx, ys - .2, Z(fz) + .03, g);
+    const sd = o.scaleTex ? new THREE.Mesh(new THREE.PlaneGeometry(.22, .085), new THREE.MeshBasicMaterial({ map: o.scaleTex })) : clabel('0.00', .22, .085, { bg: '#c9d3dc', fg: '#111', border: false }); sd.position.set(fx, ys - .125, Z(fz) + .066); g.add(sd); }
+  /* the monitor on its post, the keyboard and trackball on an arm */
+  if (it.screen) { const s2 = it.screen, pz = s2.z + .16; box(.05, ys, .05, tan, s2.x, 0, Z(pz), g); box(.66, .43, .04, dark, s2.x, s2.y - .215, Z(s2.z + .03), g); box(.04, .04, .14, dark, s2.x, s2.y - .02, Z(s2.z + .1), g);
+    if (o.props) box(.62, .39, .01, M(0x1d3b6a), s2.x, s2.y - .195, Z(s2.z) + .002, g);
+    const k = it.keyboard; if (k) { const tr = box(.56, .015, .22, dark, k.x + .02, k.y - .02, Z(k.z), g); tr.rotation.x = .2; const kb = box(.44, .022, .15, keyboardMat(), k.x - .04, k.y - .008, Z(k.z) + .01, g); kb.rotation.x = .2;
+      box(.08, .03, .09, dark, k.x + .21, k.y - .008, Z(k.z), g); const ball = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), M(0x9b1c1c)); ball.position.set(k.x + .21, k.y + .025, Z(k.z)); g.add(ball);
+      const ax = s2.x - k.x, az = pz - k.z, L = Math.hypot(ax, az), arm = box(L, .035, .035, dark, (s2.x + k.x) / 2, k.y - .07, Z((pz + k.z) / 2), g); arm.rotation.y = Math.atan2(az, ax); } }
+  /* rollers behind the bench, where finished cartons go */
+  if (it.outfeed) { const q = it.outfeed, top = q.y + .05, L = 1.3, Wd = .45, qx = q.x, qz = q.z;
+    for (const sz of [-1, 1]) box(L, .05, .03, gray, qx, top - .05, Z(qz + sz * Wd / 2), g); for (let x = -L / 2 + .03; x < L / 2; x += .07) box(.035, .03, Wd - .04, rol, qx + x, top - .03, Z(qz), g);
+    for (const [a, b] of [[-L / 2 + .03, -Wd / 2], [L / 2 - .03, -Wd / 2], [-L / 2 + .03, Wd / 2], [L / 2 - .03, Wd / 2]]) box(.04, ty + top - .05, .04, gray, qx + a, -ty, Z(qz + b), g); surf(qx - L / 2, qx + L / 2, qz - Wd / 2, qz + Wd / 2, top); }
+  /* the tote chute coming down from the tote line onto the slope */
+  { const wc = Math.min(.6, x1 - xb - .05), cc = (xb + x1) / 2, seg = (z0, y0, z1, y1) => { const L = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, z1 - z0), m = (z0 + z1) / 2, my = (y0 + y1) / 2;
+      const pl = box(wc, .012, L, M(0xb8bcc0, { roughness: .35, metalness: .5 }), cc, my - .006, Z(m), g); pl.rotation.x = a; for (const sx of [-1, 1]) { const r = box(.02, .07, L, gray, cc + sx * wc / 2, my, Z(m), g); r.rotation.x = a; } };
+    seg(d, R, d + .7, R + .42); seg(d + .7, R + .42, d + 1.4, R + 1.0); if (!o.props) for (const sx of [-1, 1]) box(.05, ty + R + .95, .05, tan, cc + sx * (wc / 2 + .03), -ty, Z(d + 1.35), g); }
+  /* the paper machine on its post */
+  if (it.dunnage && it.dunnage.y > .05) { const p = it.dunnage; box(.06, ty + p.y, .06, M(0xd0d0d0), p.x, -ty, Z(p.z + .05), g); box(.4, .025, .32, gray, p.x, p.y - .025, Z(p.z), g); box(.4, .02, .4, gray, p.x, -ty, Z(p.z + .05), g); surf(p.x - .2, p.x + .2, p.z - .16, p.z + .16, p.y); }
+  /* any other raised spot on the flat part gets a small riser, so nothing floats */
+  for (const k of ['printer', 'scale', 'tape', 'product', 'scanner']) { const p = it[k]; if (!p || p.y < .05 || p.y > .25) continue; box(.3, p.y, .25, gray, p.x, 0, Z(p.z), g); surf(p.x - .15, p.x + .15, p.z - .125, p.z + .125, p.y); }
+  /* line stations: static copies of the props */
+  if (o.props) { const at = (m, p, dy = 0, tilt = 0) => { if (!p) return; m.position.set(p.x, p.y + dy, Z(p.z)); m.rotation.x = tilt; g.add(m); };
+    at(printerLook(), it.printer); const sc = new THREE.Group(); box(.42, .028, .42, M(0x1c1d1f, { roughness: .6 }), 0, 0, 0, sc); at(sc, it.scale);
+    at(toteLook(M((o.num | 0) % 3 ? C.blue : 0x2a6fd6)), it.infeed, 0, (it.infeed && it.infeed.tilt || 0) * Math.PI / 180); at(tapeGunLook(), it.tape); const gn = new THREE.Group(); scannerLook(gn, 0); at(gn, it.scanner, .118);
+    at(paperMachineLook(), it.dunnage); for (const k of ['box2', 'box3']) if (it[k]) { const fb = box(.45, .38, .008, M(C.cardboard), it[k].x, it[k].y, Z(it[k].z), g); } }
+  if (o.num != null) { box(.06, 2.0, .06, M(0x9aa0a6), x0 - .03, ys - .2, Z(zs + .2), g); for (const r of [0, Math.PI]) { const sg = clabel(String(o.num), .4, .4, { bg: '#3a3f45', fg: '#fff', fs: 200 }); sg.position.set(x0 - .03, ys + 1.5, Z(zs + .2) + (r ? -.035 : .035)); sg.rotation.y = r; g.add(sg); } }
+  return { x0, x1, xf, xb, R, sx0, sx1, ys, zs, xs0 };
+}
+/* pull the plain boxes of nested groups up to the root and merge them, for the line stations */
+function flattenBake(root) { root.updateMatrixWorld(true); const all = []; root.traverse(m => { if (m.isMesh && m.geometry === GEO && m.parent !== root && !m.userData.iidOwner) all.push(m); }); for (const m of all) root.attach(m); bake(root); }
 function STATION() {
-  const s = SHARED.station; if (!(s && s.items)) return DEFAULT_STATION;
+  const s = SHARED.station; if (!(s && s.items) || (s.v || 1) < 2) return DEFAULT_STATION;   /* v1 layouts were for the old bench */
   const items = { ...DEFAULT_STATION.items, ...s.items };
   for (const k of ['box2', 'box3', 'box4', 'box6', 'box8']) if (items[k] && items[k].y > .4 && items[k].y < .7) items[k] = { ...items[k], y: .85 };   /* layouts saved with the old, too-low shelf: up to the new one */
   return { bench: { ...DEFAULT_STATION.bench, ...(s.bench || {}) }, items, piece: s.piece || null };
@@ -2430,7 +2523,7 @@ const arL = p => AR.on ? rig.worldToLocal(p.clone()) : p.clone();
 function arHandleDrag(e) {
   const G = AR.grab, f = AR.frame, P = AR.piece, d = arL(e.at).sub(G.start), dx = d.dot(f.x), dy = d.y;
   if (G.h === 'sy') { const v = clampN(G.val + dy, .3, 1.3), mv = v - P.sy; P.sy = v; for (const o of G.ride) o.position.y += mv; }
-  else if (G.h === 'bh') { const v = clampN(G.val + dy, .7, 1.1), mv = v - f.o.y; f.o.y = v; for (const o of AR.kit || []) o.position.y += mv; for (const k in AR.spots) AR.spots[k].y += mv; }
+  else if (G.h === 'bh') { const v = clampN(G.val + dy, .7, 1.1), mv = v - f.o.y; f.o.y = v; for (const o of AR.kit || []) if (frameLocal(f, arL(o.getWorldPosition(new THREE.Vector3()))).y > -.3 - mv) o.position.y += mv; for (const k in AR.spots) AR.spots[k].y += mv; }
   else if (G.h === 'sx0') P.sx0 = clampN(G.val + dx, P.bx0 - .3, P.sx1 - .4);
   else if (G.h === 'sx1') P.sx1 = clampN(G.val + dx, P.sx0 + .4, P.bx1 + .3);
   else if (G.h === 'bx0') P.bx0 = clampN(G.val + dx, -2, P.bx1 - .6);
@@ -2449,16 +2542,29 @@ function arEnforce() {   /* in AR nothing of the virtual building shows, even if
    table in the layout (the tote stand, the box shelf, the outfeed conveyor) get a virtual stand or shelf under them. */
 const KIT = [['scale', () => PK.scale], ['infeed', () => PK.tote], ['screen', () => DEV.pack.mesh], ['scanner', () => OBJ.pk_gun], ['printer', () => OBJ.pk_printer], ['product', () => PK.items],
   ['tape', () => OBJ.pk_tape], ['dunnage', () => OBJ.pk_dunnage], ['box2', () => PK.box2], ['box3', () => PK.box3], ['box4', () => PK.box4], ['box6', () => PK.box6], ['outfeed', () => OBJ.pk_outfeed]];
+/* PK04 in the warehouse is the default station too, so the lesson there and the AR set piece are the same station */
+function pk04Layout() {
+  const f = makeFrame(new THREE.Vector3(5.3, .9, 5.8), new THREE.Vector3(1, 0, 0), 2.4, .75), it = DEFAULT_STATION.items, q0 = new THREE.Quaternion().setFromAxisAngle(UPV, frameYaw(f)); PK.frame = f;
+  const put = (o, p, dy = 0) => { if (!o || !p) return; o.position.copy(framePt(f, p)).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q0); if (p.tilt) o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), p.tilt * Math.PI / 180));
+    o.updateMatrixWorld(true); const m = MOV.find(e => e.o === o); if (m) { m.p.copy(o.position); m.q.copy(o.quaternion); } };
+  for (const [k, get] of KIT) put(get(), it[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
+  put(PK.tote2, { ...it.infeed, y: it.infeed.y + .31 }); put(PK.plist, it.printer, PRINTER_H + .005); put(PK.label, { ...it.printer, x: it.printer.x + .31, z: it.printer.z - .02 }, .175);
+  const g = new THREE.Group(); g.position.copy(f.o); g.rotation.y = frameYaw(f); scene.add(g); g.userData.roomKeep = g.userData.noBake = true;
+  const r = stationSet(g, it, .9, {}, { live: true, scaleTex: PK.scaleDisp.tex }); g.traverse(o => { if (o.isMesh) o.userData.noBake = true; });
+  box(.06, 2.4, .06, M(C.gray), 5.3 + r.x0 - .03, 0, 5.8 - .65, scene).userData.roomKeep = true; const sg = place(label('PK04', .5, .25, { bg: '#FDDB33' }), 5.3 + r.x0 - .03, 2.3, 5.8 - .61); sg.userData.roomKeep = true;
+  solid(5.3 + r.xs0 - .1, 5.3 + 1.42, 5.8 - 1.22, 5.8);
+}
+pk04Layout();
 function arPlaceKit() {
   const f = AR.frame; if (!f) return; const T = STATION(), yaw = frameYaw(f), q = new THREE.Quaternion().setFromAxisAngle(UPV, yaw);
   if (AR.saved && AR.saved.kit) for (const [o, par, pos, qq] of AR.saved.kit) { par.add(o); o.position.copy(pos); o.quaternion.copy(qq); }
   AR.saved = AR.saved || {}; AR.saved.kit = [];
   const kitIds = /^(pk_|box\d|bc:HU)/; AR.kit = new Set(scene.children.filter(c => { let k = false; c.traverse(o => { const id = o.userData.iidOwner; if (id && kitIds.test(id) && id !== 'pk_outfeed') k = true; }); return k; }));
-  const put = (o, it, dy = 0) => { if (!o || !it) return; AR.saved.kit.push([o, o.parent, o.position.clone(), o.quaternion.clone()]); scene.attach(o); o.position.copy(arW(framePt(f, it))).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(UPV, (it.rot || 0) * Math.PI / 180)); AR.kit.add(o); };
+  const put = (o, it, dy = 0) => { if (!o || !it) return; AR.saved.kit.push([o, o.parent, o.position.clone(), o.quaternion.clone()]); scene.attach(o); o.position.copy(arW(framePt(f, it))).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(UPV, (it.rot || 0) * Math.PI / 180)); if (it.tilt) o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), it.tilt * Math.PI / 180)); AR.kit.add(o); };
   for (const [k, get] of KIT) put(get(), T.items[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
-  put(PK.tote2, T.items.infeed && { ...T.items.infeed, y: (T.items.infeed.y || 0) + .31 }, 0); put(PK.plist, T.items.printer, .21);
+  put(PK.tote2, T.items.infeed && { ...T.items.infeed, y: (T.items.infeed.y || 0) + .31 }, 0); put(PK.plist, T.items.printer, PRINTER_H + .005); if (T.items.printer) put(PK.label, { ...T.items.printer, x: T.items.printer.x + .31, z: T.items.printer.z - .02 }, .175);
   AR.kit.add(DEV.pack.mesh);
-  for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items); }   /* those appear when their step comes */
+  for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items || c === PK.label); }   /* those appear when their step comes */
   arExtras(f, T); AR.keepSet = null;
 }
 /* the virtual furniture: a monitor stand, stands and shelves under things that are off the table, and a short outfeed conveyor */
@@ -2467,30 +2573,11 @@ function arExtras(f, T) {
   return arStandsFor(f, T);
 }
 function arBuildSetPiece(f, T) {
-  if (AR.extras) { AR.g.remove(AR.extras); AR.extras.traverse(o => { if (o.geometry && o.geometry !== GEO) o.geometry.dispose(); }); }
+  if (AR.extras) { AR.g.remove(AR.extras); AR.extras.traverse(o => { if (o.geometry && o.geometry !== GEO && !o.userData.shared) o.geometry.dispose(); }); }
   const g = AR.extras = new THREE.Group(); AR.g.add(g); g.rotation.y = frameYaw(f); g.position.copy(arW(f.o)); AR.surfaces = [];
-  const it = T.items, ty = f.o.y, d = f.d, tan = M(0xc8b48a), steel = M(0x8c9196), dark = M(0x1b1b1b), rol = M(0xa9aeb2), surf = (x0, x1, z0, z1, y) => AR.surfaces.push({ x0, x1, z0, z1, y });
-  const on = Object.values(it).filter(Boolean), xs = on.filter(p => p !== it.outfeed).map(p => p.x);
-  const P = AR.piece || {}, x0 = P.bx0 ?? Math.min(-1.0, ...xs.map(x => x - .35)), x1 = P.bx1 ?? Math.max(1.0, ...xs.map(x => x + .35)), cx = (x0 + x1) / 2, w = x1 - x0;
-  /* the bench: stainless top on a tan frame, a lower shelf, a mat at your feet */
-  box(w, .04, d, STAINLESS, cx, -.04, -d / 2, g); for (const [a, b] of [[x0 + .05, .05], [x1 - .05, .05], [x0 + .05, d - .05], [x1 - .05, d - .05]]) box(.05, ty - .04, .05, tan, a, -ty, -b, g);
-  box(w - .1, .03, d - .1, tan, cx, -ty + .18, -d / 2, g); box(w - .1, .012, .75, M(0x161616), cx, -ty, .45, g); box(w - .1, .014, .05, M(C.yellow), cx, -ty, .09, g);
-  surf(x0, x1, 0, d, 0);
-  /* the overhead shelf for boxes and mailers, on posts at the back */
-  const over = Object.entries(it).filter(([k, p]) => p && p.y > .25 && !['dunnage', 'screen', 'outfeed'].includes(k)).map(([, p]) => p), ys = P.sy ?? (over.length ? Math.min(...over.map(p => p.y)) : .55), zs = over.length ? over.reduce((a, p) => a + p.z, 0) / over.length : d - .15;
-  const sx0 = P.sx0 ?? x0, sx1 = P.sx1 ?? x1, scx = (sx0 + sx1) / 2;
-  for (const x of [sx0 + .03, sx1 - .03]) box(.05, ys + .02, .05, tan, x, 0, -(Math.min(d, zs + .2) - .03), g); box(sx1 - sx0, .03, .4, STAINLESS, scx, ys - .03, -zs, g); surf(sx0, sx1, zs - .2, zs + .2, ys);
-  AR.pieceNow = { sy: ys, sx0, sx1, bx0: x0, bx1: x1, zs };
+  const r = stationSet(g, T.items, f.o.y, AR.piece || {}, { d: f.d, w: STATION().bench.w, live: true, scaleTex: PK.scaleDisp.tex, surf: (x0, x1, z0, z1, y, k = 0) => AR.surfaces.push({ x0, x1, z0, z1, y, k }) });
+  AR.pieceNow = { sy: r.ys, sx0: r.sx0, sx1: r.sx1, bx0: r.x0, bx1: r.x1, zs: r.zs };
   arPlaceHandles(f, g);
-  /* rollers where totes come in, the Ranpak on its post, the screen on its stand */
-  if (it.infeed) { const p = it.infeed; for (let k = 0; k < 6; k++) box(.6, .02, .03, rol, p.x, Math.max(0, p.y - .02), -(p.z - .2 + k * .08), g); if (p.y > .03) surf(p.x - .3, p.x + .3, p.z - .25, p.z + .25, p.y); }
-  if (it.dunnage && it.dunnage.y > .05) { const p = it.dunnage; box(.05, p.y, .05, M(0xd0d0d0), p.x, 0, -p.z, g); box(.3, .02, .3, steel, p.x, p.y - .02, -p.z, g); surf(p.x - .15, p.x + .15, p.z - .15, p.z + .15, p.y); }
-  if (it.screen) { const s2 = it.screen; box(.66, .43, .04, dark, s2.x, s2.y - .215, -(s2.z + .03), g); box(.06, Math.max(.02, s2.y - .2), .06, dark, s2.x, 0, -(s2.z + .04), g); }
-  /* any other raised spot on the bench gets a small riser, so nothing floats */
-  for (const k of ['printer', 'scale', 'tape', 'product', 'scanner', 'keyboard']) { const p = it[k]; if (!p || p.y < .05 || p.y > .25) continue; box(.3, p.y, .25, steel, p.x, 0, -p.z, g); surf(p.x - .15, p.x + .15, p.z - .125, p.z + .125, p.y); }
-  /* the outfeed conveyor behind */
-  if (it.outfeed) { const o = it.outfeed, top = o.y + .05; box(1.4, .04, .6, M(0x6f7378), o.x, top - .04, -o.z, g); for (let x = -.65; x <= .66; x += .15) box(.05, .03, .55, rol, o.x + x, top - .01, -o.z, g);
-    for (const [a, b] of [[-.65, -.25], [.65, -.25], [-.65, .25], [.65, .25]]) box(.05, Math.max(.02, ty + top - .04), .05, M(0x777b80), o.x + a, -ty, -o.z + b, g); surf(o.x - .7, o.x + .7, o.z - .3, o.z + .3, top); }
   g.traverse(o => { if (o.isMesh) o.userData.noBake = true; });
 }
 function arStandsFor(f, T) {
@@ -3689,14 +3776,15 @@ function holdOK(o, A, B) {   /* two palms holding it: opposite sides, or one und
 }
 function stillHolding(H, A, B) {   /* while you hold it: hands about as far apart as when you took it, palms still toward each other (or one still under it) */
   if (!A || !B) return false; if ((A.ctl || B.ctl) && !(A.grip && B.grip)) return false;
-  const span = A.c.distanceTo(B.c); if (span > H.span + .06 || span < H.span - .12) return false;
+  const span = A.c.distanceTo(B.c); if (span > H.span + .09 || span < H.span - .15) return false;
   if (A.ctl || B.ctl) return true;
   const ab = B.c.clone().sub(A.c).normalize(), fa = A.n.dot(ab), fb = -B.n.dot(ab), under = Math.max(A.n.y, B.n.y);
-  return (fa > .3 && fb > .3) || under > .6;
+  return (fa > .2 && fb > .2) || under > .55;
 }
 function updateHeft() {
   const st = cur(), tNow = now(), dt = Math.min(.1, tNow - (HEFT.t0 || tNow)) || .016; HEFT.t0 = tNow;
   const A = palmOf(0), B = palmOf(1), H = HEFT.hold;
+  if (!H && st && st.unfold && S.phase === 'run' && renderer.xr.isPresenting) { const o = OBJ[st.target]; if (o && isVisible(o) && holdOK(o, A, B)) { onInteract(st.target); return; } }   /* both hands on the flat box: it opens */
   if (!H) {
     if (!st || st.type !== 'carry' || S.held || S.phase !== 'run') return;
     const o = OBJ[[].concat(st.item)[0]]; if (!o || !o.userData.lift || !isVisible(o)) return;
@@ -3709,7 +3797,7 @@ function updateHeft() {
   }
   const o = H.o; if (S.held !== o) { HEFT.hold = null; return; }
   if (stillHolding(H, A, B)) HEFT.lost = 0; else HEFT.lost += dt;
-  if (HEFT.lost > .15 || !A || !B) return heftRelease();
+  if (HEFT.lost > .3 || !A || !B) return heftRelease();
   /* weight: it follows the frame between your hands, slower the heavier it is */
   const T = twoHandFrame(A.c, B.c).multiply(H.rel), p = v3(), q = new THREE.Quaternion(); T.decompose(p, q, v3());
   const tau = Math.min(.45, .03 + H.lb * .012), k = 1 - Math.exp(-dt / tau), step = p.clone().sub(o.position).multiplyScalar(k), vmax = vMax(H.lb) * dt;
@@ -3944,11 +4032,11 @@ function uploadRecord(rec) { const { report, ...short } = rec; api('records', { 
 /* the station layout from what is on the table now: the marks (AR at a real station) or the virtual kit (staged), in the table's frame */
 function stationFromAR() {
   const f = AR.frame; if (!f) return null; const T = STATION(), items = {}, r3 = n => +n.toFixed(3), loc = p => { const l = frameLocal(f, AR.on ? rig.worldToLocal(p.clone()) : p); return { x: r3(l.x), z: r3(l.z), y: r3(l.y) }; };
-  if (AR.staged) { for (const [k, get] of KIT) { const o = get(); if (o && T.items[k]) { const p = loc(o.getWorldPosition(new THREE.Vector3())); if (k === 'outfeed') p.y = r3(p.y - .025); if (k === 'scanner') p.y = r3(p.y - .118); items[k] = { ...p, rot: T.items[k].rot || 0 }; } } }
+  if (AR.staged) { for (const [k, get] of KIT) { const o = get(); if (o && T.items[k]) { const p = loc(o.getWorldPosition(new THREE.Vector3())); if (k === 'outfeed') p.y = r3(p.y - .025); if (k === 'scanner') p.y = r3(p.y - .118); items[k] = { ...p, rot: T.items[k].rot || 0, ...(T.items[k].tilt ? { tilt: T.items[k].tilt } : {}) }; } } }
   else for (const k in AR.spots) { const t = SPOT_OF[k]; if (t && !(k === 'listPrinter' && AR.spots.labelPrinter)) items[t] = loc(arW(AR.spots[k])); }
   for (const k of ['keyboard', 'box8']) if (!items[k] && T.items[k]) items[k] = T.items[k];
   const P = AR.setPiece && AR.piece ? Object.fromEntries(['sy', 'sx0', 'sx1', 'bx0', 'bx1'].filter(k => AR.piece[k] != null).map(k => [k, r3(AR.piece[k])])) : null;
-  return { v: 1, bench: { w: r3(f.w), d: r3(f.d), h: r3(f.o.y) }, items, ...(P ? { piece: P } : {}) };
+  return { v: 2, bench: { w: T.bench.w, d: r3(f.d), h: r3(f.o.y) }, items, ...(P ? { piece: P } : {}) };
 }
 function arApplyShared() { return 0; }   /* (the old marked-spots setup; the station layout replaces it) */
 function trainerLogin(then) {
@@ -4259,7 +4347,7 @@ function packLook(x, z, num, ranpak) {
   box(2.2, .012, .8, M(0x161616), x, 0, z + .85); box(2.2, .014, .05, M(C.yellow), x, 0, z + .47); box(2.2, .014, .05, M(C.yellow), x, 0, z + 1.23);
   if (ranpak) { box(.05, 1.6, .05, M(0xf2f2f2), x + ranpak, 0, z + .5); box(.38, .24, .3, M(0x1f5fbf), x + ranpak, 1.55, z + .45); box(.3, .1, .2, M(0xe9e2d0), x + ranpak, 1.4, z + .55); }
 }
-const PKR1 = scene.children.length; packLook(1.3, 5.4, 3, -1.45); packLook(5.3, 5.4, 4, 0);
+const PKR1 = scene.children.length; packLook(1.3, 5.4, 3, -1.45);
 /* (the paper machine is built whole by paperMachineLook) */
 /* the pack supply cart */
 area('supply', 'Pack supply station', () => { const x = -.4, z = 1.5, k = M(0xb8bcc0); for (const [a, b] of [[-.55, -.25], [.55, -.25], [-.55, .25], [.55, .25]]) box(.03, 1.6, .03, k, x + a, 0, z + b);
@@ -4268,42 +4356,14 @@ area('supply', 'Pack supply station', () => { const x = -.4, z = 1.5, k = M(0xb8
 
 /* a parcel station like the floor's, facing one side of the line: tan steel frame, stainless top, sloped back, box shelf,
    monitor, printers, scale plate, a chute from the tote line, a dunnage machine, a blue lift table with totes, a mat, its number */
-function station(x, z, num, side) {   /* (Andrew's walk video, station 5) */
+function station(x, z, num, side) {   /* (Andrew's photos of the stations, 2026-12-04: the default station) */
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = side > 0 ? 0 : Math.PI; scene.add(g);
-  const tan = M(0xc8b48a), rol = M(0xa9aeb2), blk = M(0x161616), wht = M(0xeeeeea, { roughness: .45 }), drk = M(0x2b2b2b);
-  for (const [a, b] of [[-1.15, -.35], [1.15, -.35], [-1.15, .35], [1.15, .35]]) box(.05, .86, .05, tan, a, 0, b, g);
-  box(2.4, .04, .8, STAINLESS, 0, .86, 0, g); box(2.3, .03, .7, tan, 0, .18, 0, g);
-  /* rollers at the back of the work top, toward the takeaway conveyor, with the ball-top scale plate in front of them */
-  for (let k = 0; k < 7; k++) box(1.2, .035, .035, rol, -.1, .9, -.05 - k * .05, g);
-  box(.42, .02, .36, M(0x8c9196), -.1, .9, .05, g); for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) box(.03, .015, .03, M(0xd0d4d8), -.25 + a * .1, .92, -.05 + b * .1, g);
-  /* the shelf above: #8 boxes, flat boxes, sleeves and yellow mailers */
-  for (const a of [-1.15, 1.15]) box(.05, 1.75, .05, tan, a, .9, -.38, g); box(2.4, .03, .4, STAINLESS, 0, 1.75, -.25, g);
-  for (let k = 0; k < 6; k++) box(.03, .34, .32, M(k % 2 ? 0xb9905f : C.cardboard), -.95 + k * .12, 1.78, -.25, g);
-  for (let k = 0; k < 6; k++) box(.36, .025, .26, M(0xe7c34a), .55, 1.78 + k * .027, -.25, g);
-  const l8 = label('#8 BOX', .22, .06, { bg: '#e9e9e9', fg: '#111', border: false }); l8.position.set(-.6, 1.73, -.045); g.add(l8);
-  /* the number sign on its post, with the scale display and the PC tower on the post */
-  box(.06, 2.6, .06, M(0x9aa0a6), -.1, 0, -.42, g); box(.34, .2, .06, M(0x9aa3ad), -.1, 1.62, -.37, g);
-  const sd = label('0.00', .26, .12, { bg: '#c9d3dc', fg: '#111', border: false }); sd.position.set(-.1, 1.72, -.335); g.add(sd);
-  box(.1, .36, .3, blk, .05, 1.84, -.4, g);
-  /* the monitor on an arm, the keyboard and trackball on an arm */
-  box(.6, .36, .03, blk, -.45, 1.12, -.22, g); box(.04, .04, .2, drk, -.45, 1.28, -.32, g);
-  const kb = box(.46, .025, .16, drk, .1, 1.0, .2, g); kb.rotation.x = .25; box(.06, .03, .06, M(0x8b1a1a), .38, 1.0, .2, g); box(.04, .04, .32, drk, .1, .96, -.05, g);
-  /* printers: the laser printer and the label printer at the left */
-  box(.42, .3, .38, wht, -.85, .9, .0, g); box(.2, .18, .26, drk, -.45, .9, .05, g);
-  /* tape gun, a trash can */
-  box(.08, .14, .2, M(C.red), .6, .9, .2, g); const tc = new THREE.Mesh(new THREE.CylinderGeometry(.2, .18, .6, 16), M(0x7a7f85)); tc.position.set(1.05, .3, .75); g.add(tc);
-  /* totes come down a chute from the tote line at the right */
-  const ch = box(.5, .05, 1.2, rol, 1.0, 1.5, -.7, g); ch.rotation.x = -.6;
-  /* the Ranpak paper machine on its pole, at the left */
-  box(.05, 1.55, .05, M(0xd0d0d0), -1.45, 0, .2, g); box(.34, .44, .3, M(0xd9dbdd), -1.45, 1.4, .2, g);
-  const rp = label('Ranpak', .26, .07, { bg: '#d9dbdd', fg: '#2a5db0', border: false }); rp.position.set(-1.45, 1.66, .352); g.add(rp);
-  /* a blue lift table with totes beside it, the mat, its number */
+  const s2 = new THREE.Group(); s2.position.set(0, .9, .4); g.add(s2); stationSet(s2, { ...DEFAULT_STATION.items, outfeed: null }, .9, {}, { props: true, num });   /* on the line the long takeaway conveyor is the outfeed */
+  /* a blue lift table with totes in front, across the aisle side */
   box(1.0, .25, 1.0, M(0x1f5fbf), 0, 0, 1.7, g); if (num % 3) for (let k = 0; k < 2; k++) box(.55, .3, .38, M(k % 2 ? 0x6b4a2b : C.blue), 0, .25 + k * .31, 1.7, g);
-  box(2.2, .012, .7, M(0x161616), 0, 0, .8, g); box(2.2, .014, .05, M(C.yellow), 0, 0, .43, g); box(2.2, .014, .05, M(C.yellow), 0, 0, 1.17, g);
-  bake(g);
-  const sg = label(String(num), .45, .45, { bg: '#3a3f45', fg: '#fff', fs: 200 }); sg.position.set(-.1, 2.85, -.36); g.add(sg); const sg2 = label(String(num), .45, .45, { bg: '#3a3f45', fg: '#fff', fs: 200 }); sg2.position.set(-.1, 2.85, -.42); sg2.rotation.y = Math.PI; g.add(sg2);
-  solid(side > 0 ? x - 1.65 : x - 1.25, side > 0 ? x + 1.25 : x + 1.65, Math.min(z - .45 * side, z + .45 * side), Math.max(z - .45 * side, z + .45 * side));   /* bench and Ranpak */
-  solid(x - .5, x + .5, Math.min(z + 1.2 * side, z + 2.2 * side), Math.max(z + 1.2 * side, z + 2.2 * side));   /* the lift table */
+  flattenBake(g);
+  const R = (lx0, lx1, lz0, lz1) => side > 0 ? solid(x + lx0, x + lx1, z + lz0, z + lz1) : solid(x - lx1, x - lx0, z - lz1, z - lz0);
+  R(-1.7, 1.42, -.5, .4); R(-.5, .5, 1.2, 2.2);   /* bench, side shelf, rollers, paper machine; the lift table */
 }
 /* raw box storage along x, from x0 to x1, centred on zc: blue uprights, orange beams, bundles of flat boxes, size placards */
 function rawBoxRun(x0, x1, zc) { const n = Math.max(1, Math.round((x1 - x0) / BAY)), bay = (x1 - x0) / n, sizes = ['#2 BOX', '#4 BOX', '#6 BOX', '#8 BOX', '#3 BOX', '#7 BOX'];
@@ -4728,7 +4788,7 @@ if (TESTING && !/[?&]intro/.test(location.search)) classicMenu();
 else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on this screen) */   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
-window.TR = { arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
+window.TR = { cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
   setInput(i) { INPUT_OVERRIDE = i; }, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>

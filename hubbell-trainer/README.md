@@ -526,3 +526,21 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
 - Forklift capacity plate (5000 lb @ 24 in), truck type (sit-down counterbalance). Arden's reach trucks are not modeled.
 - Dock lock / loading content is generic.
 - English only. The pack station app is EN/ES; Spanish text is the next obvious add.
+
+## The default station, from the station photos (Andrew, 2026-12-04)
+- One station model (`stationSet`) is used for the AR set piece, PK04 in the warehouse and the line stations, so they all look the same and match the real stations:
+  - The bench is 2.05 m long and 0.9 m high. The left part is flat with the black scale, then a diagonal crease, and the right part slopes up (about 13 degrees) to the back, where the tote chute from the tote line lands. The tote sits on that slope.
+  - A side shelf on the left holds the big laser printer and the label printer. The packing list comes out on the laser printer, the shipping label on the label printer. Flat #4 and #6 boxes stand under it, and a packing-list label roll hangs on a rod.
+  - The monitor is on a post, with the keyboard and trackball on an arm.
+  - The shelf above (1.75 m) has flat boxes standing up, mailers, the PC tower, shelf-edge labels and the scale read-out hanging under its front edge.
+  - Rollers behind the bench take finished cartons. On the line, the long takeaway conveyor does that job.
+  - The paper machine is on its post at the back right.
+- Layouts saved for the old bench (v1) are ignored. The new default is v2.
+- Boxes come folded flat:
+  1. Pick the box.
+  2. Take the flat box down with both hands and stand it on the scale.
+  3. Open it: put both hands on its sides (or tap it) and it pops open, with the bottom flaps out.
+  4. Tape the bottom with the tape gun.
+  The rest of the steps are as before. Carton states are `cartonState(c, 'flat' | 'open' | 'bottom' | 'closed')`. Test: test/fold.mjs.
+- Holding is steadier: a two-hand hold lets your hands drift a bit more (9 cm wider, 15 cm closer) and allows 0.3 s of looser grip before the thing drops. Big things (totes, boxes) still need two hands. Small things (product, packing list, label) take one.
+

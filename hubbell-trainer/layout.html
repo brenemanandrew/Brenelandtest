@@ -120,7 +120,7 @@ async function load() {
   setTab(ST.tab); fit(); status();
 }
 const norm = m => ({ v: 1, areas: {}, pieces: [], wish: {}, ...(m || {}) });
-const normSt = s => { const d = clone(ST.base.station); s = s && s.items ? s : d; return { v: 1, bench: { ...d.bench, ...(s.bench || {}) }, items: { ...d.items, ...s.items }, ...(s.piece ? { piece: s.piece } : {}) }; };
+const normSt = s => { const d = clone(ST.base.station); s = s && s.items && (s.v || 1) >= 2 ? s : d;   /* v1 layouts were for the old bench */ return { v: 2, bench: { ...d.bench, ...(s.bench || {}) }, items: { ...d.items, ...s.items }, ...(s.piece ? { piece: s.piece } : {}) }; };
 function status() {
   const meta = ST.tab === 'floor' ? ST.shared.floorMap : ST.shared.station, draft = ST.tab === 'floor' ? ST.draftFloor : ST.draftSt;
   $('#status').textContent = (draft ? 'Draft on this device, not saved for everyone. ' : '') + (meta ? 'Last saved ' + new Date(meta.at).toLocaleString() + (meta.by ? ' by ' + meta.by : '') : 'Not saved for everyone yet');
