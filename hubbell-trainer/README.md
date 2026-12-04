@@ -563,3 +563,13 @@ With tracked hands, point your index and middle fingers (ring and pinky curled) 
   - a yellow trigger, which moves when you pull it
   - a green ready light
 - The same model is used in your hand, on the bench and at the line stations. The grip sits where the palm pose expects it.
+
+## Real box handling, the paper machine, monitor mounts, designer stands, back rollers (Andrew, 2026-12-04)
+- Palm detection uses the true middle of the palm (half way from the wrist to the middle knuckle, on the skin), not the pinch point between thumb and index.
+- Squeezing from the sides counts even with the palms pressed into the box (up to 9 cm in). Cupping one hand under it works, with the fingers reaching past the bottom edge.
+- Weight: a filled carton (3 lb and up) held only by its sides needs both palms pressed in and straddling its middle. Both hands up at one corner never holds. Ease off the squeeze (hands more than 4 cm further apart) and it slips. It sags in your grip with its weight (less when cupped), lags your hands and has a speed limit, and the controllers rumble harder.
+- The paper (dunnage) machine is one movable unit: a five-wheel caster base on the floor, a pole, the blue head with its roll on top facing you. It stands to the right of the bench.
+- The monitor snaps to one of two mounts when you let go of it in designer mode: an arm hanging from the shelf (when nearer the shelf) or its own stand on the bench (when nearer the bench). The keyboard and trackball arm has its own post at the back.
+- Designer mode only (arranging the AR station): let go of something in mid-air and it stays at that height. A riser appears under it on the bench or a shelf, or a small table with legs to the floor anywhere else. Saved with the layout. Let go just above a surface and it settles onto it. Outside designer mode, things drop as before.
+- The output rollers run along the back of the bench (left part, behind the flat section) and the drop spot is their middle.
+- Test: test/designer.mjs.

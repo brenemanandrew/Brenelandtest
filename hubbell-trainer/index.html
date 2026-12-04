@@ -808,15 +808,22 @@ let KB_MAT = null;
 function keyboardMat() { if (!KB_MAT) { const ct = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#151617'; c.fillRect(0, 0, w, h); c.fillStyle = '#2f3134'; for (let r = 0; r < 5; r++) for (let k = 0; k < 15; k++) c.fillRect(6 + k * 16.6, 6 + r * 17.5, 13, 14); }); KB_MAT = new THREE.MeshStandardMaterial({ map: ct.tex, roughness: .7 }); } return KB_MAT; }
 function polyMesh(pts, mat, parent) { const g = new THREE.BufferGeometry(), v = []; for (let i = 1; i < pts.length - 1; i++) v.push(...pts[0], ...pts[i], ...pts[i + 1]); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); parent.add(m); return m; }
 /* the paper (dunnage) machine: a roll of kraft paper in a cradle feeding a blue converter head, crumpled paper coming out of the front chute */
-function paperMachineLook() {
-  const g = new THREE.Group(), kraft = M(0xb98a55), grey = M(0x9aa0a6);
-  box(.38, .03, .3, grey, 0, 0, 0, g); for (const sx of [-1, 1]) box(.02, .12, .2, grey, sx * .18, .03, .04, g);
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .32, 24), kraft); roll.rotation.z = Math.PI / 2; roll.position.set(0, .12, .05); g.add(roll);
-  const web = box(.26, .12, .004, kraft, 0, .17, -.04, g); web.rotation.x = -.5;
-  box(.32, .16, .22, M(0x1f5fbf), 0, .22, -.04, g); box(.14, .05, .1, grey, 0, .25, -.19, g); box(.02, .02, .006, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .12, .34, -.152, g);
-  const ic = new THREE.IcosahedronGeometry(.03, 0); [[0, .25, -.25, 1], [-.03, .23, -.29, .8], [.03, .22, -.31, .9]].forEach(([x, y, z, s]) => { const m = new THREE.Mesh(ic, kraft); m.position.set(x, y, z); m.scale.set(1.4 * s, .8 * s, 1.1 * s); m.rotation.set(x * 9, z * 7, y * 5); g.add(m); });
-  const l = label('PAPER', .12, .035, { bg: '#1f5fbf', fg: '#fff', border: false }); l.position.set(-.06, .34, -.151); g.add(l);
-  g.children.forEach(c => { c.position.z = -c.position.z; c.rotation.x = -c.rotation.x; });   /* built facing -z; turned so the front faces you */
+const DUN_HEAD = 1.32;   /* the head's base, above the floor */
+function paperMachineLook() {   /* the whole unit (Andrew, 2026-12-04): a wheeled base on the floor, a pole, the blue head on top with its roll; origin on the floor */
+  const g = new THREE.Group(), kraft = M(0xb98a55), grey = M(0x9aa0a6), dark = M(0x2b2d30), H = DUN_HEAD;
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 + .3, leg = box(.3, .035, .05, grey, Math.cos(a) * .15, .06, -Math.sin(a) * .15, g); leg.rotation.y = a;
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .025, 12), dark); w.rotation.x = Math.PI / 2; w.rotation.y = a; w.position.set(Math.cos(a) * .27, .03, -Math.sin(a) * .27); g.add(w);
+    box(.02, .03, .02, grey, Math.cos(a) * .27, .055, -Math.sin(a) * .27, g); }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, H, 14), M(0xd0d0d0, { metalness: .5, roughness: .35 })); pole.position.set(0, H / 2 + .05, 0); g.add(pole);
+  box(.12, .04, .12, grey, 0, .06, 0, g);
+  const h = new THREE.Group(); h.position.y = H; g.add(h);
+  box(.38, .03, .3, grey, 0, 0, 0, h); for (const sx of [-1, 1]) box(.02, .12, .2, grey, sx * .18, .03, .04, h);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .32, 24), kraft); roll.rotation.z = Math.PI / 2; roll.position.set(0, .12, .05); h.add(roll);
+  const web = box(.26, .12, .004, kraft, 0, .17, -.04, h); web.rotation.x = -.5;
+  box(.32, .16, .22, M(0x1f5fbf), 0, .22, -.04, h); box(.14, .05, .1, grey, 0, .25, -.19, h); box(.02, .02, .006, new THREE.MeshBasicMaterial({ color: 0x30e050 }), .12, .34, -.152, h);
+  const ic = new THREE.IcosahedronGeometry(.03, 0); [[0, .25, -.25, 1], [-.03, .23, -.29, .8], [.03, .22, -.31, .9]].forEach(([x, y, z, s]) => { const m = new THREE.Mesh(ic, kraft); m.position.set(x, y, z); m.scale.set(1.4 * s, .8 * s, 1.1 * s); m.rotation.set(x * 9, z * 7, y * 5); h.add(m); });
+  const l = label('PAPER', .12, .035, { bg: '#1f5fbf', fg: '#fff', border: false }); l.position.set(-.06, .34, -.151); h.add(l);
+  h.children.forEach(c => { c.position.z = -c.position.z; c.rotation.x = -c.rotation.x; });   /* built facing -z; turned so the front faces you */
   return g;
 }
 
@@ -2318,14 +2325,19 @@ const arSpot = st => arPick(arSpots(st));
    up, mailers, the PC and the scale read-out; rollers behind the bench take finished cartons; the paper machine on its post at the back right.
    x = right of the middle of the front edge, z = back from it, y = above the bench top. v 2: layouts saved for the old bench are not used. */
 const DEFAULT_STATION = { v: 2, bench: { w: 2.05, d: .75, h: .9 }, items: {
-  scale: { x: -.55, z: .32, y: 0 }, infeed: { x: .62, z: .42, y: .101, tilt: 13.5 }, outfeed: { x: -.35, z: .98, y: -.06 }, screen: { x: -.5, z: .66, y: .42 }, keyboard: { x: 0, z: .5, y: .3 },
-  scanner: { x: -.05, z: .6, y: 0 }, printer: { x: -1.38, z: .3, y: -.03 }, product: { x: -.15, z: .42, y: 0 }, tape: { x: -.12, z: .2, y: 0 }, dunnage: { x: 1.2, z: .85, y: .45 },
+  scale: { x: -.55, z: .32, y: 0 }, infeed: { x: .62, z: .42, y: .101, tilt: 13.5 }, outfeed: { x: -.32, z: .96, y: -.06 }, screen: { x: -.2, z: .62, y: .55 }, keyboard: { x: 0, z: .5, y: .3 },
+  scanner: { x: -.05, z: .6, y: 0 }, printer: { x: -1.38, z: .3, y: -.03 }, product: { x: -.15, z: .42, y: 0 }, tape: { x: -.12, z: .2, y: 0 }, dunnage: { x: 1.22, z: .4, y: -.9 },
   box2: { x: .2, z: .27, y: .85 }, box3: { x: .62, z: .27, y: .85 }, box4: { x: -1.35, z: .15, y: -.79 }, box6: { x: -1.35, z: .42, y: -.79 }, box8: { x: -.3, z: .27, y: .85 } } };
+/* the monitor's two mounts: an arm under the shelf (its middle about 30 cm below the shelf) or its stand on the bench (middle 27 cm up) */
+const MON_ARM = ys => ys - .3, MON_DESK = .27, monitorMount = (y, ys) => Math.abs(y - MON_ARM(ys)) < Math.abs(y - MON_DESK) ? 'arm' : 'desk';
+/* the footprint of the stand each thing gets if it is set up in mid-air (designer mode) */
+const STAND_FOOT = { printer: [.5, .44], scale: [.46, .46], tape: [.22, .16], product: [.32, .26], scanner: [.22, .22], box2: [.3, .2], box3: [.36, .26], box4: [.42, .34], box6: [.52, .4], box8: [.3, .3] };
 const STATION_RISE = .18, STATION_CREASE = .1, STAINLESS2 = STAINLESS.clone(); STAINLESS2.side = THREE.DoubleSide;
 /* build the station furniture into g (x right, -z back, y 0 = bench top, ty = bench height). P: sizes set with the handles.
    o.surf(x0, x1, z0, z1, y) collects surfaces; o.live: the real kit is placed separately; o.props: put static copies of the props (line stations). */
 function stationSet(g, it, ty, P = {}, o = {}) {
-  const d = o.d || .75, W = o.w || 2.05, tan = M(0xb59f74), wood = M(0x8f7150), rol = M(0xa9aeb2), dark = M(0x1b1b1b), gray = M(0x8a8f94), surf = o.surf || (() => { }), Z = z => -z;
+  let ROLL = null;
+  const d = o.d || .75, W = o.w || 2.05, tan = M(0xb59f74), wood = M(0x8f7150), rol = M(0xa9aeb2), dark = M(0x1b1b1b), gray = M(0x8a8f94), SURF = [], surf = (...a) => { SURF.push(a); if (o.surf) o.surf(...a); }, Z = z => -z;
   const x0 = P.bx0 ?? -W / 2, x1 = P.bx1 ?? W / 2, xf = Math.min(x1 - .45, Math.max(x0 + .5, STATION_CREASE)), xb = Math.min(x1 - .15, xf + .3), R = STATION_RISE, cx = (x0 + x1) / 2;
   /* the top: flat stainless on the left, the diagonal crease, the right part sloping up toward the chute */
   box(xf - x0, .03, d, STAINLESS, (x0 + xf) / 2, -.03, Z(d / 2), g); surf(x0, xf, 0, d, 0);
@@ -2340,7 +2352,7 @@ function stationSet(g, it, ty, P = {}, o = {}) {
   box(x1 - x0 + .3, .012, .8, M(0x161616), cx - .15, -ty, .45, g); box(x1 - x0 + .3, .014, .05, M(C.yellow), cx - .15, -ty, .83, g);
   /* the side shelf at the left: printers on it, flat #4 and #6 boxes under it */
   const xs0 = x0 - .65, xs1 = x0; box(xs1 - xs0, .03, .6, wood, (xs0 + xs1) / 2, -.06, Z(.3), g); surf(xs0, xs1, 0, .6, -.03);
-  for (const z of [.03, .57]) box(.05, ty - .06, .05, tan, xs0 + .03, -ty, Z(z), g); box(xs1 - xs0, .03, .6, wood, (xs0 + xs1) / 2, -ty + .08, Z(.3), g);
+  for (const z of [.03, .57]) box(.05, ty - .06, .05, tan, xs0 + .03, -ty, Z(z), g); box(xs1 - xs0, .03, .6, wood, (xs0 + xs1) / 2, -ty + .08, Z(.3), g); surf(xs0, xs1, 0, .6, -ty + .11);
   [['#4 BOX', xs0 + .18], ['#6 BOX', xs0 + .48]].forEach(([t, x]) => { const l = clabel(t, .13, .03, { bg: '#f2f2f2', fg: '#111', border: false }); l.position.set(x, -.045, .006); g.add(l); });
   { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.007, .007, .34, 8), M(0xeeeeee)); rod.position.set(xs1 - .12, -.17, .06); rod.rotation.z = .85; g.add(rod);
     const roll = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .07, 18), M(0xd23a2a)); roll.rotation.z = Math.PI / 2; roll.position.set(xs1 - .25, -.28, .06); g.add(roll); }
@@ -2348,7 +2360,7 @@ function stationSet(g, it, ty, P = {}, o = {}) {
   /* flat boxes standing in stacks (decoration), the overhead shelf */
   const flats = (x, y, z, w, h, n) => { for (let k = 0; k < n; k++) box(.012 * 6, h - (k % 3) * .01, w, M(k % 2 ? 0xb9905f : C.cardboard), x + k * .075, y, Z(z), g); };
   flats(xs0 + .1, -ty + .11, .5, .4, .5, 4);
-  const over = Object.entries(it).filter(([k, p]) => p && p.y > .25 && !['dunnage', 'screen', 'outfeed', 'keyboard'].includes(k)).map(([, p]) => p);
+  const over = ['box2', 'box3', 'box8'].map(k => it[k]).filter(p => p && p.y > .25);   /* the box shelf follows the flat boxes on it (a printer set up high gets its own stand instead) */
   const ys = P.sy ?? (over.length ? Math.min(...over.map(p => p.y)) : .85), zs = .45, sx0 = P.sx0 ?? x0, sx1 = P.sx1 ?? x1, scx = (sx0 + sx1) / 2, fz = zs - .225;
   for (const x of [sx0 + .03, sx1 - .03]) box(.05, ys + .2, .05, tan, x, 0, Z(zs + .2), g); box(sx1 - sx0, .03, .45, STAINLESS, scx, ys - .03, Z(zs), g); box(sx1 - sx0, .05, .012, gray, scx, ys - .05, Z(fz) + .006, g);
   box(sx1 - sx0, .025, .025, tan, scx, ys + .17, Z(zs + .2), g); surf(sx0, sx1, fz, zs + .225, ys);
@@ -2358,31 +2370,45 @@ function stationSet(g, it, ty, P = {}, o = {}) {
   /* the scale read-out hanging under the shelf edge */
   { const fx = sx0 + .42; box(.3, .15, .07, M(0x5f6f82), fx, ys - .2, Z(fz) + .03, g);
     const sd = o.scaleTex ? new THREE.Mesh(new THREE.PlaneGeometry(.22, .085), new THREE.MeshBasicMaterial({ map: o.scaleTex })) : clabel('0.00', .22, .085, { bg: '#c9d3dc', fg: '#111', border: false }); sd.position.set(fx, ys - .125, Z(fz) + .066); g.add(sd); }
-  /* the monitor on its post, the keyboard and trackball on an arm */
-  if (it.screen) { const s2 = it.screen, pz = s2.z + .16; box(.05, ys, .05, tan, s2.x, 0, Z(pz), g); box(.66, .43, .04, dark, s2.x, s2.y - .215, Z(s2.z + .03), g); box(.04, .04, .14, dark, s2.x, s2.y - .02, Z(s2.z + .1), g);
-    if (o.props) box(.62, .39, .01, M(0x1d3b6a), s2.x, s2.y - .195, Z(s2.z) + .002, g);
-    const k = it.keyboard; if (k) { const tr = box(.56, .015, .22, dark, k.x + .02, k.y - .02, Z(k.z), g); tr.rotation.x = .2; const kb = box(.44, .022, .15, keyboardMat(), k.x - .04, k.y - .008, Z(k.z) + .01, g); kb.rotation.x = .2;
-      box(.08, .03, .09, dark, k.x + .21, k.y - .008, Z(k.z), g); const ball = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), M(0x9b1c1c)); ball.position.set(k.x + .21, k.y + .025, Z(k.z)); g.add(ball);
-      const ax = s2.x - k.x, az = pz - k.z, L = Math.hypot(ax, az), arm = box(L, .035, .035, dark, (s2.x + k.x) / 2, k.y - .07, Z((pz + k.z) / 2), g); arm.rotation.y = Math.atan2(az, ax); } }
-  /* rollers behind the bench, where finished cartons go */
-  if (it.outfeed) { const q = it.outfeed, top = q.y + .05, L = 1.3, Wd = .45, qx = q.x, qz = q.z;
-    for (const sz of [-1, 1]) box(L, .05, .03, gray, qx, top - .05, Z(qz + sz * Wd / 2), g); for (let x = -L / 2 + .03; x < L / 2; x += .07) box(.035, .03, Wd - .04, rol, qx + x, top - .03, Z(qz), g);
+  /* the monitor: on an arm hanging from the shelf, or on its own stand on the bench (it snaps to whichever is nearer when you move it) */
+  if (it.screen) { const s2 = it.screen, arm = monitorMount(s2.y, ys) === 'arm';
+    box(.66, .43, .04, dark, s2.x, s2.y - .215, Z(s2.z + .03), g); box(.1, .1, .03, dark, s2.x, s2.y - .05, Z(s2.z + .065), g);
+    if (arm) { const top = ys - .03, bot = s2.y + .06; box(.04, top - bot, .04, dark, s2.x, bot, Z(s2.z + .1), g); box(.04, .04, .06, dark, s2.x, bot - .02, Z(s2.z + .07), g); box(.14, .015, .1, dark, s2.x, top - .015, Z(s2.z + .1), g); }
+    else { box(.26, .015, .2, dark, s2.x, 0, Z(s2.z + .06), g); box(.05, Math.max(.02, s2.y - .19), .04, dark, s2.x, .015, Z(s2.z + .1), g); }
+    if (o.props) box(.62, .39, .01, M(0x1d3b6a), s2.x, s2.y - .195, Z(s2.z) + .002, g); }
+  /* the keyboard and trackball on an arm from a post at the back of the bench */
+  if (it.keyboard) { const k = it.keyboard, px = Math.max(x0 + .1, Math.min(xf - .1, k.x)), pz = d - .04;
+    box(.05, ys, .05, tan, px, 0, Z(pz), g);
+    const tr = box(.56, .015, .22, dark, k.x + .02, k.y - .02, Z(k.z), g); tr.rotation.x = .2; const kb = box(.44, .022, .15, keyboardMat(), k.x - .04, k.y - .008, Z(k.z) + .01, g); kb.rotation.x = .2;
+    box(.08, .03, .09, dark, k.x + .21, k.y - .008, Z(k.z), g); const ball = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), M(0x9b1c1c)); ball.position.set(k.x + .21, k.y + .025, Z(k.z)); g.add(ball);
+    const ax = px - k.x, az = pz - k.z, L = Math.hypot(ax, az), armK = box(L, .035, .035, dark, (px + k.x) / 2, k.y - .07, Z((pz + k.z) / 2), g); armK.rotation.y = Math.atan2(az, ax); }
+  /* rollers along the back of the bench, where finished cartons go (Andrew: along the back side, not sticking out). Snug to the back edge when they are behind it */
+  if (it.outfeed) { const q = it.outfeed, top = q.y + .05, Wd = .4, L = Math.max(.6, Math.min(1.4, xb - x0 - .02)), behind = q.z > d - .1, qz = behind ? d + Wd / 2 + .01 : q.z, qx = behind ? Math.max(x0 + L / 2, Math.min(xb - L / 2, q.x)) : q.x;
+    ROLL = { x: qx, z: qz, y: q.y };
+    for (const sz of [-1, 1]) box(L, .05, .03, gray, qx, top - .05, Z(qz + sz * Wd / 2), g); box(L, .05, .015, gray, qx, top, Z(qz + Wd / 2), g);
+    for (let x = -L / 2 + .03; x < L / 2; x += .07) box(.035, .03, Wd - .04, rol, qx + x, top - .03, Z(qz), g);
     for (const [a, b] of [[-L / 2 + .03, -Wd / 2], [L / 2 - .03, -Wd / 2], [-L / 2 + .03, Wd / 2], [L / 2 - .03, Wd / 2]]) box(.04, ty + top - .05, .04, gray, qx + a, -ty, Z(qz + b), g); surf(qx - L / 2, qx + L / 2, qz - Wd / 2, qz + Wd / 2, top); }
   /* the tote chute coming down from the tote line onto the slope */
   { const wc = Math.min(.6, x1 - xb - .05), cc = (xb + x1) / 2, seg = (z0, y0, z1, y1) => { const L = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, z1 - z0), m = (z0 + z1) / 2, my = (y0 + y1) / 2;
       const pl = box(wc, .012, L, M(0xb8bcc0, { roughness: .35, metalness: .5 }), cc, my - .006, Z(m), g); pl.rotation.x = a; for (const sx of [-1, 1]) { const r = box(.02, .07, L, gray, cc + sx * wc / 2, my, Z(m), g); r.rotation.x = a; } };
     seg(d, R, d + .7, R + .42); seg(d + .7, R + .42, d + 1.4, R + 1.0); if (!o.props) for (const sx of [-1, 1]) box(.05, ty + R + .95, .05, tan, cc + sx * (wc / 2 + .03), -ty, Z(d + 1.35), g); }
-  /* the paper machine on its post */
-  if (it.dunnage && it.dunnage.y > .05) { const p = it.dunnage; box(.06, ty + p.y, .06, M(0xd0d0d0), p.x, -ty, Z(p.z + .05), g); box(.4, .025, .32, gray, p.x, p.y - .025, Z(p.z), g); box(.4, .02, .4, gray, p.x, -ty, Z(p.z + .05), g); surf(p.x - .2, p.x + .2, p.z - .16, p.z + .16, p.y); }
-  /* any other raised spot on the flat part gets a small riser, so nothing floats */
-  for (const k of ['printer', 'scale', 'tape', 'product', 'scanner']) { const p = it[k]; if (!p || p.y < .05 || p.y > .25) continue; box(.3, p.y, .25, gray, p.x, 0, Z(p.z), g); surf(p.x - .15, p.x + .15, p.z - .125, p.z + .125, p.y); }
+  /* (the paper machine is one unit on wheels: it stands on the floor by itself) */
+  /* anything set up where nothing holds it (moved in designer mode and let go in the air) gets a stand: a riser on the bench or a shelf,
+     a small table with legs to the floor anywhere else. Nothing floats. */
+  const onSurf = (x, z, y) => SURF.some(([a0, a1, b0, b1, sy, k = 0]) => x >= a0 - .02 && x <= a1 + .02 && z >= b0 - .02 && z <= b1 + .02 && Math.abs(sy + k * Math.max(0, z) - y) < .035);
+  const below = (x, z, y) => { let best = null; for (const [a0, a1, b0, b1, sy, k = 0] of SURF) { const h = sy + k * Math.max(0, z); if (x >= a0 && x <= a1 && z >= b0 && z <= b1 && h < y - .02 && (best == null || h > best)) best = h; } return best; };
+  for (const k of Object.keys(STAND_FOOT)) { const p = it[k]; if (!p || p.y == null || onSurf(p.x, p.z, p.y)) continue; const [fw, fd] = STAND_FOOT[k], b = below(p.x, p.z, p.y);
+    if (b != null && p.y - b < .45) { box(fw, p.y - b, fd, gray, p.x, b, Z(p.z), g); }
+    else { box(fw, .025, fd, gray, p.x, p.y - .025, Z(p.z), g); for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.03, ty + p.y - .025, .03, gray, p.x + a * (fw / 2 - .02), -ty, Z(p.z + c * (fd / 2 - .02)), g);
+      if (p.y + ty > .5) box(fw, .02, fd, gray, p.x, -ty + .15, Z(p.z), g); }
+    surf(p.x - fw / 2, p.x + fw / 2, p.z - fd / 2, p.z + fd / 2, p.y); }
   /* line stations: static copies of the props */
   if (o.props) { const at = (m, p, dy = 0, tilt = 0) => { if (!p) return; m.position.set(p.x, p.y + dy, Z(p.z)); m.rotation.x = tilt; g.add(m); };
     at(printerLook(), it.printer); const sc = new THREE.Group(); box(.42, .028, .42, M(0x1c1d1f, { roughness: .6 }), 0, 0, 0, sc); at(sc, it.scale);
     at(toteLook(M((o.num | 0) % 3 ? C.blue : 0x2a6fd6)), it.infeed, 0, (it.infeed && it.infeed.tilt || 0) * Math.PI / 180); at(tapeGunLook(), it.tape); const gn = new THREE.Group(); scannerLook(gn, 0); at(gn, it.scanner, .118);
-    at(paperMachineLook(), it.dunnage); for (const k of ['box2', 'box3']) if (it[k]) { const fb = box(.45, .38, .008, M(C.cardboard), it[k].x, it[k].y, Z(it[k].z), g); } }
+    at(paperMachineLook(), it.dunnage && { ...it.dunnage, y: -ty }); for (const k of ['box2', 'box3']) if (it[k]) { const fb = box(.45, .38, .008, M(C.cardboard), it[k].x, it[k].y, Z(it[k].z), g); } }
   if (o.num != null) { box(.06, 2.0, .06, M(0x9aa0a6), x0 - .03, ys - .2, Z(zs + .2), g); for (const r of [0, Math.PI]) { const sg = clabel(String(o.num), .4, .4, { bg: '#3a3f45', fg: '#fff', fs: 200 }); sg.position.set(x0 - .03, ys + 1.5, Z(zs + .2) + (r ? -.035 : .035)); sg.rotation.y = r; g.add(sg); } }
-  return { x0, x1, xf, xb, R, sx0, sx1, ys, zs, xs0 };
+  return { x0, x1, xf, xb, R, sx0, sx1, ys, zs, xs0, roll: ROLL };
 }
 /* pull the plain boxes of nested groups up to the root and merge them, for the line stations */
 function flattenBake(root) { root.updateMatrixWorld(true); const all = []; root.traverse(m => { if (m.isMesh && m.geometry === GEO && m.parent !== root && !m.userData.iidOwner) all.push(m); }); for (const m of all) root.attach(m); bake(root); }
@@ -2520,7 +2546,23 @@ function arCheckGrab() {
       if (AR.grab.k) { const p = e.at.clone().add(AR.grab.off); AR.spots[AR.grab.k] = AR.on ? rig.worldToLocal(p) : p; }
     } });
 }
-function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.h) { arRebuildStands(); return; } if (G && G.o) { settle(G.o); setTimeout(arRebuildStands, 300); } }
+function arCheckRelease() { const G = AR.grab; AR.grab = null; if (G && G.h) { arRebuildStands(); return; } if (G && G.o) { designerPlace(G.o); setTimeout(arRebuildStands, 300); } }
+/* designer mode (Andrew, 2026-12-04): letting go of something is putting it there. The monitor snaps to the arm under the shelf or its
+   stand on the bench, whichever is nearer; the paper machine rolls on the floor; anything else let go in mid-air stays at that height
+   and a stand or small table appears under it. Close above a surface, it just settles onto it. */
+function designerPlace(o) {
+  const f = AR.frame; if (!f || !AR.staged) return settle(o);
+  const w0 = o.getWorldPosition(V3()), q0 = o.getWorldQuaternion(new THREE.Quaternion()); scene.attach(o);
+  const upright = () => { o.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(UPV, frameYaw(f) + Math.round((new THREE.Euler().setFromQuaternion(q0, 'YXZ').y - frameYaw(f)) / (Math.PI / 2)) * Math.PI / 2)); o.updateMatrixWorld(true); };
+  const toLocal = p => frameLocal(f, AR.on ? rig.worldToLocal(p.clone()) : p), toWorld = l => arW(framePt(f, l));
+  const key = (KIT.find(([, get]) => get() === o) || [])[0];
+  if (key === 'screen') { const l = toLocal(w0), ys = (AR.pieceNow && AR.pieceNow.sy) || .85, mode = monitorMount(l.y, ys); l.y = mode === 'arm' ? MON_ARM(ys) : MON_DESK;
+    l.z = mode === 'arm' ? Math.max(.25, Math.min(.62, l.z)) : Math.max(.15, Math.min(f.d - .1, l.z)); upright(); o.position.copy(toWorld(l)); tweenFrom(o, w0, q0, .2); toast(mode === 'arm' ? 'Monitor on the shelf arm.' : 'Monitor on its desk stand.', 'info', 1.4); return mode; }
+  if (key === 'dunnage') { const l = toLocal(w0); l.y = -f.o.y; upright(); o.position.copy(toWorld(l)); tweenFrom(o, w0, q0, .25); return 'floor'; }
+  upright(); const gap = -restHeight(o, o.getWorldPosition(V3()));
+  if (gap > .06 && key && STAND_FOOT[key]) { tweenFrom(o, w0, q0, .15); toast('Stand added under it.', 'info', 1.4); return 'stand'; }
+  o.position.y -= gap; tweenFrom(o, w0, q0, .22); return 'settle';
+}
 /* pinch handles on the set piece (Andrew, 2026-12-04): shelf height, shelf ends, bench ends, bench height. Things on the shelf ride with it; everything rides with the bench. */
 /* name tags over each thing while you set the station up, so you know what is what */
 const KIT_TAGS = { scale: 'SCALE', infeed: 'TOTE (comes in here)', screen: 'SCREEN', scanner: 'SCANNER', printer: 'PRINTER', tape: 'TAPE GUN', dunnage: 'PAPER (dunnage)', box2: '#2 BOX', box3: '#3 BOX', box4: '#4 BOX', box6: '#6 BOX', outfeed: 'OUTFEED (finished boxes)' };
@@ -2576,12 +2618,13 @@ function pk04Layout() {
   const f = makeFrame(new THREE.Vector3(5.3, .9, 5.8), new THREE.Vector3(1, 0, 0), 2.4, .75), it = DEFAULT_STATION.items, q0 = new THREE.Quaternion().setFromAxisAngle(UPV, frameYaw(f)); PK.frame = f;
   const put = (o, p, dy = 0) => { if (!o || !p) return; o.position.copy(framePt(f, p)).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q0); if (p.tilt) o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), p.tilt * Math.PI / 180));
     o.updateMatrixWorld(true); const m = MOV.find(e => e.o === o); if (m) { m.p.copy(o.position); m.q.copy(o.quaternion); } };
-  for (const [k, get] of KIT) put(get(), it[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
+  for (const [k, get] of KIT) put(get(), k === 'dunnage' ? { ...it[k], y: -.9 } : it[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
   put(PK.tote2, { ...it.infeed, y: it.infeed.y + .31 }); put(PK.plist, it.printer, PRINTER_H + .005); put(PK.label, { ...it.printer, x: it.printer.x + .31, z: it.printer.z - .02 }, .175);
   const g = new THREE.Group(); g.position.copy(f.o); g.rotation.y = frameYaw(f); scene.add(g); g.userData.roomKeep = g.userData.noBake = true;
   const r = stationSet(g, it, .9, {}, { live: true, scaleTex: PK.scaleDisp.tex }); g.traverse(o => { if (o.isMesh) o.userData.noBake = true; });
+  if (r.roll) put(OBJ.pk_outfeed, r.roll, .025);   /* the drop spot is the middle of the rollers */
   box(.06, 2.4, .06, M(C.gray), 5.3 + r.x0 - .03, 0, 5.8 - .65, scene).userData.roomKeep = true; const sg = place(label('PK04', .5, .25, { bg: '#FDDB33' }), 5.3 + r.x0 - .03, 2.3, 5.8 - .61); sg.userData.roomKeep = true;
-  solid(5.3 + r.xs0 - .1, 5.3 + 1.42, 5.8 - 1.22, 5.8);
+  solid(5.3 + r.xs0 - .1, 5.3 + 1.52, 5.8 - 1.22, 5.8);
 }
 pk04Layout();
 function arPlaceKit() {
@@ -2590,7 +2633,8 @@ function arPlaceKit() {
   AR.saved = AR.saved || {}; AR.saved.kit = [];
   const kitIds = /^(pk_|box\d|bc:HU)/; AR.kit = new Set(scene.children.filter(c => { let k = false; c.traverse(o => { const id = o.userData.iidOwner; if (id && kitIds.test(id) && id !== 'pk_outfeed') k = true; }); return k; }));
   const put = (o, it, dy = 0) => { if (!o || !it) return; AR.saved.kit.push([o, o.parent, o.position.clone(), o.quaternion.clone()]); scene.attach(o); o.position.copy(arW(framePt(f, it))).add(new THREE.Vector3(0, dy, 0)); o.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(UPV, (it.rot || 0) * Math.PI / 180)); if (it.tilt) o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), it.tilt * Math.PI / 180)); AR.kit.add(o); };
-  for (const [k, get] of KIT) put(get(), T.items[k], k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
+  const fix = (k, p) => !p ? p : k === 'dunnage' ? { ...p, y: -f.o.y } : p.y < -.3 ? { ...p, y: p.y + (T.bench.h || .9) - f.o.y } : p;   /* the paper machine stands on the floor; things under the bench stay on its low shelf */
+  for (const [k, get] of KIT) put(get(), fix(k, T.items[k]), k === 'outfeed' ? .025 : k === 'scanner' ? .118 : 0);
   put(PK.tote2, T.items.infeed && { ...T.items.infeed, y: (T.items.infeed.y || 0) + .31 }, 0); put(PK.plist, T.items.printer, PRINTER_H + .005); if (T.items.printer) put(PK.label, { ...T.items.printer, x: T.items.printer.x + .31, z: T.items.printer.z - .02 }, .175);
   AR.kit.add(DEV.pack.mesh);
   for (const c of AR.kit) { if (AR.hidden.includes(c)) AR.hidden.splice(AR.hidden.indexOf(c), 1); c.visible = !(c === PK.plist || c === PK.tote2 || c === PK.items || c === PK.label); }   /* those appear when their step comes */
@@ -2606,6 +2650,7 @@ function arBuildSetPiece(f, T) {
   const g = AR.extras = new THREE.Group(); AR.g.add(g); g.rotation.y = frameYaw(f); g.position.copy(arW(f.o)); AR.surfaces = [];
   const r = stationSet(g, T.items, f.o.y, AR.piece || {}, { d: f.d, w: STATION().bench.w, live: true, scaleTex: PK.scaleDisp.tex, surf: (x0, x1, z0, z1, y, k = 0) => AR.surfaces.push({ x0, x1, z0, z1, y, k }) });
   AR.pieceNow = { sy: r.ys, sx0: r.sx0, sx1: r.sx1, bx0: r.x0, bx1: r.x1, zs: r.zs };
+  if (r.roll && OBJ.pk_outfeed) { OBJ.pk_outfeed.position.copy(arW(framePt(f, r.roll))).y += .025; OBJ.pk_outfeed.updateMatrixWorld(true); }   /* the drop spot is the middle of the rollers */
   arPlaceHandles(f, g);
   g.traverse(o => { if (o.isMesh) o.userData.noBake = true; });
 }
@@ -3293,7 +3338,8 @@ function xrHands(THREE, scene) {
         let skinned = false;
         if (opt.skin) { const poses = {}; for (const n of JOINTS) { const j = src.hand.get(n), jp = j && xf.getJointPose(j, ref); if (jp) { const t = jp.transform; poses[n] = [V().set(t.position.x, t.position.y, t.position.z), new THREE.Quaternion(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)]; } } skinned = skinPose(side, rigM, poses); if (skinned) used.add(side); }
         if (skinned) g.visible = false; else lay(g, chains, 0.0055, pinch > 0.5, 2);
-        out.push({ src, side, kind: 'hand', at, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point, two, point2, open: cI === 0 && cM === 0 && cR === 0 && cP === 0 });
+        const palm = mid.length >= 3 ? W.clone().lerp(mid[2], .5).addScaledVector(V().set(0, -1, 0).applyQuaternion(wq), .012) : null;   /* the middle of the palm: half way from the wrist to the middle knuckle, on the skin */
+        out.push({ src, side, kind: 'hand', at, palm, q: wq, pinch: fist || gun ? 0 : pinch, squeeze: fist || gun ? 0 : pinch, buttons, axes, tip: tips['index-finger'] || at, wrist: W.clone(), gun, fist, thumbOn, point, two, point2, open: cI === 0 && cM === 0 && cR === 0 && cP === 0 });
       } else if (src.gripSpace) {   /* a controller: the hand drawn on it */
         const pose = xf.getPose(src.gripSpace, ref); if (!pose) { g.visible = false; continue; } M.fromArray(pose.transform.matrix).premultiply(rigM);
         const trig = buttons[0] || 0, grip = buttons[1] || 0, chains = controllerHand(side, trig, grip).map(pts => pts.map(p => p.applyMatrix4(M)));
@@ -3789,29 +3835,38 @@ function localBox(o) {   /* the thing's own size, in its own axes (measured once
 function palmOf(i) {
   const H = HANDS[i], e = H && H.live ? H.info : null; if (!e || !e.q) return null; const side = ctrls[i].userData.hand;   /* the scanner hand can help lift too */
   const n = (e.kind === 'hand' ? v3(0, -1, 0) : v3(side === 'left' ? 1 : -1, 0, 0)).applyQuaternion(e.q).normalize();   /* tracked hands: -Y of the wrist leaves the palm */
-  return { i, n, c: e.kind === 'hand' && e.wrist ? e.wrist.clone().lerp(e.at, .55) : e.at.clone(), ctl: e.kind === 'controller', grip: (e.squeeze || 0) > .6, closed: !!e.fist || (e.pinch || 0) > .8 };
+  return { i, n, c: e.kind === 'hand' ? (e.palm ? e.palm.clone() : e.wrist ? e.wrist.clone().lerp(e.at, .4) : e.at.clone()) : e.at.clone(), ctl: e.kind === 'controller', grip: (e.squeeze || 0) > .6, closed: !!e.fist || (e.pinch || 0) > .8 };
 }
-function palmFace(P, o) {   /* which face of o this palm is flat on, or null */
+function palmFace(P, o, info) {   /* which face of o this palm is on (flat, or pressing into it), or null */
   const b = localBox(o), l = o.worldToLocal(P.c.clone()), qi = o.getWorldQuaternion(new THREE.Quaternion()).invert(), n = P.n.clone().applyQuaternion(qi);
   const c = b.getCenter(v3()), hs = b.getSize(v3()).multiplyScalar(.5), d = l.clone().sub(c);
   let best = null;
   for (const [ax, sg, key] of [['x', 1, '+x'], ['x', -1, '-x'], ['z', 1, '+z'], ['z', -1, '-z'], ['y', -1, '-y'], ['y', 1, '+y']]) {
-    const gap = sg * d[ax] - hs[ax], other = ['x', 'y', 'z'].filter(a => a !== ax).every(a => Math.abs(d[a]) <= hs[a] + .05);
+    const under = key === '-y', reach = under ? .1 : .05;   /* fingers slid under the bottom reach past its edge */
+    const gap = sg * d[ax] - hs[ax], other = ['x', 'y', 'z'].filter(a => a !== ax).every(a => Math.abs(d[a]) <= hs[a] + reach);
     const facing = P.ctl ? 1 : -sg * n[ax];   /* controllers have no palm shape: being on the face is enough */
-    if (gap > -.05 && gap < (P.ctl ? .09 : .07) && other && facing > .45 && (!best || gap < best.gap)) best = { key, gap };
+    if (gap > -.09 && gap < (P.ctl ? .09 : under ? .08 : .07) && other && facing > (under ? .35 : .45) && (!best || gap < best.gap)) best = { key, gap, ax, d: d.clone(), hs };
   }
-  return best && best.key;
+  return info ? best : best && best.key;
 }
-function holdOK(o, A, B) {   /* two palms holding it: opposite sides, or one under and one on it; controllers need both grips */
+const heftLb = o => o.userData.lb || 2, FIRM_LB = 3;   /* a filled carton (3.8 lb and up) needs a real grip */
+function holdOK(o, A, B) {   /* two palms holding it: squeezed from opposite sides, or one cupped under it and the other on it; controllers need both grips */
   if (!A || !B) return false; if ((A.ctl || B.ctl) && !(A.grip && B.grip)) return false;
-  const fa = palmFace(A, o), fb = palmFace(B, o); if (!fa || !fb || fa === fb) return false;
-  const opp = fa[1] === fb[1]; return opp || fa === '-y' || fb === '-y';
+  const fa = palmFace(A, o, true), fb = palmFace(B, o, true); if (!fa || !fb || fa.key === fb.key) return false;
+  const cup = fa.key === '-y' || fb.key === '-y', opp = fa.key[1] === fb.key[1];
+  if (!opp && !cup) return false;
+  if (cup || A.ctl || B.ctl || heftLb(o) < FIRM_LB) return true;
+  /* sides only, and it has weight: both palms pressed in (not just touching) and straddling the middle, not one corner */
+  if (fa.gap > .02 || fb.gap > .02) return false;
+  const ax = fa.ax, mid = fa.d.clone().add(fb.d).multiplyScalar(.5);
+  return ['x', 'y', 'z'].filter(a => a !== ax).every(a => Math.abs(mid[a]) < fa.hs[a] * .6);
 }
 function stillHolding(H, A, B) {   /* while you hold it: hands about as far apart as when you took it, palms still toward each other (or one still under it) */
   if (!A || !B) return false; if ((A.ctl || B.ctl) && !(A.grip && B.grip)) return false;
-  const span = A.c.distanceTo(B.c); if (span > H.span + .09 || span < H.span - .15) return false;
+  const span = A.c.distanceTo(B.c), under = Math.max(A.n.y, B.n.y), slack = !H.cup && H.lb >= FIRM_LB ? .04 : .09;   /* squeezing a heavy one: ease off and it slips */
+  if (span > H.span + slack || span < H.span - .15) return false;
   if (A.ctl || B.ctl) return true;
-  const ab = B.c.clone().sub(A.c).normalize(), fa = A.n.dot(ab), fb = -B.n.dot(ab), under = Math.max(A.n.y, B.n.y);
+  const ab = B.c.clone().sub(A.c).normalize(), fa = A.n.dot(ab), fb = -B.n.dot(ab);
   return (fa > .2 && fb > .2) || under > .55;
 }
 function updateHeft() {
@@ -3823,7 +3878,8 @@ function updateHeft() {
     const o = OBJ[[].concat(st.item)[0]]; if (!o || !o.userData.lift || !isVisible(o)) return;
     if (!holdOK(o, A, B)) return;
     o.userData.from = { parent: o.parent, p: o.position.clone(), q: o.quaternion.clone() }; scene.attach(o);
-    const F = twoHandFrame(A.c, B.c); HEFT.hold = { o, rel: F.clone().invert().multiply(o.matrixWorld.clone()), lb: o.userData.lb || 2, span: A.c.distanceTo(B.c) }; HEFT.lost = 0;
+    const F = twoHandFrame(A.c, B.c), cup = palmFace(A, o) === '-y' || palmFace(B, o) === '-y';
+    HEFT.hold = { o, rel: F.clone().invert().multiply(o.matrixWorld.clone()), lb: heftLb(o), span: A.c.distanceTo(B.c), cup, sag: 0 }; HEFT.lost = 0;
     S.held = o; S.heldHand = null; buzz(.5, 40); good(); showStep();
     liftCheck({ o, id: o.userData.iid }, 'lift', new THREE.Box3().setFromObject(o).min.y);
     return;
@@ -3833,6 +3889,8 @@ function updateHeft() {
   if (HEFT.lost > .3 || !A || !B) return heftRelease();
   /* weight: it follows the frame between your hands, slower the heavier it is */
   const T = twoHandFrame(A.c, B.c).multiply(H.rel), p = v3(), q = new THREE.Quaternion(); T.decompose(p, q, v3());
+  /* it sags in your grip with its weight: a little more when only squeezed from the sides than when cupped */
+  H.sag += ((H.cup ? .004 : .008) * Math.min(6, H.lb) - H.sag) * Math.min(1, dt * 4); p.y -= H.sag;
   const tau = Math.min(.45, .03 + H.lb * .012), k = 1 - Math.exp(-dt / tau), step = p.clone().sub(o.position).multiplyScalar(k), vmax = vMax(H.lb) * dt;
   if (step.length() > vmax) step.setLength(vmax); o.position.add(step); o.quaternion.slerp(q, k);
   if (tNow > HEFT.buzzT) { HEFT.buzzT = tNow + .25; buzz(Math.min(.8, .08 + H.lb * .025), 18); }
@@ -4865,7 +4923,7 @@ if (TESTING && !/[?&]intro/.test(location.search)) { classicMenu(); bootDone(); 
 else hatsIntro();   /* HATS: the intro, your PIN, then into the headset (or on this screen) */   /* a trainer can turn the check off on a demo device */   /* login: the controls check comes first, then the setting, then the modules */
 
 /* test hook for the headless checks */
-window.TR = { cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
+window.TR = { frameLocal, arRebuildStands, designerPlace, monitorMount, STAND_FOOT, heftLb, cartonState, unfoldCarton, holdOK, arHandleGrab, arHandleDrag, arCheckRelease, stationFromAR, S, MODS, F, OBJ, SLOTS, PALLETS, recvPallet, startModule, answer, pressKey, onInteract, next, menu, tick, cur, startHunt, huntHit, HUNT, ZONE,
   setInput(i) { INPUT_OVERRIDE = i; }, arSetPiece, arBuildSetPiece, handStops, headStop, solidBoxes, pushOut, ringOpen, RINGref: () => RING, pickGun, dropGun, nearGun, updateToolGrip, attachTool, physPutBack, scannerPull, TOOL, xrhandsSkin: xrhands.SKIN, HATS, hatsHome, hatsTrain, hatsWhere, hatsHow, hatsSettings, hatsReport, hatsConfigure, hatsWelcome, hatsToLive, hatsToVirtual, classicMenu, drawGlass, getHover: () => hoverBtn, HEFT, palmFace, holdOK, palmOf, updateHeft, localBox, CHECK, GLOW, CONVEY, closeCarton, setCarton, updateGuide, AREAS, AREA_LIST, FLOOR, applyFloor, floorInfo, PIECE, laneTarget, SOLIDS, placeTruck, mountTruck, panelState: () => P, truck, TR_, inspAnswer, INSP, camera, DEV, devKey, devScan, devPress, equip, ride, rig, THREE, ctrls, renderer, headTo, tour, TOUR, panel, wrist, setChip, placePanelVR, BOARD, COMFORT, QR, now, qrFind, qrPlace, arUseTable, arSetFrame, frameFromCorners, tableFromPlane, makeFrame, framePt, stationFromAR, saveStation, STATION, DEFAULT_STATION, arPlaceKit, restHeight, TWEEN, notesEditor, printQRLabels, palmState, ROOM_PIECES, roomLayout, applyRoomLayout, SHARED, TRAINER, trainerMenu, roomEditStart, ROOMED, saveARSetup, arApplyShared, loadShared, CAP, VOICE, voiceStart, voiceStop, voiceHandle, takeScreenshot, startRecording, stopRecording, capDB, LIFT, PK, wrist, SETTING, setSetting, pickSetting, isVisible, getPanelRects: () => panelRects, PW, PH, ringOpen, placeLayout, physBegin, solvePlace() { const st = cur(); if (PHYS.ready) { physBegin(st); st.solve(); physSettle(300); return st.auto ? next() : placeCheck(); } st.solve(); next(); }, PHYS, physSettle, placeCheck, placeResult, physClick, physKey, anyHeld, PB, AR, arStart, arMarkSpot, updateAR, brief, CAL, COMFORT, FX, halo, beam, chevs, edgeArrow, vignette, boardGlow, fxTargetPos, guidesOn, buildReport, reportHTML, showReport, reportOnBoard, fullName, askName, laserLine, laserDot, RING, ringOpen, ringClose, ringPress, GEST, PULL, FAKE_HANDS, updateHands, hitsSolid, hitsDyn, AMB, CROSS, setBusy, SND, thor1, thor2, scene, HANDS, TOUCH, selectFrom, castFrom, HITS, placePlayer, getYaw: () => yaw, setLook(y, p) { yaw = y; pitch = p; } };
 </script>
 <div id="capFlash"></div>
