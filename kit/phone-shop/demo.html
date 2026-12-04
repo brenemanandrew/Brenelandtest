@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dale's Phones demo</title>
+<style>body{margin:0;background:#0d1020;color:#eee;font:14px system-ui;overflow:hidden}
+#view{position:fixed;inset:0}
+#bar{position:fixed;top:0;left:0;right:0;z-index:5;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(13,16,32,.7)}
+#bar button,#bar select{font:inherit;min-height:40px;padding:6px 10px;border-radius:10px;border:0;background:#2a3150;color:#fff}
+#bar label{display:flex;align-items:center;gap:6px}#info{position:fixed;left:8px;top:110px;z-index:5;max-width:60vw;color:#ffd34d;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="bar">
+  <label>Hour <input id="hour" type="range" min="0" max="23.75" step="0.25" value="12"> <b id="hourT">12:00</b></label>
+  <select id="day"><option value="0">Sun</option><option value="1">Mon</option><option value="2" selected>Tue</option><option value="3">Wed</option><option value="4">Thu</option><option value="5">Fri</option><option value="6">Sat</option></select>
+  <button id="shop">Talk to Dale (E)</button><button id="fish">Catch 10 fish</button><button id="call">Start a call</button>
+</div>
+<div id="info"></div>
+<script type="module">
+// The stand on its corner with Dale behind it and a player in front. The player is a small jointed figure whose arm joints turn by
+// the game's pose channels exactly as human.js applyArm does (shoulder: -sw, side * az, side * ab; elbow: -el, side * tw, side * ca),
+// so the phone pose can be seen and checked; its sizes are stand-ins, it is not human.js. "Start a call" does what the game's onCallStart / onCallEnd hooks would: attach the phone, blend the pose.
+import * as THREE from 'three';
+import { makePhone, attachPhone, applyPhonePose, COLOURS, colourOfItem, itemIdOf } from './phone-model.js';
+import { makeStand, PhoneShop, STAND, standStateAt, opensAt, memoryWallet, memoryInventory, PRICE } from './vendor.js';
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fd3f0');
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+scene.add(new THREE.HemisphereLight('#ffffff', '#6a8a5a', 1.4));
+const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.position.set(4, 8, 6); scene.add(sun);
+// the corner: grass, the two sidewalks and a bit of road (in the stand's own frame, its front toward +z)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshToonMaterial({ color: '#7cc34f' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const walk = new THREE.Mesh(new THREE.PlaneGeometry(30, 3), new THREE.MeshToonMaterial({ color: '#d4cfc5' })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.005, 3.4); scene.add(walk);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(30, 9), new THREE.MeshToonMaterial({ color: '#5d6168' })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.004, 9.4); scene.add(road);
+
+const stand = makeStand(THREE); scene.add(stand);
+
+// ---- a jointed figure (Mii-like: big head), arms built as the pose channels describe
+const skin = new THREE.MeshToonMaterial({ color: '#f1c9a5' });
+function figure(shirt, x, z, yaw) {
+  const root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = yaw; scene.add(root);
+  const M = c => new THREE.MeshToonMaterial({ color: c });
+  const legs = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.16), M('#3f5f8f')); legs.position.y = 0.31; root.add(legs);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.2), M(shirt)); torso.position.y = 0.94; root.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 14), skin); head.position.set(0, 1.6, 0); root.add(head);
+  const arms = {};
+  for (const s of ['r', 'l']) {
+    const m = s === 'r' ? -1 : 1, sh = new THREE.Group(); sh.position.set(0.2 * m, 1.25, 0); root.add(sh);
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.21, 8), M(shirt)); up.position.y = -0.105; sh.add(up);
+    const el = new THREE.Group(); el.position.y = -0.21; sh.add(el);
+    const fo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.19, 8), skin); fo.position.y = -0.095; el.add(fo);
+    const hand = new THREE.Group(); hand.position.y = -0.24; el.add(hand);
+    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), skin); hand.add(fist);
+    arms[s] = { sh, el, hand };
+  }
+  const p = { rsw: 0.06, rab: 0.14, raz: 0, rel: 0.32, rtw: 0, lsw: 0.06, lab: 0.14, laz: 0, lel: 0.32, ltw: 0, hrz: 0, hry: 0, rgrip: 0.24, lgrip: 0.24 };
+  // human.js applyArm, word for word: a.shoulder.rotation.set(-sw, side * az, side * ab); a.elbow.rotation.set(-el, side * tw, side * ca)
+  // with side -1 for the right arm, +1 for the left (three's default XYZ Euler order). Arm lengths and the shoulder's place are stand-ins.
+  function apply(pose) {
+    for (const s of ['r', 'l']) {
+      const side = s === 'r' ? -1 : 1, A = arms[s];
+      A.sh.rotation.set(-pose[s + 'sw'], side * pose[s + 'az'], side * pose[s + 'ab']);
+      A.el.rotation.set(-pose[s + 'el'], side * pose[s + 'tw'], side * (pose[s + 'ca'] || 0));
+    }
+    head.rotation.set(0, pose.hry, pose.hrz);
+  }
+  apply(p);
+  return { root, head, arms, handR: arms.r.hand, handL: arms.l.hand, pose: p, apply };
+}
+const player = figure('#c7392f', 0, STAND.local.customer[1] + 0.2, Math.PI);   // facing the stand
+const dale = figure('#3f7fd9', 0, STAND.local.vendor[1], 0);                   // behind it, facing you
+const rest = { ...player.pose };
+
+// ---- the shop: in-memory wallet and pockets (the game: lib/phone-shop.js through net, see README)
+const wallet = memoryWallet(8), pockets = memoryInventory();
+let hour = 12, day = 2;
+const info = document.getElementById('info');
+const shop = new PhoneShop({ wallet, inventory: pockets, hour: () => hour, day: () => day, name: () => 'Sam', onLine: l => { info.textContent = 'Dale: ' + l; } });
+// ---- the call: attach the carried phone, blend the pose in (what the game's onCallStart / onCallEnd do)
+let phone = null, detach = null, callK = 0, onCall = false;
+function callStart() { const c = colourOfItem(pockets.carried()); if (!c) { info.textContent = 'No phone yet: buy one from Dale first.'; return false; } phone = makePhone(THREE, c.id, { lit: true }); detach = attachPhone(THREE, player, phone); onCall = true; return true; }
+function callEnd() { onCall = false; }
+function setHour(h) {
+  hour = h; document.getElementById('hourT').textContent = `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+  const st = standStateAt(hour, day); stand.userData.setOpen(st === 'open' || st === 'packing', st === 'closed' ? 'Closed. Back at ' + opensAt(hour, day) : null);
+  dale.root.visible = st !== 'closed'; shop.render();
+}
+document.getElementById('hour').oninput = e => setHour(+e.target.value);
+document.getElementById('day').onchange = e => { day = +e.target.value; setHour(hour); };
+document.getElementById('shop').onclick = () => shop.open();
+document.getElementById('fish').onclick = () => { wallet.fish += 10; shop.fish = wallet.fish; shop.render(); };
+document.getElementById('call').onclick = e => { if (onCall) { callEnd(); e.target.textContent = 'Start a call'; } else if (callStart()) { e.target.textContent = 'Hang up'; shop.close(); window.__demo.closeUp(); } };
+addEventListener('keydown', e => { if (e.key === 'e' || e.key === 'E') shop.open(); if (e.key === 'Escape') shop.close(); });
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+camera.position.set(2.6, 2.1, 4.6); camera.lookAt(0, 1.1, 0.4);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  callK += ((onCall ? 1 : 0) - callK) * Math.min(1, dt * 6); if (window.__demo.snap) callK = onCall ? 1 : 0;
+  const p = { ...rest }; applyPhonePose(p, callK); player.apply(p);
+  if (!onCall && callK < 0.02 && detach) { detach(); detach = null; phone = null; }
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+window.__demo = { closeUp: () => { camera.position.set(1.5, 1.8, 2.4); camera.lookAt(0, 1.45, 1.45); }, THREE, scene, stand, player, dale, shop, wallet, pockets, setHour, setDay: d => { day = d; setHour(hour); }, callStart, callEnd, get phone() { return phone; }, get callK() { return callK; }, snap: false, PRICE, COLOURS, itemIdOf, renderNow: () => { const p = { ...rest }; applyPhonePose(p, callK); player.apply(p); scene.updateMatrixWorld(true); renderer.render(scene, camera); } };
+setHour(12);
+requestAnimationFrame(frame);
+window.__ready = true;
+</script></body></html>

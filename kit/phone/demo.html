@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breneland phone demo</title>
+<style>body{margin:0;background:#0d1020;color:#eee;font:14px system-ui}
+#bar{padding:8px;display:flex;flex-wrap:wrap;gap:6px}#bar button{font:inherit;padding:8px 10px;border-radius:10px;border:0;background:#2a3150;color:#fff}
+#screens{display:flex;gap:8px;padding:0 8px}
+/* each screen is one player's view; the transform makes the phone's fixed parts sit inside it */
+.screen{position:relative;flex:1;height:calc(100vh - 110px);min-height:560px;background:#16301c;border-radius:14px;transform:translateZ(0);overflow:hidden}
+@media (max-width:600px){#screens{flex-direction:column}.screen{flex:none;height:600px}}
+.screen h4{margin:8px 10px}.screen .quests{margin:0 10px;color:#ffd34d}</style></head>
+<body>
+<div id="bar"><button id="kevin">Kevin calls Sam (task)</button><button id="belinda">Belinda calls Sam (small talk)</button><button id="late">Kevin at 11 pm</button><button id="bye">Ava logs off</button><button id="nophone">Sam has no phone</button></div>
+<div id="screens">
+  <div class="screen" id="sam"><h4>Sam (at the porch)</h4><div class="quests" id="samQuests"></div></div>
+  <div class="screen" id="ava"><h4>Ava (far away, at the pier)</h4></div>
+</div>
+<div id="nia" hidden></div>
+<script type="module">
+// Two players on one page, each with a phone, joined by FakeHub (the stand-in for the server's lib/phone.js). Nia stands next to
+// Sam (too close to need a call); her phone is mounted out of sight, only to show what a bystander hears. Kevin and Belinda call Sam
+// with scripts from kit/personality. Sam carries a blue phone and Ava a pink one (kit/phone-shop); "Sam has no phone" takes his away.
+// The hooks a game wires to kit/phone-shop (attach the phone, the pose) are logged in window.__demo.events.
+import { Phone, FakeHub } from './phone.js';
+import { Personality, KEY_CHARACTERS } from '../personality/personality.js';
+const ring = +(new URLSearchParams(location.search).get('ring') || 20);
+const hub = new FakeHub();
+const pos = { s1: { x: 0, z: 0 }, s2: { x: 120, z: 40 }, s3: { x: 3, z: 2 } };
+const names = { s1: 'Sam', s2: 'Ava', s3: 'Nia' };
+const online = new Set(['s1', 's2', 's3']);
+const carry = { s1: 'blue', s2: 'pink', s3: 'teal' }; // the phone each one carries (null: none)
+const contactsFor = me => () => [...online].filter(s => s !== me).map(s => ({ sid: s, name: names[s], color: s === 's2' ? '#ff8fb8' : '#8fd0ee', dist: Math.hypot(pos[s].x - pos[me].x, pos[s].z - pos[me].z), phone: !!carry[s] }));
+const trSam = hub.connect('s1', 'Sam'), trAva = hub.connect('s2', 'Ava'), trNia = hub.connect('s3', 'Nia');
+const events = [];
+const hooks = who => ({ carriedPhone: () => carry[who], onCallStart: i => events.push({ who, ev: 'start', peer: i.peer.name, npc: i.npc, colour: i.colour }),
+  onCallEnd: i => events.push({ who, ev: 'end', peer: i.peer.name }), onRemoteCall: (sid, on, ph) => events.push({ who, ev: on ? 'remote-on' : 'remote-off', sid, ph }) });
+const tasks = [];
+const sam = new Phone({ ...hooks('s1'), transport: trSam, me: { sid: 's1', name: 'Sam' }, contacts: contactsFor('s1'), mount: document.getElementById('sam'), ringSeconds: ring,
+  onTask: t => { tasks.push(t); document.getElementById('samQuests').textContent = 'Quest: ' + t.title + ' - ' + t.text; } });
+const ava = new Phone({ ...hooks('s2'), transport: trAva, me: { sid: 's2', name: 'Ava' }, contacts: contactsFor('s2'), mount: document.getElementById('ava'), ringSeconds: ring });
+const kevin = new Personality(KEY_CHARACTERS.kevin, { seed: 3 }), belinda = new Personality(KEY_CHARACTERS.belinda, { seed: 3 });
+document.getElementById('kevin').onclick = () => sam.ringFromNpc(kevin, 'task', { hour: 12, day: 2, name: 'Sam' });
+document.getElementById('belinda').onclick = () => sam.ringFromNpc(belinda, 'smalltalk', { hour: 15, day: 2, name: 'Sam' });
+document.getElementById('late').onclick = () => { window.__late = sam.ringFromNpc(kevin, 'task', { hour: 23, day: 2, name: 'Sam' }); };
+const nia = new Phone({ ...hooks('s3'), transport: trNia, me: { sid: 's3', name: 'Nia' }, contacts: contactsFor('s3'), mount: document.getElementById('nia'), ringSeconds: ring });
+document.getElementById('bye').onclick = () => { online.delete('s2'); trAva.close(); };
+document.getElementById('nophone').onclick = e => { carry.s1 = carry.s1 ? null : 'blue'; e.target.textContent = carry.s1 ? 'Sam has no phone' : 'Sam buys a phone'; sam.render(); ava.render(); };
+window.__demo = { sam, ava, nia, hub, tasks, kevin, events, carry };
+</script></body></html>

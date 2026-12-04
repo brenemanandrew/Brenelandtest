@@ -14,6 +14,8 @@ Andrew's modular character creator for his Three.js game Breneland. This repo is
 - `site/` - the deployed static app. `index.html` plus `hair/`, `models/`, `cloth/` data files (base64 GLB in small JS files, loaded on demand).
 - `Dockerfile`, `nginx.conf`, `fly.toml`, `.github/workflows/fly-deploy.yml` - Fly deploy on push to `main`. Both runs so far FAILED at `flyctl deploy`. Likely missing repo secret `FLY_API_TOKEN` or an app-name mismatch. Unresolved.
 - `brenai/` - separate app: Wizra, a chat persona for brenai.fly.dev running on the PC model via a bridge like the townsfolk (Node, own Dockerfile/fly.toml, deploy workflow `brenai-deploy.yml`). See `brenai/README.md`. Not part of Breneland.
+- `vam/` - Brene for Virt-a-Mate: the VaM plugin (`vam/Custom/Scripts/Brene`) and its specs. Its relay lives in the Brenebase repo (`pc/brene-relay`), run on the PC by Brenebase's agent. See `vam/README.md`. Not part of Breneland.
+- `kit/` - drop-in pieces for the Breneland game (Breneland-Next, not in any repo here), built and tested here first. `kit/tutorial/` is the tutorial engine. See `kit/README.md`. Breneland never talks to Brenai or VaM: techniques may be shared, code and data do not cross over.
 - `pipeline/` - everything that builds `site/`:
   - `poser/index.html` - the builder source (one file, Three.js r181 from CDN). `<!--MODELS-->` is filled by the build.
   - `scripts/build.py` - builds `poser/index_embedded.html` and the data files, and a test copy in `/home/claude/ptest`.
@@ -36,7 +38,10 @@ The 28 live pieces are Meshy scans warped onto the bodies. From a distance they 
 
 Andrew's verdict: not good enough, and he will not regenerate every garment in Meshy for every iteration.
 
-## Proposed direction (waiting on Andrew to approve): shell clothes
+## Shell clothes (prototype built, not live)
+Status 29 Nov: `pipeline/scripts/shell_wear.py` exists and all pieces were built into `pipeline/out/shell/` on 21 Nov (comparison sheets in `out/shell/preview/`). Jeans come out clean; the sweater's neckline and hem were ragged in those sheets. Re-running `shell_wear.py top_f_sweater f` today takes about 50 s and now gives one flat colour. Not yet rendered again or wired into the builder. Rendering needs the `/home/claude/ptest` test page (with its `window.__dbg` hook), which is not in the repo.
+
+## Original proposal: shell clothes
 Stop warping scans. Build each garment FROM the body:
 1. Take the body triangles listed in the piece's `cover` (the region the garment occupies).
 2. Push them out along the body normal by the distance to the fitted scan at that point, clamped (about 4 to 50 mm) and smoothed.
@@ -49,3 +54,11 @@ Inputs already exist for all 28 pieces (`out/wear/*.glb`), so nothing has to be 
 - Buzz cut has small pits at the back. Jeans cuffs on her skinny jeans are ragged.
 - Outfit tiles for the "None" rows, face and eye shapes from his head model (`in26/head.glb`, not in repo), and the 12 shop accessories are not started.
 - He asked for a numbered sheet of all Breneland plant and tree assets plus Meshy cel-shade instructions. Instructions were given in chat. The sheet is not made. The tree code is on his Google Drive (`world-trees.js`).
+
+## Brenebase updates (required)
+After any change to this project, write `.brenebase/updates/<YYYY-MM-DD>-<short-name>.md` and commit it with the work, on the same branch. Brenebase (brenebase.fly.dev) reads these routinely to keep its project notes current.
+- Front matter: `project:` (breneland, brenai, work, brenerig, brenebase or valinfor), `by:`, `date:`, `branch:`, `title:`.
+- Then bullets under `## Done`, `## Tested`, `## Not tested`, `## Broken`, `## Open`, `## Settings changed`.
+- Never put passwords, PINs, tokens or their values in it. Name a secret, never its value.
+- No repo to commit to (a claude.ai chat, or Breneland-Next on the PC)? Save the same file in the Google Drive folder `Brenebase/updates` instead.
+- Template: `hub/UPDATE-TEMPLATE.md` in brenemanandrew/Brenelandtest.

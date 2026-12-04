@@ -1,0 +1,20 @@
+--- a/public/js/human.js	2026-12-01 23:34:35.412819610 +0000
++++ b/public/js/human.js	2026-12-01 23:34:35.414720598 +0000
+@@ -10,6 +10,7 @@
+ //                                                                                 > { arms: shoulder > elbow > wrist (hand) }
+ import * as THREE from 'three';
+ import { shadows } from './toon.js';
++import { flOf } from './flat-look.js';   // (flat bodies) the flat picks saved in profile.look
+ import {
+   Part, sphere, capsuleGeo, profileAt, cylGeo, coneGeo, torusGeo, lathe, smoothProfile, shapeOf, fullHeadGeo, faceMatrix, HEAD_SHAPES,
+   darker, lighter, mixHex, clamp, lerp, smooth, TAU,
+@@ -1912,6 +1913,8 @@
+     headW: num(look.headW), eyeY: num(look.eyeY), noseS: num(look.noseS), // (stores-v2: Belinda's Spa)
+     wHat: look.wHat, wTop: look.wTop, wBot: look.wBot, wShoe: look.wShoe, wAcc: look.wAcc, // (clothing-store) the pieces worn from Peak Threads
+     // (peak-human.js) the new toy body: kind 'peak' and its own picks (build, outfit, head, jaw, hair, eyes, expression)
+-    kind: look.kind === 'peak' ? 'peak' : undefined, pk: look.kind === 'peak' ? { build: look.pkBuild, outfit: look.pkOutfit, head: look.pkHead, jaw: look.pkJaw, hair: look.pkHair, eyes: look.pkEyes, expr: look.pkExpr, shoe: look.pkShoe, beard: look.pkBeard, beardCol: look.pkBeardCol } : undefined,
++    // (flat bodies) kind 'flat' and its picks as look.fl; an older page without this line draws the classic body from the classic keys
++    ...(look.kind === 'flat' ? { fl: flOf(look) } : {}),
++    kind: look.kind === 'peak' ? 'peak' : look.kind === 'flat' ? 'flat' : undefined, pk: look.kind === 'peak' ? { build: look.pkBuild, outfit: look.pkOutfit, head: look.pkHead, jaw: look.pkJaw, hair: look.pkHair, eyes: look.pkEyes, expr: look.pkExpr, shoe: look.pkShoe, beard: look.pkBeard, beardCol: look.pkBeardCol } : undefined,
+   };
+ }

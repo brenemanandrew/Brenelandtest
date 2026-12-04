@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breneland personalities demo</title>
+<style>body{margin:0;padding:12px;background:#0d1020;color:#eee;font:15px system-ui}select,input,button{font:inherit;border-radius:10px;border:0;padding:8px 10px;margin:3px;background:#2a3150;color:#fff}
+#where{padding:10px;background:#151a2a;border-radius:12px;margin:8px 0}#log{background:#151a2a;border-radius:12px;padding:10px;min-height:120px;max-height:40vh;overflow:auto}
+#log div{padding:3px 0;border-bottom:1px solid #222a44}.emote{color:#b9adff}.mood{color:#9aa0b8;font-size:12px}#events button{min-height:40px}</style></head>
+<body>
+<h3 style="margin:0 0 8px">Townsfolk personalities (scripted, no AI)</h3>
+<div><select id="who"></select> <label>Hour <input id="hour" type="range" min="0" max="23.75" step="0.25" value="12"> <b id="hourT"></b></label>
+<select id="day"><option value="0">Sun</option><option value="1">Mon</option><option value="2" selected>Tue</option><option value="3">Wed</option><option value="4">Thu</option><option value="5">Fri</option><option value="6">Sat</option></select></div>
+<div id="where"></div>
+<div id="events"></div>
+<div><input id="item" placeholder="gift item (e.g. fish, pie)" value="fish"></div>
+<div id="log"></div>
+<script type="module">
+import { Personality, KEY_CHARACTERS, townsfolk, EVENTS } from './personality.js';
+const defs = { ...KEY_CHARACTERS, priya: townsfolk({ id: 'priya', name: 'Priya', area: 'the garden' }) };
+const people = Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new Personality(d, { seed: 42 })]));
+const $ = s => document.querySelector(s);
+for (const [k, d] of Object.entries(defs)) $('#who').append(new Option(d.name + ' - ' + d.role, k));
+let clock = 0;   // seconds of play, advanced 30 s per event so cooldowns can pass
+const fmt = h => `${Math.floor(h) % 12 || 12}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+function where() {
+  const p = people[$('#who').value], h = +$('#hour').value, d = +$('#day').value, r = p.routineAt(h, d);
+  $('#hourT').textContent = fmt(h);
+  $('#where').textContent = `${p.def.name}: ${r.hidden ? '(out of sight) ' : ''}${r.activity} at ${r.place}, pose "${r.anim}"` + (r.next != null ? `, until ${fmt(((r.next % 24) + 24) % 24)}` : '') + `. Mood ${p.moodWord()} (${p.mood.toFixed(2)}).`;
+}
+for (const e of EVENTS.filter(e => !e.startsWith('gift-'))) {
+  const b = document.createElement('button'); b.textContent = e; b.dataset.ev = e;
+  b.onclick = () => {
+    clock += 30; const p = people[$('#who').value];
+    const r = p.react(e, { now: clock, hour: +$('#hour').value, day: +$('#day').value, who: 'demo', name: 'Sam', item: $('#item').value });
+    const row = document.createElement('div');
+    row.innerHTML = r ? `<b></b>: <span class="line"></span> <span class="emote"></span> <span class="mood"></span>` : `<span class="mood"></span>`;
+    if (r) { row.querySelector('b').textContent = p.def.name + ' (' + r.event + ')'; row.querySelector('.line').textContent = r.line || '...'; row.querySelector('.emote').textContent = r.emote ? '[' + r.emote + ']' : ''; row.querySelector('.mood').textContent = `mood ${r.mood} (${r.moodDelta >= 0 ? '+' : ''}${r.moodDelta})`; }
+    else row.querySelector('.mood').textContent = `${p.def.name}: nothing (cooling down or no line for ${e})`;
+    row.className = 'entry'; $('#log').prepend(row); where();
+  };
+  $('#events').append(b);
+}
+for (const id of ['#who', '#hour', '#day']) $(id).oninput = where;
+where();
+window.__demo = { people, defs };
+</script></body></html>

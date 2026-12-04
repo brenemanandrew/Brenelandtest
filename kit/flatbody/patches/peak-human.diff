@@ -1,0 +1,19 @@
+--- a/public/js/peak-human.js	2026-12-01 23:34:35.405903692 +0000
++++ b/public/js/peak-human.js	2026-12-01 23:34:35.407627507 +0000
+@@ -24,6 +24,7 @@
+ import { talkAt } from './bodies-poses.js';
+ import { PeakRig, PEAK, BUILDS, HEADS, HAIRS, ANIMS, ARM_L, HAND_K, newFrame, lerpFrame, loadShoePair, shoesReady, faceTexture, shoeOutfit } from './peak-body.js';
+ import { peakWear } from './peak-wear.js';   // (peak-wear) hats, glasses, accessories, Peak Threads' pieces, the Spa's small changes
++import { FlatHuman, isFlat } from './flat-human.js';   // (flat bodies) look.kind 'flat': kit/flatbody
+ 
+ export const PEAK_K = 1.2;   // metres per concept unit: the toy body stands ~1.69 m, as tall as the game's people, its hip joints 0.58 m up (theirs: 0.59), so seats fit
+ export const PEAK_BUILDS = ['average', 'tough', 'plus'], PEAK_OUTFITS = ['sweater', 'hoodie', 'blouse'], PEAK_HEADS = Object.keys(HEADS), PEAK_JAWS = ['flat', 'round', 'chin'],
+@@ -45,7 +46,7 @@
+   };
+ }
+ export const isPeak = look => !!look && look.kind === 'peak';
+-export function makeBody(look, build = null) { return isPeak(look) ? new PeakHuman(look, build) : new Human(look, build); }
++export function makeBody(look, build = null) { return isFlat(look) ? new FlatHuman(look, build) : isPeak(look) ? new PeakHuman(look, build) : new Human(look, build); }
+ 
+ // the driver: a plain code-built person, nothing on it (it is never seen)
+ const DRIVER = { shirt: '#888888', pants: '#444444', shoes: '#333333', hair: '#333333', hat: 'none', hairStyle: 'buzz', faceShape: 'round', eyes: 'dot', brows: 'plain', nose: 'small', mouth: 'smile',

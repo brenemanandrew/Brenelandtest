@@ -1,0 +1,220 @@
+--- a/public/js/creator-v2.js	2026-12-01 23:34:35.439328926 +0000
++++ b/public/js/creator-v2.js	2026-12-01 23:34:43.743220428 +0000
+@@ -11,9 +11,16 @@
+ // Three ways in (opts.mode): 'new' (a new account, a guest: blank, cannot be left), 'switch' (an account from before making a new
+ // character: starts from who they were, name, birthday and likes filled in; the back arrow on the first screen leaves without
+ // saving) and 'edit' (already a toy body: every pick filled in, every step open; the back arrow leaves without saving).
+-// createCreatorV2({ scene, renderer, profile, accounts, mode, here }) -> { done: Promise<{ profile, name } | { cancelled }>, frame(dt, now, camera, player) -> bool, api }
++// createCreatorV2({ scene, renderer, profile, accounts, mode, here, style }) -> { done: Promise<{ profile, name } | { cancelled }>, frame(dt, now, camera, player) -> bool, api }
+ //   here: stand the preview where the player is (changing a character from inside the game), not on the front lawn
+-import { SKIN_TONES } from './human.js';
++//   style: (flat bodies) 'flat' or 'peak' to start on; unset: a new character and a flat one start flat (FLAT.players), a toy one toy.
++// (flat bodies, kit/flatbody) with the flat switch on, the first screen also asks which look: the new flat one or the toy one. On the
++// flat look the same eight screens ask its own picks: build, skin, face shape and mood, hair and facial hair, one of three starter
++// outfits with its colours, a hat and glasses, then likes and the name and birthday as before. It saves look.kind 'flat', the fl*
++// keys (flat-look.js FL_KEYS) and the nearest classic hair, facial hair, face and outfit, so an older page draws a classic body.
++import { SKIN_TONES, avatarLook } from './human.js';
++import { FLAT } from './flat-switch.js';   // (flat bodies) the flat look: kit/flatbody
++import { FLAT_FACES, FLAT_BEARDS, FLAT_HAIRS, FLAT_EXPRS, FLAT_OUTFITS, STARTER, FL_KEYS, CLASSIC_HAIR, CLASSIC_BEARD, CLASSIC_OUTFIT, flatSpec } from './flat-look.js';
+ import { creatorBody, creatorPictures } from './creator-body.js';
+ import { peakSpec, PEAK_BUILDS, PEAK_OUTFITS, PEAK_HEADS, PEAK_JAWS, PEAK_HAIRS, PEAK_EYES, PEAK_EXPRS } from './peak-human.js';
+ import { loadShoes } from './peak-body.js';
+@@ -73,6 +80,17 @@
+ const GLASSES_LABEL = { round: 'Round', square: 'Square', shades: 'Shades' };
+ const WORN_KEYS = ['wHat', 'wTop', 'wBot', 'wShoe', 'wAcc'];
+ const HEXC = /^#[0-9a-f]{6}$/i;
++// (flat bodies) the flat look's choices and what a flat character's look is made of (its fl* keys, the colours, and the classic
++// keys an older page draws from)
++const STYLE_LABEL = { flat: 'New look', peak: 'Toy' };
++const FLAT_BUILD = { average: 'average', tough: 'athletic', plus: 'plus' };
++const FLAT_FACE_LABEL = { classic: 'Classic', round: 'Round', oval: 'Oval', heart: 'Heart', long: 'Long', soft: 'Soft', square: 'Square', angular: 'Angular' };
++const FLAT_EXPR_LABEL = { neutral: 'Calm', smile: 'Smile', open: 'Chatty', laugh: 'Laugh' };
++const FLAT_HAIR_LABEL = { none: 'Bald', buzz: 'Buzz', swept: 'Swept', curly: 'Curly', bob: 'Bob', long: 'Long', longcurly: 'Long curls' };
++const FLAT_BEARD_LABEL = { none: 'Clean shaven', stubble: 'Stubble', mustache: 'Moustache', goatee: 'Goatee', chinstrap: 'Chin strap', full: 'Full beard' };
++const FLAT_OUTFIT_LABEL = { casual: 'Casual', smart: 'Smart', cozy: 'Cozy' };
++const OUTERS = ['#2b2d33', '#7d4ba0', '#3f6a3b', '#8a3a2a', '#34405e', '#c9c3b0'];
++const FLAT_KEYS = ['kind', 'body', 'shape', ...FL_KEYS, 'skinCol', 'hair', 'pants', 'shoes', 'hairStyle', 'facial', 'face', 'outfit', 'hatColor', 'glasses', 'acc', 'accCol'];
+ 
+ // ---------------------------------------------------------------- colour helpers
+ const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+@@ -140,12 +158,16 @@
+ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const sideways = () => innerWidth > innerHeight;
+ 
+-export function createCreatorV2({ scene, renderer, profile, accounts, mode: wantMode = null, here = false, owned = [] }) {   // owned: the pieces bought at Peak Threads, when known (in the game)
++export function createCreatorV2({ scene, renderer, profile, accounts, mode: wantMode = null, here = false, owned = [], style: wantStyle = null }) {   // owned: the pieces bought at Peak Threads, when known (in the game)
+   loadCss('/css/creator-v2.css');
+   loadShoes().catch(() => {});   // (the modelled shoes of every outfit, so the pictures and the preview wear them)
+   const auth = accounts.auth;
+-  const old = profile.look || {}, wasPeak = old.kind === 'peak';
+-  const mode = wantMode || (auth.fresh || accounts.guest ? 'new' : wasPeak ? 'edit' : 'switch');
++  const old = profile.look || {}, wasPeak = old.kind === 'peak', wasFlat = old.kind === 'flat' && FLAT.on;
++  const mode = wantMode || (auth.fresh || accounts.guest ? 'new' : wasPeak || wasFlat ? 'edit' : 'switch');
++  // (flat bodies) which body: the flat look is offered while its switches are on; a flat character always has it
++  const flatOn = FLAT.on && (FLAT.players || wasFlat);
++  let style = flatOn && (wantStyle === 'flat' || (!wantStyle && (wasFlat || !wasPeak))) ? 'flat' : 'peak';
++  const flat = () => style === 'flat';
+   const fresh = mode === 'new', canLeave = !fresh;
+   // the character being made: only a toy body's keys, written back at the end
+   const L = { kind: 'peak' };
+@@ -156,7 +178,7 @@
+   const draft = { color: profile.color || '#e0574f', hat: !fresh && PEAK_HATS.includes(profile.hat) ? profile.hat : 'none', skin: profile.skin ?? 0, voice: profile.voice ?? 1, look: L };
+   const about = { gender: null, build: null, like: null, dislike: null, month: 0, day: 0, ...(auth.about ? { like: auth.about.like, dislike: auth.about.dislike } : {}) };
+   if (auth.about && /^\d\d-\d\d$/.test(auth.about.birthday || '')) { about.month = +auth.about.birthday.slice(0, 2); about.day = +auth.about.birthday.slice(3); }
+-  const pick = { skin: null, skinT: 0.5, head: null, jaw: null, eyes: null, expr: null, hair: null, outfit: null };
++  const pick = { skin: null, skinT: 0.5, head: null, jaw: null, eyes: null, expr: null, hair: null, outfit: null, flFace: null, flExpr: null, flHair: null, flOut: null };
+   let name = profile.name || auth.name || '';
+   const anyOf = list => list[Math.floor(Math.random() * list.length)];
+   if (fresh) {
+@@ -188,7 +210,14 @@
+     }
+   }
+   L.pants ||= BOTTOMS[0]; L.shoes ||= '#3a2f2a';
+-
++  // (flat bodies) the flat picks: a flat character's own, or the nearest to who they were (switching), or a smile to start from
++  if (wasFlat) { for (const k of FL_KEYS) if (old[k] !== undefined) L[k] = old[k]; about.build = { athletic: 'tough', plus: 'plus' }[old.flBuild] || 'average'; Object.assign(pick, { flFace: old.flFace || null, flExpr: old.flExpr || 'smile', flHair: old.flHair || null, flOut: old.flOut || null }); }
++  else if (!fresh) {
++    const fs = flatSpec(avatarLook(profile));
++    Object.assign(L, { flBuild: FLAT_BUILD[about.build] || 'average', flFace: fs.faceShape, flHair: fs.hair ? fs.hair.style : 'none', flExpr: 'smile', ...(fs.beard && about.gender !== 'f' ? { flBeard: fs.beard.style } : {}) });
++    Object.assign(pick, { flFace: fs.faceShape, flExpr: 'smile', flHair: L.flHair });
++  } else { L.flExpr = 'smile'; pick.flExpr = 'smile'; }
++  L.kind = style;
+   // ---------------------------------------------------------------- DOM
+   const root = el('div', 'cv2', '', { id: 'cv2', role: 'dialog', 'aria-label': 'Make your character', 'aria-modal': 'true', 'data-mode': mode });
+   const top = el('div', 'cv2-top');
+@@ -291,7 +320,9 @@
+       body.append(cards('Gender', GENDERS.map(g => ({ id: g, label: GENDER_LABEL[g], icon: ICON[g] })), about.gender, g => setGender(g), 'cv2-three cv2-genders'));
+       // (non-binary: which of the two frames; a picture of each)
+       if (shown && about.gender === 'nb') body.append(cards('Frame', Object.keys(FRAMES).map(f => ({ id: f, label: FRAME_LABEL[f], pic: [() => withLook({ shape: FRAMES[f] }), 'body'] })), L.shape > 0.6 ? 'b' : 'a', f => { L.shape = FRAMES[f]; dirty(); refreshPicsSoon(); }, 'cv2-two cv2-frames'));
+-      if (shown) body.append(cards('Build', BUILDS.map(b => ({ id: b, label: BUILD_LABEL[b], pic: [() => withLook({ pkBuild: b }), 'body'] })), about.build, b => { about.build = b; L.pkBuild = b; dirty(); }, 'cv2-three cv2-builds'));
++      if (shown) body.append(cards('Build', BUILDS.map(b => ({ id: b, label: BUILD_LABEL[b], pic: [() => withLook({ pkBuild: b, flBuild: FLAT_BUILD[b] }), 'body'] })), about.build, b => { about.build = b; L.pkBuild = b; L.flBuild = FLAT_BUILD[b]; dirty(); }, 'cv2-three cv2-builds'));
++      // (flat bodies) which look: the new flat one or the toy one, a picture of you in each
++      if (shown && flatOn) body.append(cards('Look', ['flat', 'peak'].map(k => ({ id: k, label: STYLE_LABEL[k], pic: [() => withLook({ kind: k }), 'body'] })), style, k => { style = k; L.kind = k; dirty(); render(); }, 'cv2-two cv2-styles'));
+     } else if (s === 'skin') {
+       body.append(cards('Skin tone', Object.keys(SKINS).map(k => ({ id: k, label: SKINS[k].label, icon: ICON.skinFace(skinAt(SKINS[k].t)) })), pick.skin, k => { pick.skin = k; pick.skinT = SKINS[k].t; setSkin(); render(); }, 'cv2-three cv2-skins'));
+       if (pick.skin) {
+@@ -306,6 +337,14 @@
+         w.append(lo, sl, hi);
+         body.append(w);
+       }
++    } else if (s === 'face' && flat()) {
++      // (flat bodies) the face shape and the mood, each a picture of your own head
++      for (const [f, ids, label, names] of [['flFace', FLAT_FACES, 'Face', FLAT_FACE_LABEL], ['flExpr', FLAT_EXPRS, 'Mood', FLAT_EXPR_LABEL]]) {
++        const row = el('div', 'cv2-facerow');
++        row.append(el('span', 'cv2-facelabel', label, { 'aria-hidden': 'true' }));
++        row.append(cards(label, ids.map(v => ({ id: v, label: `${label}: ${names[v] || v}`, bare: true, pic: [() => withLook({ [f]: v }), 'head'] })), pick[f], v => { pick[f] = v; L[f] = v; dirty(); refreshPicsSoon(); }, 'cv2-facecards cv2-n' + ids.length));
++        body.append(row);
++      }
+     } else if (s === 'face') {
+       // one row of cards per feature, each a picture of your own head wearing it
+       for (const [f, key, label, ids] of FACE_ROWS) {
+@@ -319,6 +358,15 @@
+         body.append(row);
+         if (f === 'eyes' && pick.eyes === 'real') body.append(swatches('Eye colour', c => ICON.eye(c), EYE_COLS, EYE_COLS.includes(L.eyeCol) ? L.eyeCol : null, c => { L.eyeCol = c; dirty(); refreshPics(); }));
+       }
++    } else if (s === 'hair' && flat()) {
++      // (flat bodies) the flat cuts, the hair colour, and facial hair for a man's frame and non-binary
++      body.append(cards('Hair', FLAT_HAIRS.map(h => ({ id: h, label: FLAT_HAIR_LABEL[h] || h, pic: [() => withLook({ flHair: h }), 'hair'] })), pick.flHair, h => { const was = pick.flHair; pick.flHair = h; L.flHair = h; dirty(); if ((h === 'none') !== (was === 'none') || !was) render(); }, 'cv2-many cv2-cuts'));
++      if (pick.flHair && pick.flHair !== 'none') body.append(swatches('Hair colour', c => ICON.short.replace('#4a3020', c), HAIR_COLS, HAIR_COLS.includes(L.hair) ? L.hair : null, c => { L.hair = c; dirty(); refreshPics(); }));
++      if (about.gender !== 'f') {
++        body.append(rowLabel(ICON.beard, 'Facial hair'));
++        body.append(cards('Facial hair', FLAT_BEARDS.map(b => (b === 'none' ? { id: b, label: FLAT_BEARD_LABEL[b], icon: ICON.none } : { id: b, label: FLAT_BEARD_LABEL[b], pic: [() => withLook({ flBeard: b }), 'head'] })), FLAT_BEARDS.includes(L.flBeard) ? L.flBeard : 'none',
++          b => { setKeys({ flBeard: b === 'none' ? undefined : b }); dirty(); refreshPicsSoon(); }, 'cv2-strip cv2-beards'));
++      }
+     } else if (s === 'hair') {
+       body.append(cards('Hair', HAIRS.map(h => ({ id: h, label: CUT_LABEL[h] || h, pic: [() => withLook({ pkHair: h }), 'hair'] })), pick.hair, h => { const was = pick.hair; pick.hair = h; L.pkHair = h; dirty(); if ((h === 'bald') !== (was === 'bald') || !was) render(); }, 'cv2-many cv2-cuts'));
+       if (pick.hair && pick.hair !== 'bald') body.append(swatches('Hair colour', c => ICON.short.replace('#4a3020', c), HAIR_COLS, HAIR_COLS.includes(L.hair) ? L.hair : null, c => { L.hair = c; dirty(); refreshPics(); }));
+@@ -335,6 +383,21 @@
+           body.append(row);
+         }
+       }
++    } else if (s === 'outfit' && flat()) {
++      // (flat bodies) one of the three starter outfits, each a picture of you in it, then its colours, a hat and glasses
++      body.append(cards('Outfit', FLAT_OUTFITS.map(o => ({ id: o, label: FLAT_OUTFIT_LABEL[o], pic: [() => withLook({ flOut: o }), 'body'] })), pick.flOut, o => {
++        if (pick.flOut !== o) setKeys({ flTop: undefined, flOuter: undefined, flBottom: undefined, flShoes: undefined });   // (each outfit comes in its own colours)
++        pick.flOut = o; L.flOut = o; dirty(); render();
++      }, 'cv2-three cv2-outfits'));
++      if (pick.flOut) {
++        const st = STARTER[pick.flOut], withOwn = (list, c) => (list.includes(c) ? list : [c, ...list.slice(0, -1)]);
++        const row = (label, icon, list, key, start) => body.append(swatches(label, icon, withOwn(list, L[key] || start), L[key] || start, c => { L[key] = c; dirty(); refreshPicsSoon(); }));
++        row('Top', ICON.top, TOPS, 'flTop', st.top.color);
++        if (st.outer) row('Jacket', ICON.top, OUTERS, 'flOuter', st.outer.color);
++        row('Bottoms', ICON.bottom, BOTTOMS, 'flBottom', st.bottom.color);
++        row('Shoes', ICON.shoes, SHOE_COLS, 'flShoes', st.shoes);
++        hatRows();
++      }
+     } else if (s === 'outfit') {
+       body.append(cards('Outfit', OUTFIT_CARDS.map(o => ({ id: o, label: OUTFIT_LABEL[o], pic: [() => withLook({ pkOutfit: o, ...(pick.outfit ? {} : { pants: OUTFIT_BASE[o][1] }) }, pick.outfit ? null : OUTFIT_BASE[o][0]), 'body'] })), pick.outfit, o => {
+         if (!pick.outfit) { draft.color = OUTFIT_BASE[o][0]; L.pants = OUTFIT_BASE[o][1]; }   // (the first pick comes in its own colours)
+@@ -352,14 +415,7 @@
+             c => { setKeys({ pkShoe: c === 'none' ? undefined : c }); lab.innerHTML = ICON.shoes(c === 'none' ? '#b5854f' : c); dirty(); refreshPicsSoon(); }, 'cv2-swatches cv2-shoecols'));
+           body.append(row);
+         }
+-        // (peak-wear) a hat and glasses to put on or take off: a strip of pictures of your own head in each
+-        const hatPic = id => () => { const [hat, patch] = hatPatch(id); return { ...draft, hat, look: { ...L, ...patch } }; };
+-        body.append(rowLabel(ICON.hat, 'Hat'));
+-        body.append(cards('Hat', [{ id: 'none', label: 'No hat', icon: ICON.none }, ...ownHats.map(x => ({ id: 'w:' + x.id, label: x.name, pic: [hatPic('w:' + x.id), 'head'] })), ...PEAK_HATS.map(h => ({ id: h, label: HAT_LABEL[h] || h, pic: [hatPic(h), 'head'] }))],
+-          hatNow(), id => { const [hat, patch] = hatPatch(id); draft.hat = hat; setKeys(patch); dirty(); refreshPicsSoon(); }, 'cv2-strip cv2-hats'));
+-        body.append(rowLabel(ICON.glasses, 'Glasses'));
+-        body.append(cards('Glasses', [{ id: 'none', label: 'No glasses', icon: ICON.none }, ...ownSpecs.map(x => ({ id: 'w:' + x.id, label: x.name, pic: [() => withLook(specsPatch('w:' + x.id)), 'head'] })), ...PEAK_GLASSES.map(g => ({ id: g, label: GLASSES_LABEL[g], pic: [() => withLook(specsPatch(g)), 'head'] }))],
+-          specsNow(), id => { setKeys(specsPatch(id)); dirty(); refreshPicsSoon(); }, 'cv2-strip cv2-specs'));
++        hatRows();
+       }
+     } else if (s === 'likes') {
+       body.append(rowLabel(ICON.heart, 'I love...'));
+@@ -408,6 +464,16 @@
+     const first = body.querySelector('.cv2-card[tabindex="0"]');
+     if (first && s !== 'name' && document.activeElement?.closest?.('.cv2') && !document.activeElement.closest('.cv2-cards')) first.focus({ preventScroll: true });
+   }
++  // (peak-wear) a hat and glasses to put on or take off: a strip of pictures of your own head in each
++  function hatRows() {
++    const hatPic = id => () => { const [hat, patch] = hatPatch(id); return { ...draft, hat, look: { ...L, ...patch } }; };
++    body.append(rowLabel(ICON.hat, 'Hat'));
++    body.append(cards('Hat', [{ id: 'none', label: 'No hat', icon: ICON.none }, ...ownHats.map(x => ({ id: 'w:' + x.id, label: x.name, pic: [hatPic('w:' + x.id), 'head'] })), ...PEAK_HATS.map(h => ({ id: h, label: HAT_LABEL[h] || h, pic: [hatPic(h), 'head'] }))],
++      hatNow(), id => { const [hat, patch] = hatPatch(id); draft.hat = hat; setKeys(patch); dirty(); refreshPicsSoon(); }, 'cv2-strip cv2-hats'));
++    body.append(rowLabel(ICON.glasses, 'Glasses'));
++    body.append(cards('Glasses', [{ id: 'none', label: 'No glasses', icon: ICON.none }, ...ownSpecs.map(x => ({ id: 'w:' + x.id, label: x.name, pic: [() => withLook(specsPatch('w:' + x.id)), 'head'] })), ...PEAK_GLASSES.map(g => ({ id: g, label: GLASSES_LABEL[g], pic: [() => withLook(specsPatch(g)), 'head'] }))],
++      specsNow(), id => { setKeys(specsPatch(id)); dirty(); refreshPicsSoon(); }, 'cv2-strip cv2-specs'));
++  }
+   function refreshPics() {
+     pictures.cancel();
+     for (const [get, frame, c, b] of picJobs) {
+@@ -420,9 +486,9 @@
+     const s = id();
+     if (s === 'gender') return shown ? !!about.gender && !!about.build : !!about.gender;
+     if (s === 'skin') return !!pick.skin;
+-    if (s === 'face') return FACE_ROWS.every(([f]) => !!pick[f]);
+-    if (s === 'hair') return !!pick.hair;
+-    if (s === 'outfit') return !!pick.outfit;
++    if (s === 'face') return flat() ? !!pick.flFace && !!pick.flExpr : FACE_ROWS.every(([f]) => !!pick[f]);
++    if (s === 'hair') return flat() ? !!pick.flHair : !!pick.hair;
++    if (s === 'outfit') return flat() ? !!pick.flOut : !!pick.outfit;
+     if (s === 'likes') return !!about.like && !!about.dislike;
+     if (s === 'name') return name.replace(/\s+/g, ' ').trim().length >= 2 && about.month > 0 && about.day > 0;
+     return true;
+@@ -441,7 +507,7 @@
+     if (was === g) return;
+     L.body = g;   // (the frame; every other pick stays)
+     if (g === 'nb') L.shape = L.shape > 0.6 ? FRAMES.b : FRAMES.a; else delete L.shape;
+-    if (g === 'f') { delete L.pkBeard; delete L.pkBeardCol; }   // (facial hair is the man's frame's and non-binary's)
++    if (g === 'f') { delete L.pkBeard; delete L.pkBeardCol; delete L.flBeard; }   // (facial hair is the man's frame's and non-binary's)
+     if (shown) { dirty(); render(); }
+   }
+   function setSkin() {
+@@ -586,7 +652,15 @@
+   async function finish() {
+     busy = true; sync(); msg.textContent = '';
+     const birthday = String(about.month).padStart(2, '0') + '-' + String(about.day).padStart(2, '0');
+-    const look = {}; for (const k of [...PEAK_KEYS, ...WORN_KEYS]) if (L[k] !== undefined) look[k] = L[k];
++    const look = {};
++    if (flat()) {
++      // (flat bodies) the flat keys, and the nearest classic hair, facial hair, face and outfit for a page without the flat bodies
++      const st = STARTER[L.flOut] || STARTER.casual;
++      Object.assign(L, { hairStyle: CLASSIC_HAIR[L.flHair] || 'short', facial: CLASSIC_BEARD[L.flBeard], face: L.flFace === 'classic' ? undefined : L.flFace, outfit: CLASSIC_OUTFIT[L.flOut],
++        pants: L.flBottom || st.bottom.color, shoes: L.flShoes || st.shoes });
++      draft.color = (st.outer ? L.flOuter || st.outer.color : L.flTop || st.top.color);   // (the classic body's main colour)
++      for (const k of [...FLAT_KEYS, ...WORN_KEYS]) if (L[k] !== undefined) look[k] = L[k];
++    } else for (const k of [...PEAK_KEYS, ...WORN_KEYS]) if (L[k] !== undefined) look[k] = L[k];
+     const out = { color: draft.color, hat: draft.hat, skin: draft.skin, voice: draft.voice, look };
+     const r = await accounts.saveCreator(out, { gender: about.gender, like: about.like, dislike: about.dislike, birthday });
+     busy = false;

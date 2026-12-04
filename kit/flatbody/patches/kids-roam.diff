@@ -1,0 +1,20 @@
+--- a/public/js/kids-roam.js	2026-12-01 23:34:35.426550151 +0000
++++ b/public/js/kids-roam.js	2026-12-01 23:34:35.428708834 +0000
+@@ -12,6 +12,8 @@
+ // push fades as they carry on.
+ import * as THREE from 'three';
+ import { Human } from './human.js';
++import { FlatHuman } from './flat-human.js';   // (flat bodies) only when Tess and Rudy are switched over (FLAT.townsfolk or flat: true)
++import { flatNpcLook, isFlatNpc } from './flat-npcs.js';
+ import { hash01, polylineLength, alongPolyline } from './util.js';
+ import { groundHeight } from './terrain.js';
+ import { hourAt, sinceHour, pinned } from './npcs-day.js';
+@@ -318,7 +320,7 @@
+   const planner = createPlanner(world.trailPaths);
+   const api = { planner, offset: 0, SPOTS, stateAt: t => kidsAt(planner, t), shown: false };
+   const kids = ['tess', 'rudy'].map((id, i) => {
+-    const h = new Human({ ...LOOK[id] });
++    const h = isFlatNpc(id) ? new FlatHuman(flatNpcLook(id, { ...LOOK[id] })) : new Human({ ...LOOK[id] });
+     h.root.visible = false; scene.add(h.root);
+     h.root.userData.crowd = { r: 0.28 };   // (crowd.js: they give way to everyone else)
+     const tag = ui.nameTag(h.root, i ? 'Rudy' : 'Tess', '#ffffff'); tag.max = 16; tag.fade = 11; tag.dy = 1.85;

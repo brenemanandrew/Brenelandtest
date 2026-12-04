@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>flat clip check</title></head><body>
+<!-- The flat bodies' clipping monitor (kit/flatbody/tools/flat-clip-check.mjs runs this headless). Put it next to the game's
+     index.html: it imports the game's own modules from ./js/ and three from the same import map the game uses. -->
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+<script type="module">
+const W = window; W.__clip = {};
+try {
+  const { FlatHuman } = await import('./js/flat-human.js');
+  const { ANIM_CODES, HELD_CODES } = await import('./js/codes.js');
+  const { skinThroughCloth, clothThroughOuter, accThroughBody } = await import('./js/flat-clipcheck.js');
+  const PARAMS = { sit: { seatY: 0.45 }, swim: { waterY: 0.9, floorY: -2 } };
+  // one look through every anim code: the worst frame of each probe
+  W.__clip.run = (look, anims = ANIM_CODES, frames = [0.5, 1.0, 1.5]) => {
+    const out = {};
+    for (const a of anims) {
+      const h = new FlatHuman(look); Object.assign(h.params, PARAMS[a] || {});
+      if (['fish', 'cast', 'reel', 'hook', 'catch'].includes(a)) h.setHeld('rod'); else if (a === 'throw') h.setHeld('treat');
+      let t = 0, worst = { skin: 0, layer: 0, acc: 0 }, ex = null;
+      for (let f = 1; f <= 45; f++) { t += 1 / 30; h.update(1 / 30, t, a === 'walk' ? 1.4 : a === 'run' ? 4.5 : 0, a);
+        if (frames.some((x) => Math.abs(x - t) < 1 / 60)) {
+          const g = h.probeRoot(), s = skinThroughCloth(g, 6), l = clothThroughOuter(g, 6), c = accThroughBody(g, 4); if (g !== h.flatRoot) g.traverse((m) => m.geometry && m.geometry.dispose());
+          if (s.bad > worst.skin) { worst.skin = s.bad; ex = ex || s.where[0]; } if (l.bad > worst.layer) { worst.layer = l.bad; ex = ex || l.where[0]; } if (c.bad > worst.acc) { worst.acc = c.bad; ex = ex || c.where[0]; }
+        } }
+      h.dispose(); out[a] = Object.assign(worst, ex ? { ex } : {});
+    }
+    return out;
+  };
+  W.__clip.codes = ANIM_CODES; W.__clip.held = HELD_CODES; W.__clip.ready = true;
+} catch (e) { W.__clip.err = e.message + '\n' + e.stack; W.__clip.ready = true; }
+</script></body></html>
